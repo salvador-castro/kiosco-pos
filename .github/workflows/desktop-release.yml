@@ -1,0 +1,50 @@
+name: Desktop (.exe)
+
+# Builds the Windows NSIS installer.
+#  - Manual run / push to main touching the desktop app: uploads the .exe as a workflow artifact.
+#  - Tag v*: also creates a draft GitHub Release with the installer attached.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - apps/desktop/**
+      - packages/shared/**
+      - pnpm-lock.yaml
+      - .github/workflows/desktop-release.yml
+    tags: ['v*']
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+      - run: pnpm install --frozen-lockfile
+
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: apps/desktop
+          tauriScript: pnpm tauri
+          args: --bundles nsis
+          uploadWorkflowArtifacts: true
+          # Empty unless the run was triggered by a tag → no release on branch pushes.
+          tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
+          releaseName: Kiosco POS ${{ github.ref_name }}
+          releaseDraft: true
