@@ -1,4 +1,5 @@
 export * from './cantidad'
+export * from './cuit'
 export * from './dominio'
 export * from './ids'
 export * from './money'

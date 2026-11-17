@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   ESTADO_PIN_INICIAL,
+  formatRestante,
+  puedeIntentarPin,
+  resolverIntentoPin,
   PIN_MAX_INTENTOS,
   duracionBloqueoMs,
   registrarExito,
@@ -88,4 +91,51 @@ describe('validarFormatoPin', () => {
     expect(validarFormatoPin('cajero', '1234')).toMatch(/secuencia/)
     expect(validarFormatoPin('admin', '987654')).toMatch(/secuencia/)
   })
+})
+
+describe('resolverIntentoPin', () => {
+  it('PIN correcto → ok y resetea el contador', () => {
+    const { estado } = fallar(3)
+    const r = resolverIntentoPin(estado, true, T0 + 10_000)
+    expect(r.tipo).toBe('ok')
+    if (r.tipo !== 'ok') return
+    expect(r.estado.fallosConsecutivos).toBe(0)
+    expect(r.evento).toEqual({ tipo: 'pin_ok', detalle: { fallos_previos: 3 } })
+  })
+
+  it('PIN incorrecto → fallido con los intentos restantes', () => {
+    const r = resolverIntentoPin(ESTADO_PIN_INICIAL, false, T0)
+    expect(r).toMatchObject({ tipo: 'fallido', restantes: PIN_MAX_INTENTOS - 1 })
+  })
+
+  it('el quinto fallo → bloqueo con el tiempo restante', () => {
+    const { estado } = fallar(PIN_MAX_INTENTOS - 1)
+    const r = resolverIntentoPin(estado, false, T0 + 60_000)
+    expect(r).toMatchObject({ tipo: 'bloqueo', restanteMs: 5 * MIN })
+    if (r.tipo === 'bloqueo') expect(r.evento.tipo).toBe('pin_bloqueo')
+  })
+
+  it('bloqueada → no evalúa el PIN aunque sea correcto', () => {
+    const { estado } = fallar(PIN_MAX_INTENTOS)
+    const r = resolverIntentoPin(estado, true, T0 + MIN)
+    expect(r.tipo).toBe('bloqueado')
+    expect(puedeIntentarPin(estado, T0 + MIN)).toMatchObject({ tipo: 'bloqueado' })
+  })
+
+  it('vencido el bloqueo se puede volver a intentar', () => {
+    const { estado } = fallar(PIN_MAX_INTENTOS)
+    expect(puedeIntentarPin(estado, T0 + 6 * MIN)).toBeNull()
+    expect(resolverIntentoPin(estado, true, T0 + 6 * MIN).tipo).toBe('ok')
+  })
+})
+
+describe('formatRestante', () => {
+  it.each([
+    [0, '0:00'],
+    [1, '0:01'],
+    [59_001, '1:00'],
+    [5 * MIN, '5:00'],
+    [5 * MIN - 1000, '4:59'],
+    [60 * MIN, '60:00'],
+  ])('%i ms → %s', (ms, txt) => expect(formatRestante(ms)).toBe(txt))
 })

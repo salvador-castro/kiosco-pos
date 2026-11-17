@@ -142,3 +142,45 @@ export function registrarExito(
     evento: { tipo: 'pin_ok', detalle: { fallos_previos: estado.fallosConsecutivos } },
   }
 }
+
+export type ResultadoIntentoPin =
+  | { tipo: 'bloqueado'; restanteMs: number }
+  | { tipo: 'ok'; estado: EstadoPinTerminal; evento: EventoPin }
+  | { tipo: 'fallido'; estado: EstadoPinTerminal; evento: EventoPin; restantes: number }
+  | { tipo: 'bloqueo'; estado: EstadoPinTerminal; evento: EventoPin; restanteMs: number }
+
+/** Must be checked BEFORE verifying the PIN: a locked terminal never runs the hash check. */
+export function puedeIntentarPin(
+  estado: EstadoPinTerminal,
+  now: number,
+): Extract<ResultadoIntentoPin, { tipo: 'bloqueado' }> | null {
+  const v = verificarBloqueo(estado, now)
+  return v.bloqueado ? { tipo: 'bloqueado', restanteMs: v.restanteMs } : null
+}
+
+/**
+ * Login flow on top of the lockout rules: given whether the PIN matched, returns the new
+ * terminal state and the event to persist (both in the same db batch).
+ */
+export function resolverIntentoPin(
+  estado: EstadoPinTerminal,
+  pinCorrecto: boolean,
+  now: number,
+): ResultadoIntentoPin {
+  const bloqueado = puedeIntentarPin(estado, now)
+  if (bloqueado) return bloqueado
+  if (pinCorrecto) return { tipo: 'ok', ...registrarExito(estado, now) }
+  const r = registrarFallo(estado, now)
+  if (r.estado.bloqueadoHasta !== null) {
+    return { tipo: 'bloqueo', ...r, restanteMs: r.estado.bloqueadoHasta - now }
+  }
+  return { tipo: 'fallido', ...r, restantes: PIN_MAX_INTENTOS - r.estado.fallosConsecutivos }
+}
+
+/** Countdown text for the lock screen: `4:59`, `59:00`. Rounds up so it never shows 0:00. */
+export function formatRestante(ms: number): string {
+  const total = Math.max(0, Math.ceil(ms / 1000))
+  const min = Math.floor(total / 60)
+  const seg = total % 60
+  return `${min}:${String(seg).padStart(2, '0')}`
+}
