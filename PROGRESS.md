@@ -6,25 +6,19 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 | ----------------------- | ---------------------------------------- | ---------- |
 | 0 — Setup               | ✅ Completa                              | 17/11/2026 |
 | Ajustes pre-Fase 1      | ✅ Completos y verificados en maxiKiosco | 18/11/2026 |
-| 1 — MVP local (sin red) | 🚧 En curso: bloque 3 sin prueba manual  | —          |
+| 1 — MVP local (sin red) | 🚧 En curso: 3 de 9 bloques              | —          |
 | 2 — Supabase + sync     | Pendiente                                | —          |
 | 3 — ARCA                | Pendiente                                | —          |
 | 4 — Extras              | Pendiente                                | —          |
 
 ## ▶ Dónde quedamos (17/11/2026, Ubuntu)
 
-**Bloque 3 de la Fase 1 implementado y con tests; falta la prueba manual en la app.** Todo commiteado y pusheado en `main`.
+**Bloque 3 de la Fase 1 cerrado ✅:** el usuario probó usuarios, autorización de encargado, vista de cajero y carga de productos, y aplicó en maxiKiosco las migraciones `20261120000000` y `20261121000000`. Todo commiteado y pusheado en `main`.
 
 **Próximo paso exacto:**
 
-1. **Aplicar las 2 migraciones pendientes en maxiKiosco** (el usuario ya dio el OK): `20261120000000_comercio_fiscal_opcional.sql` y `20261121000000_eventos_usuarios.sql`. No se pudo desde el agente: `SUPABASE_DB_PASSWORD` está vacía en `apps/web/.env.local` y el CLI no puede crear su rol temporal. En una terminal normal (sin `BUN_INSPECT`): `read -rs SUPABASE_DB_PASSWORD && export SUPABASE_DB_PASSWORD && pnpm db:push`, y verificar con `pnpm exec supabase migration list --remote`.
-2. **Probar el bloque 3 en la app** (`pnpm dev:desktop`; al abrir aplica la migración local 0002 con backup):
-   - Usuarios: alta de un encargado (PIN 6–8) y un cajero (PIN 4–6); editar rol (cajero → encargado pide PIN nuevo); resetear PIN; desactivar/reactivar. No deja desactivarte ni quitar el último admin.
-   - Con el encargado creado: "Probar autorización de encargado" en `/caja`. Entrar como cajero: solo ve Caja.
-   - Categorías y proveedores: alta, edición, borrado (bloqueado si hay productos).
-   - Productos: alta con costo + margen → precio (y precio → margen), varios códigos con el lector, stock inicial; buscar por nombre o escanear un código (si no existe, ofrece crearlo); editar; activar/desactivar.
-   - Pendiente del bloque 2: autobloqueo a los 10 min sin actividad.
-3. Cerrar el bloque 3 (✅) y presentar el plan del **bloque 4: pantalla de caja + cobro**, incluyendo el soporte de EAN-13 de balanza como opción configurable y desactivada por defecto.
+1. **Bloque 4 (pantalla de caja + cobro):** el plan está presentado y espera el OK y las respuestas a sus dudas. No hay código empezado.
+2. Sigue sin confirmar el autobloqueo a los 10 min sin actividad (bloque 2).
 
 ### Bloque 3: qué quedó hecho
 
@@ -69,17 +63,17 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 Plan aprobado el 18/11/2026. Las decisiones están en `PROJECT_SPEC.md`.
 
-| #   | Bloque                                                              | Estado      |
-| --- | ------------------------------------------------------------------- | ----------- |
-| 1   | Capa SQLite (rusqlite + Drizzle, migraciones al iniciar con backup) | ✅          |
-| 2   | Login por PIN offline + asistente de primer arranque                | ✅          |
-| 3   | ABM productos / categorías / proveedores + usuarios                 | 🧪 a probar |
-| 4   | Pantalla de caja + cobro (+ EAN-13 de balanza, opcional y apagado)  | Pendiente   |
-| 5   | Ticket ESC/POS (Windows RAW; COM y red después)                     | Pendiente   |
-| 6   | Stock (compras, ajustes, mermas, faltantes)                         | Pendiente   |
-| 7   | Turnos de caja + cierre Z                                           | Pendiente   |
-| 8   | Reporte "ítems quitados y ventas canceladas por cajero"             | Pendiente   |
-| 9   | Importación CSV de productos (previsualización + errores por fila)  | Pendiente   |
+| #   | Bloque                                                              | Estado       |
+| --- | ------------------------------------------------------------------- | ------------ |
+| 1   | Capa SQLite (rusqlite + Drizzle, migraciones al iniciar con backup) | ✅           |
+| 2   | Login por PIN offline + asistente de primer arranque                | ✅           |
+| 3   | ABM productos / categorías / proveedores + usuarios                 | ✅           |
+| 4   | Pantalla de caja + cobro (+ EAN-13 de balanza, opcional y apagado)  | ⏳ siguiente |
+| 5   | Ticket ESC/POS (Windows RAW; COM y red después)                     | Pendiente    |
+| 6   | Stock (compras, ajustes, mermas, faltantes)                         | Pendiente    |
+| 7   | Turnos de caja + cierre Z                                           | Pendiente    |
+| 8   | Reporte "ítems quitados y ventas canceladas por cajero"             | Pendiente    |
+| 9   | Importación CSV de productos (previsualización + errores por fila)  | Pendiente    |
 
 **Bloque 1, capa SQLite ✅**
 
@@ -136,8 +130,8 @@ Plan aprobado el 18/11/2026. Las decisiones están en `PROJECT_SPEC.md`.
 | `20261118000000_eventos_seguridad.sql`        | eventos de seguridad append-only                  |
 | `20261118100000_grants_api.sql`               | grants explícitos para service_role/authenticated |
 | `20261119000000_eventos_auditoria_caja.sql`   | tipos de auditoría de caja + `autorizado_por`     |
-| `20261120000000_comercio_fiscal_opcional.sql` | ⏳ sin aplicar: CUIT y condición IVA opcionales   |
-| `20261121000000_eventos_usuarios.sql`         | ⏳ sin aplicar: eventos de gestión de usuarios    |
+| `20261120000000_comercio_fiscal_opcional.sql` | CUIT y condición IVA opcionales                   |
+| `20261121000000_eventos_usuarios.sql`         | eventos de gestión de usuarios                    |
 
 ## Decisiones tomadas
 
