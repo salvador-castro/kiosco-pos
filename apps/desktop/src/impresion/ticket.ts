@@ -6,6 +6,7 @@ import {
   formatARS,
   formatCantidad,
   formatCuit,
+  numeroTicket,
   MEDIO_PAGO_LABEL,
   type MedioPago,
   type UnidadVenta,
@@ -16,8 +17,9 @@ import { EscPos, type Alineacion } from './escpos'
 export const ANCHOS_TICKET = [48, 32] as const
 
 export interface VentaTicket {
-  comercio: { nombre: string; domicilio: string | null; cuit: string | null }
-  terminal: { nombre: string; numero: number }
+  comercio: { nombre: string; cuit: string | null }
+  sede: { nombre: string; codigo: string; domicilio: string | null }
+  caja: { nombre: string; numero: number }
   venta: { numero: number; fecha: string; subtotal: number; descuento: number; total: number }
   cajero: string
   items: {
@@ -44,10 +46,6 @@ export type Linea =
   | { tipo: 'texto'; texto: string; alineacion: Alineacion; negrita?: boolean; grande?: boolean }
   | { tipo: 'separador' }
   | { tipo: 'blanco' }
-
-/** `T01-000123`: terminal number + sale number. */
-export const numeroTicket = (terminal: number, venta: number) =>
-  `T${String(terminal).padStart(2, '0')}-${String(venta).padStart(6, '0')}`
 
 /** "17/11/2026 16:30" (24 h, local time unless a zone is given). */
 export function fechaTicket(isoUtc: string, zonaHoraria?: string): string {
@@ -117,8 +115,9 @@ export function armarTicket(v: VentaTicket, o: OpcionesTicket): Linea[] {
 
   // Header
   for (const l of envolver(v.comercio.nombre, mitad)) out.push(texto(l, 'centro', { grande: true }))
-  if (v.comercio.domicilio) {
-    for (const l of envolver(v.comercio.domicilio, ancho)) out.push(texto(l, 'centro'))
+  for (const l of envolver(`Sede ${v.sede.nombre}`, ancho)) out.push(texto(l, 'centro'))
+  if (v.sede.domicilio) {
+    for (const l of envolver(v.sede.domicilio, ancho)) out.push(texto(l, 'centro'))
   }
   if (v.comercio.cuit) out.push(texto(`CUIT ${formatCuit(v.comercio.cuit)}`, 'centro'))
   out.push({ tipo: 'blanco' })
@@ -126,13 +125,13 @@ export function armarTicket(v: VentaTicket, o: OpcionesTicket): Linea[] {
   if (o.reimpresion) out.push(texto('*** REIMPRESIÓN ***', 'centro', { negrita: true }))
   out.push({ tipo: 'separador' })
   for (const l of columnas(
-    `Ticket ${numeroTicket(v.terminal.numero, v.venta.numero)}`,
+    `Ticket ${numeroTicket(v.sede.codigo, v.caja.numero, v.venta.numero)}`,
     fecha,
     ancho,
   )) {
     out.push(texto(l))
   }
-  for (const l of envolver(`${v.terminal.nombre} · Atendió: ${v.cajero}`, ancho)) out.push(texto(l))
+  for (const l of envolver(`${v.caja.nombre} · Atendió: ${v.cajero}`, ancho)) out.push(texto(l))
   out.push({ tipo: 'separador' })
 
   // Items: description, then "qty x price ... subtotal"

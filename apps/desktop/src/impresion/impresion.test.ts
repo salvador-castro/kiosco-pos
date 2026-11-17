@@ -7,15 +7,15 @@ import {
   bytesAbrirCajon,
   columnas,
   envolver,
-  numeroTicket,
   paginaDePrueba,
   type Linea,
   type VentaTicket,
 } from './ticket'
 
 const VENTA: VentaTicket = {
-  comercio: { nombre: 'Kiosco Ñandú', domicilio: 'Av. Siempreviva 742, CABA', cuit: '20111111112' },
-  terminal: { nombre: 'Caja 1', numero: 1 },
+  comercio: { nombre: 'Kiosco Ñandú', cuit: '20111111112' },
+  sede: { nombre: 'Campus', codigo: 'CAM', domicilio: 'Av. Siempreviva 742, CABA' },
+  caja: { nombre: 'Caja 3', numero: 3 },
   venta: {
     numero: 123,
     fecha: '2026-11-17T19:30:00.000Z',
@@ -98,10 +98,6 @@ describe('armado', () => {
     ])
   })
 
-  it('numeroTicket', () => {
-    expect(numeroTicket(1, 123)).toBe('T01-000123')
-  })
-
   it.each([48, 32])('ninguna línea supera %i columnas', (ancho) => {
     const lineas = armarTicket(VENTA, { ...opciones, ancho })
     expect(Math.max(...anchos(lineas, ancho))).toBeLessThanOrEqual(ancho)
@@ -114,8 +110,10 @@ describe('armado', () => {
     const t = aTexto(armarTicket(VENTA, { ...opciones, ancho: 48 }), 48)
     expect(t).toContain('NO VÁLIDO COMO FACTURA')
     expect(t).toContain('CUIT 20-11111111-2')
-    expect(t).toMatch(/Ticket T01-000123\s+17\/11\/2026 16:30/)
-    expect(t).toContain('Caja 1 · Atendió: Ana')
+    expect(t).toMatch(/Ticket CAM-C03-000123\s+17\/11\/2026 16:30/)
+    expect(t).toContain('Sede Campus')
+    expect(t).toContain('Av. Siempreviva 742, CABA')
+    expect(t).toContain('Caja 3 · Atendió: Ana')
     expect(t).toMatch(/ {2}3 x \$800,00\s+\$2\.400,00/)
     expect(t).toMatch(/ {2}0,250 kg x \$12\.345,67\/kg\s+\$3\.086,42/)
     expect(t).toMatch(/Descuento\s+-\$1\.852,64/)

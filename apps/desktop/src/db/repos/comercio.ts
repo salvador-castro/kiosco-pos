@@ -1,36 +1,29 @@
-import { ESTADO_PIN_INICIAL, newId, validarFormatoPin } from '@kiosco/shared'
-import { isNull } from 'drizzle-orm'
+import {
+  cajaSchema,
+  ESTADO_PIN_INICIAL,
+  newId,
+  sedeSchema,
+  validarFormatoPin,
+} from '@kiosco/shared'
+import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../proxy'
-import { comercio, config, perfiles, pinEstado, terminal } from '../schema'
+import { cajas, comercio, config, perfiles, pinEstado, sedes, vinculacion } from '../schema'
 import { CONFIG_DEFAULTS, valorConfigSql } from './config'
-import { insertOutbox, iso, type PinService } from './comun'
+import { insertOutbox, iso, metaAlta, type PinService } from './comun'
 
 const texto = (max: number, msg: string) => z.string().trim().min(1, msg).max(max)
 
 /**
  * First-run wizard data. Shared by the form (React Hook Form) and the repository.
  * Fiscal data (CUIT, condición frente al IVA, punto de venta) is NOT asked here: it varies
- * per client and the admin configures it later with ARCA.
+ * per client and the admin configures it later with ARCA. The domicilio is the sede's.
  */
 export const datosSetupSchema = z
   .object({
-    comercio: z.object({
-      nombre: texto(120, 'Ingresá el nombre del comercio'),
-      domicilio: z
-        .string()
-        .trim()
-        .max(200)
-        .transform((v) => v || null),
-    }),
-    terminal: z.object({
-      nombre: texto(40, 'Ingresá un nombre para la caja'),
-      numero: z.coerce
-        .number<number>('Ingresá un número')
-        .int('Ingresá un número entero')
-        .min(1, 'Entre 1 y 99')
-        .max(99, 'Entre 1 y 99'),
-    }),
+    comercio: z.object({ nombre: texto(120, 'Ingresá el nombre del comercio') }),
+    sede: sedeSchema,
+    caja: cajaSchema,
     admin: z.object({
       nombre: texto(60, 'Ingresá tu nombre'),
       pin: z.string().superRefine((v, ctx) => {
@@ -48,26 +41,43 @@ export const datosSetupSchema = z
 export type DatosSetupInput = z.input<typeof datosSetupSchema>
 export type DatosSetup = z.output<typeof datosSetupSchema>
 
-export interface TerminalLocal {
+/** This PC's caja and its sede (from `vinculacion`). */
+export interface CajaLocal {
   id: string
   nombre: string
   numero: number
+  sede: { id: string; nombre: string; codigo: string }
 }
 
-/** The terminal of this machine, or null if the first-run wizard hasn't been completed. */
-export async function terminalLocal(db: Db): Promise<TerminalLocal | null> {
-  const t = await db
-    .select({ id: terminal.id, nombre: terminal.nombre, numero: terminal.numero })
-    .from(terminal)
-    .where(isNull(terminal.deletedAt))
+/** The caja this PC is linked to, or null if the first-run wizard hasn't been completed. */
+export async function cajaLocal(db: Db): Promise<CajaLocal | null> {
+  const fila = await db
+    .select({
+      id: cajas.id,
+      nombre: cajas.nombre,
+      numero: cajas.numero,
+      sedeId: sedes.id,
+      sedeNombre: sedes.nombre,
+      sedeCodigo: sedes.codigo,
+    })
+    .from(vinculacion)
+    .innerJoin(cajas, eq(cajas.id, vinculacion.cajaId))
+    .innerJoin(sedes, eq(sedes.id, cajas.sedeId))
+    .where(eq(vinculacion.id, 1))
     .get()
-  return t ?? null
+  if (!fila) return null
+  return {
+    id: fila.id,
+    nombre: fila.nombre,
+    numero: fila.numero,
+    sede: { id: fila.sedeId, nombre: fila.sedeNombre, codigo: fila.sedeCodigo },
+  }
 }
 
 /**
- * First run: comercio + terminal + admin + PIN lockout state + default config, with their
- * outbox rows, in ONE transaction. Running it twice fails (config primary keys), so a
- * double submit can't create a second terminal.
+ * First run: comercio + sede + caja + link of this PC + admin + PIN lockout state +
+ * default config, with their outbox rows, in ONE transaction. Running it twice fails
+ * (config and vinculacion primary keys), so a double submit can't create a second caja.
  */
 export async function crearComercioInicial(
   db: Db,
@@ -76,29 +86,37 @@ export async function crearComercioInicial(
   now = new Date(),
 ) {
   const datos = datosSetupSchema.parse(input)
-  if (await terminalLocal(db)) throw new Error('Esta terminal ya está configurada')
+  if (await cajaLocal(db)) throw new Error('Esta caja ya está configurada')
 
   const ts = iso(now)
-  const meta = { createdAt: ts, updatedAt: ts, deletedAt: null, version: 1 }
+  const meta = metaAlta(now)
   const c = {
     id: newId(),
-    // Until ARCA is configured, the name shown on tickets is also the razón social.
     razonSocial: datos.comercio.nombre,
     cuit: null,
     condicionIva: null,
-    domicilio: datos.comercio.domicilio,
+    domicilio: null,
     inicioActividades: null,
     puntoVenta: null,
     ...meta,
   } satisfies typeof comercio.$inferInsert
-  const t = {
+  const sede = {
     id: newId(),
-    nombre: datos.terminal.nombre,
-    numero: datos.terminal.numero,
+    nombre: datos.sede.nombre,
+    codigo: datos.sede.codigo,
+    domicilio: datos.sede.domicilio,
+    activa: true,
+    ...meta,
+  } satisfies typeof sedes.$inferInsert
+  const caja = {
+    id: newId(),
+    sedeId: sede.id,
+    nombre: datos.caja.nombre,
+    numero: datos.caja.numero,
     versionApp: null,
     ultimoSync: null,
     ...meta,
-  } satisfies typeof terminal.$inferInsert
+  } satisfies typeof cajas.$inferInsert
   const admin = {
     id: newId(),
     userId: null,
@@ -118,12 +136,17 @@ export async function crearComercioInicial(
 
   await db.batch([
     db.insert(comercio).values(c),
-    db.insert(terminal).values(t),
+    db.insert(sedes).values(sede),
+    db.insert(cajas).values(caja),
     db.insert(perfiles).values(admin),
-    db.insert(pinEstado).values({ terminalId: t.id, ...ESTADO_PIN_INICIAL }),
+    db
+      .insert(vinculacion)
+      .values({ id: 1, cajaId: caja.id, sedeId: sede.id, vinculadaEn: ts, perfilId: admin.id }),
+    db.insert(pinEstado).values({ cajaId: caja.id, ...ESTADO_PIN_INICIAL }),
     db.insert(config).values(filasConfig.map((f) => ({ ...f, valor: valorConfigSql(f.valor) }))),
     insertOutbox(db, 'comercios', c.id, comercio, c, now),
-    insertOutbox(db, 'terminales', t.id, terminal, t, now),
+    insertOutbox(db, 'sedes', sede.id, sedes, sede, now),
+    insertOutbox(db, 'cajas', caja.id, cajas, caja, now),
     insertOutbox(db, 'perfiles', admin.id, perfiles, admin, now),
     ...filasConfig
       .filter((f) => f.ambito === 'comercio')
@@ -131,7 +154,12 @@ export async function crearComercioInicial(
   ])
 
   return {
-    terminal: { id: t.id, nombre: t.nombre, numero: t.numero } satisfies TerminalLocal,
+    caja: {
+      id: caja.id,
+      nombre: caja.nombre,
+      numero: caja.numero,
+      sede: { id: sede.id, nombre: sede.nombre, codigo: sede.codigo },
+    } satisfies CajaLocal,
     admin: { id: admin.id, nombre: admin.nombre, rol: admin.rol },
   }
 }

@@ -22,8 +22,9 @@ export function fakePins(sqlite: Database.Database): PinService & { verificacion
 }
 
 export const DATOS_SETUP: DatosSetupInput = {
-  comercio: { nombre: 'Kiosco Demo', domicilio: '' },
-  terminal: { nombre: 'Caja 1', numero: 1 },
+  comercio: { nombre: 'Kiosco Demo' },
+  sede: { nombre: 'Medrano', codigo: 'med', domicilio: 'Medrano 951' },
+  caja: { nombre: 'Caja 1', numero: 1 },
   admin: { nombre: 'Diego', pin: '482613', pinConfirmacion: '482613' },
 }
 
@@ -33,10 +34,17 @@ export async function setupConAdmin(now = new Date('2026-11-18T12:00:00.000Z')) 
   const { crearComercioInicial } = await import('./comercio')
   const { db, sqlite } = createTestDb()
   const pins = fakePins(sqlite)
-  const { terminal, admin } = await crearComercioInicial(db, pins, DATOS_SETUP, now)
+  const { caja, admin } = await crearComercioInicial(db, pins, DATOS_SETUP, now)
   sqlite.prepare('delete from outbox').run()
-  const actor: Actor = { perfilId: admin.id, terminalId: terminal.id }
+  const actor: Actor = { perfilId: admin.id, cajaId: caja.id, sedeId: caja.sede.id }
   const contar = (tabla: string, where = '1 = 1') =>
     (sqlite.prepare(`select count(*) as n from ${tabla} where ${where}`).get() as { n: number }).n
-  return { db, sqlite, pins, terminal, admin, actor, contar }
+  /** A second sede with one caja (for multi-sede tests). */
+  const otraSede = async () => {
+    const { crearSede, crearCaja } = await import('./sedes')
+    const sedeId = await crearSede(db, actor, { nombre: 'Campus', codigo: 'CAM', domicilio: '' })
+    const cajaId = await crearCaja(db, actor, sedeId, { nombre: 'Caja 3', numero: 3 })
+    return { sedeId, cajaId }
+  }
+  return { db, sqlite, pins, caja, admin, actor, contar, otraSede }
 }

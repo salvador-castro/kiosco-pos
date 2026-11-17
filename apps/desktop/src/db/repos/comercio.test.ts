@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createTestDb } from '../testing'
-import { crearComercioInicial, datosSetupSchema, terminalLocal } from './comercio'
+import { cajaLocal, crearComercioInicial, datosSetupSchema } from './comercio'
 import { CONFIG_DEFAULTS, leerConfig } from './config'
 import { DATOS_SETUP, fakePins } from './testing'
 
@@ -15,16 +15,27 @@ const contar = (sqlite: ReturnType<typeof createTestDb>['sqlite'], tabla: string
   (sqlite.prepare(`select count(*) as n from ${tabla}`).get() as { n: number }).n
 
 describe('crearComercioInicial', () => {
-  it('sin terminal → primer arranque pendiente', async () => {
+  it('sin caja vinculada → primer arranque pendiente', async () => {
     const { db } = setup()
-    expect(await terminalLocal(db)).toBeNull()
+    expect(await cajaLocal(db)).toBeNull()
   })
 
-  it('crea comercio, terminal, admin, pin_estado, config y outbox en un batch', async () => {
+  it('crea comercio, sede, caja, vinculación, admin, pin_estado, config y outbox en un batch', async () => {
     const { db, sqlite, pins } = setup()
     const r = await crearComercioInicial(db, pins, DATOS_SETUP, NOW)
 
-    expect(await terminalLocal(db)).toEqual({ id: r.terminal.id, nombre: 'Caja 1', numero: 1 })
+    expect(await cajaLocal(db)).toEqual({
+      id: r.caja.id,
+      nombre: 'Caja 1',
+      numero: 1,
+      sede: { id: r.caja.sede.id, nombre: 'Medrano', codigo: 'MED' },
+    })
+    expect(sqlite.prepare('select domicilio from sedes').get()).toEqual({
+      domicilio: 'Medrano 951',
+    })
+    expect(sqlite.prepare('select perfil_id from vinculacion').get()).toEqual({
+      perfil_id: r.admin.id,
+    })
     expect(r.admin).toMatchObject({ nombre: 'Diego', rol: 'admin' })
 
     const c = sqlite.prepare('select * from comercio').get() as Record<string, unknown>
@@ -38,7 +49,7 @@ describe('crearComercioInicial', () => {
     const p = sqlite.prepare('select * from perfiles').get() as Record<string, unknown>
     expect(p).toMatchObject({ rol: 'admin', pin_hash: 'fake:482613', activo: 1 })
     expect(sqlite.prepare('select * from pin_estado').get()).toMatchObject({
-      terminal_id: r.terminal.id,
+      caja_id: r.caja.id,
       fallos_consecutivos: 0,
       bloqueado_hasta: null,
     })
@@ -54,7 +65,7 @@ describe('crearComercioInicial', () => {
     const comercioOutbox = Object.values(CONFIG_DEFAULTS).filter((d) => d.ambito === 'comercio')
     expect(outbox.filter((o) => o.tabla === 'config')).toHaveLength(comercioOutbox.length)
     expect(outbox.map((o) => o.tabla)).toEqual(
-      expect.arrayContaining(['comercios', 'terminales', 'perfiles']),
+      expect.arrayContaining(['comercios', 'sedes', 'cajas', 'perfiles']),
     )
     // Full snapshot with SQL column names.
     const perfilPayload = JSON.parse(outbox.find((o) => o.tabla === 'perfiles')?.payload ?? '{}')
@@ -74,18 +85,18 @@ describe('crearComercioInicial', () => {
     await expect(crearComercioInicial(db, pins, DATOS_SETUP, NOW)).rejects.toThrow(
       /ya está configurada/,
     )
-    expect(contar(sqlite, 'terminal')).toBe(1)
+    expect(contar(sqlite, 'cajas')).toBe(1)
     expect(contar(sqlite, 'comercio')).toBe(1)
   })
 
-  it('dos envíos simultáneos: solo uno crea la terminal (PK de config)', async () => {
+  it('dos envíos simultáneos: solo uno crea la caja (PK de config y vinculación)', async () => {
     const { db, sqlite, pins } = setup()
     const r = await Promise.allSettled([
       crearComercioInicial(db, pins, DATOS_SETUP, NOW),
       crearComercioInicial(db, pins, DATOS_SETUP, NOW),
     ])
     expect(r.filter((x) => x.status === 'fulfilled')).toHaveLength(1)
-    expect(contar(sqlite, 'terminal')).toBe(1)
+    expect(contar(sqlite, 'cajas')).toBe(1)
     expect(contar(sqlite, 'perfiles')).toBe(1)
   })
 
@@ -96,7 +107,7 @@ describe('crearComercioInicial', () => {
       admin: { nombre: 'X', pin: '123456', pinConfirmacion: '123456' },
     }
     await expect(crearComercioInicial(db, pins, malo, NOW)).rejects.toThrow(/secuencia/)
-    expect(contar(sqlite, 'terminal')).toBe(0)
+    expect(contar(sqlite, 'cajas')).toBe(0)
   })
 })
 
@@ -125,14 +136,19 @@ describe('datosSetupSchema', () => {
   const errores = (input: unknown) =>
     datosSetupSchema.safeParse(input).error?.issues.map((i) => [i.path.join('.'), i.message])
 
-  it('no pide datos fiscales y normaliza el domicilio vacío', () => {
+  it('no pide datos fiscales; código de sede en mayúsculas', () => {
     const r = datosSetupSchema.parse(DATOS_SETUP)
-    expect(r.comercio).toEqual({ nombre: 'Kiosco Demo', domicilio: null })
+    expect(r.comercio).toEqual({ nombre: 'Kiosco Demo' })
+    expect(r.sede).toEqual({ nombre: 'Medrano', codigo: 'MED', domicilio: 'Medrano 951' })
   })
 
-  it('nombre del comercio obligatorio', () => {
-    const input = { ...DATOS_SETUP, comercio: { nombre: '  ', domicilio: '' } }
-    expect(errores(input)).toEqual([['comercio.nombre', 'Ingresá el nombre del comercio']])
+  it('nombre del comercio y código de sede obligatorios', () => {
+    const input = {
+      ...DATOS_SETUP,
+      comercio: { nombre: '  ' },
+      sede: { nombre: 'X', codigo: '', domicilio: '' },
+    }
+    expect(errores(input)?.map(([campo]) => campo)).toEqual(['comercio.nombre', 'sede.codigo'])
   })
 
   it('PIN de admin corto, y confirmación distinta', () => {
@@ -142,8 +158,8 @@ describe('datosSetupSchema', () => {
     expect(errores(distinto)).toEqual([['admin.pinConfirmacion', 'Los PIN no coinciden']])
   })
 
-  it('número de terminal fuera de rango', () => {
-    const input = { ...DATOS_SETUP, terminal: { nombre: 'Caja', numero: 0 } }
-    expect(errores(input)).toEqual([['terminal.numero', 'Entre 1 y 99']])
+  it('número de caja fuera de rango', () => {
+    const input = { ...DATOS_SETUP, caja: { nombre: 'Caja', numero: 0 } }
+    expect(errores(input)).toEqual([['caja.numero', 'Entre 1 y 99']])
   })
 })

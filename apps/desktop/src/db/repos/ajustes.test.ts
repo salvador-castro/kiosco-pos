@@ -60,6 +60,7 @@ describe('guardarAjustes', () => {
     const enc = await crearUsuario(db, pins, actor, {
       nombre: 'Enc',
       rol: 'encargado',
+      sedes: [actor.sedeId],
       pin: '730194',
       pinConfirmacion: '730194',
     })
@@ -90,8 +91,8 @@ describe('ticket', () => {
     }
     await crearProducto(db, actor, base)
     await abrirTurno(db, actor, 0)
-    expect(await ultimaVenta(db, actor.terminalId)).toBeNull()
-    const r = await buscarParaVenta(db, '1234', CONFIG_BALANZA_DEFAULT)
+    expect(await ultimaVenta(db, actor.cajaId)).toBeNull()
+    const r = await buscarParaVenta(db, actor.sedeId, '1234', CONFIG_BALANZA_DEFAULT)
     if (r.tipo !== 'producto') throw new Error(r.tipo)
     const { carrito } = agregarItem(CARRITO_VACIO, r.producto, 2000, newId)
     const venta = await registrarVenta(db, actor, {
@@ -102,18 +103,19 @@ describe('ticket', () => {
 
     const datos = await ventaParaTicket(db, venta.id)
     expect(datos).toMatchObject({
-      comercio: { nombre: 'Kiosco Demo', domicilio: null, cuit: null },
-      terminal: { nombre: 'Caja 1', numero: 1 },
+      comercio: { nombre: 'Kiosco Demo', cuit: null },
+      sede: { nombre: 'Medrano', codigo: 'MED', domicilio: 'Medrano 951' },
+      caja: { nombre: 'Caja 1', numero: 1 },
       venta: { numero: 1, total: 160_000 },
       cajero: 'Diego',
       items: [{ descripcion: 'Alfajor', cantidad: 2000, subtotal: 160_000 }],
       pagos: [{ medio: 'efectivo', monto: 160_000, vuelto: 40_000 }],
     })
     const texto = aTexto(armarTicket(datos, { ancho: 48 }), 48)
-    expect(texto).toContain('T01-000001')
+    expect(texto).toContain('MED-C01-000001')
     expect(texto).not.toContain('CUIT') // no fiscal data configured yet
 
-    expect(await ultimaVenta(db, actor.terminalId)).toEqual({ id: venta.id, numero: 1 })
+    expect(await ultimaVenta(db, actor.cajaId)).toEqual({ id: venta.id, numero: 1 })
     sqlite.prepare('delete from eventos_seguridad').run()
     await registrarReimpresion(db, actor, { id: venta.id, numero: 1 })
     await registrarCajonManual(db, actor, admin.id)

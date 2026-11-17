@@ -86,6 +86,7 @@ describe('categorías y proveedores', () => {
     const caj = await crearUsuario(db, pins, actor, {
       nombre: 'Ana',
       rol: 'cajero',
+      sedes: [actor.sedeId],
       pin: '4826',
       pinConfirmacion: '4826',
     })
@@ -103,7 +104,7 @@ describe('productos', () => {
       actor,
       producto({ codigos: ['7790895000997', '1234'], stockInicial: 24_000 }),
     )
-    const p = await obtenerProducto(db, id)
+    const p = await obtenerProducto(db, id, actor.sedeId)
     expect(p).toMatchObject({
       precioVenta: 80_000,
       codigos: ['7790895000997', '1234'],
@@ -159,7 +160,7 @@ describe('productos', () => {
       producto({ nombre: 'Alfajor triple', codigos: ['2222', '3333'] }),
       T1,
     )
-    expect(await obtenerProducto(db, id)).toMatchObject({
+    expect(await obtenerProducto(db, id, actor.sedeId)).toMatchObject({
       nombre: 'Alfajor triple',
       codigos: ['2222', '3333'],
       version: 2,
@@ -199,8 +200,8 @@ describe('productos', () => {
     const fanta = await crearProducto(db, actor, producto({ nombre: 'Fanta 50% off', codigos: [] }))
     await setProductoActivo(db, actor, fanta, false)
 
-    const nombres = async (f: Parameters<typeof listarProductos>[1]) =>
-      (await listarProductos(db, f)).filas.map((p) => p.nombre)
+    const nombres = async (f: Parameters<typeof listarProductos>[2]) =>
+      (await listarProductos(db, actor.sedeId, f)).filas.map((p) => p.nombre)
 
     expect(await nombres({ busqueda: 'chocolate alfajor' })).toEqual(['Alfajor Triple Chocolate'])
     expect(await nombres({ busqueda: '779089500001' })).toEqual(['Coca Cola 500 ml'])
@@ -209,11 +210,11 @@ describe('productos', () => {
     expect(await nombres({ categoriaId: cat })).toEqual(['Alfajor Triple Chocolate'])
     expect(await nombres({ estado: 'inactivos' })).toEqual(['Fanta 50% off'])
 
-    const pagina = await listarProductos(db, { limite: 1, desde: 1 })
+    const pagina = await listarProductos(db, actor.sedeId, { limite: 1, desde: 1 })
     expect(pagina.total).toBe(2)
     expect(pagina.filas.map((p) => p.nombre)).toEqual(['Coca Cola 500 ml'])
 
-    const [alfajor] = (await listarProductos(db, { busqueda: 'alfajor' })).filas
+    const [alfajor] = (await listarProductos(db, actor.sedeId, { busqueda: 'alfajor' })).filas
     expect(alfajor).toMatchObject({
       categoria: 'Golosinas',
       codigos: '7790895000997',

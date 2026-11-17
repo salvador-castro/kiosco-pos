@@ -58,7 +58,7 @@ async function caja() {
   s.sqlite.prepare('delete from outbox').run()
   s.sqlite.prepare('delete from eventos_seguridad').run()
   const producto = async (codigo: string) => {
-    const r = await buscarParaVenta(s.db, codigo, CONFIG_BALANZA_DEFAULT)
+    const r = await buscarParaVenta(s.db, s.actor.sedeId, codigo, CONFIG_BALANZA_DEFAULT)
     if (r.tipo !== 'producto') throw new Error(r.tipo)
     return r.producto
   }
@@ -85,9 +85,9 @@ const eventos = (sqlite: Awaited<ReturnType<typeof caja>>['sqlite']) =>
 describe('turno', () => {
   it('apertura mínima: número correlativo, una sola abierta, outbox', async () => {
     const { db, actor, contar } = await caja()
-    expect(await turnoAbierto(db, actor.terminalId)).toBeNull()
+    expect(await turnoAbierto(db, actor.cajaId)).toBeNull()
     await abrirTurno(db, actor, 500_000, T1)
-    expect(await turnoAbierto(db, actor.terminalId)).toMatchObject({
+    expect(await turnoAbierto(db, actor.cajaId)).toMatchObject({
       numero: 1,
       montoInicial: 500_000,
       abiertoPor: 'Diego',
@@ -99,35 +99,41 @@ describe('turno', () => {
 
 describe('buscarParaVenta', () => {
   it('código exacto, inactivo y no encontrado', async () => {
-    const { db } = await caja()
-    expect(await buscarParaVenta(db, ' 7790895000997 ', CONFIG_BALANZA_DEFAULT)).toMatchObject({
+    const { db, actor } = await caja()
+    expect(
+      await buscarParaVenta(db, actor.sedeId, ' 7790895000997 ', CONFIG_BALANZA_DEFAULT),
+    ).toMatchObject({
       tipo: 'producto',
       producto: { nombre: 'Alfajor', stock: 10_000 },
       cantidad: null,
     })
-    expect(await buscarParaVenta(db, '999999', CONFIG_BALANZA_DEFAULT)).toEqual({
+    expect(await buscarParaVenta(db, actor.sedeId, '999999', CONFIG_BALANZA_DEFAULT)).toEqual({
       tipo: 'no_encontrado',
     })
   })
 
   it('etiqueta de balanza (habilitada): PLU → producto por kg con el peso', async () => {
-    const { db } = await caja()
+    const { db, actor } = await caja()
     let etiqueta = ''
     for (let d = 0; d <= 9; d++) if (gtinValido(`200123400750${d}`)) etiqueta = `200123400750${d}`
     const cfg = { ...CONFIG_BALANZA_DEFAULT, habilitada: true }
-    expect(await buscarParaVenta(db, etiqueta, cfg)).toMatchObject({
+    expect(await buscarParaVenta(db, actor.sedeId, etiqueta, cfg)).toMatchObject({
       tipo: 'producto',
       producto: { nombre: 'Queso cremoso' },
       cantidad: 750,
     })
     // Disabled: it's just an unknown barcode.
-    expect((await buscarParaVenta(db, etiqueta, CONFIG_BALANZA_DEFAULT)).tipo).toBe('no_encontrado')
+    expect((await buscarParaVenta(db, actor.sedeId, etiqueta, CONFIG_BALANZA_DEFAULT)).tipo).toBe(
+      'no_encontrado',
+    )
   })
 
   it('sugerencias por palabras, solo activos', async () => {
-    const { db } = await caja()
-    expect((await sugerenciasCaja(db, 'cremo que')).map((p) => p.nombre)).toEqual(['Queso cremoso'])
-    expect(await sugerenciasCaja(db, '  ')).toEqual([])
+    const { db, actor } = await caja()
+    expect((await sugerenciasCaja(db, actor.sedeId, 'cremo que')).map((p) => p.nombre)).toEqual([
+      'Queso cremoso',
+    ])
+    expect(await sugerenciasCaja(db, actor.sedeId, '  ')).toEqual([])
   })
 })
 
@@ -150,6 +156,7 @@ describe('registrarVenta', () => {
     const enc = await crearUsuario(db, pins, actor, {
       nombre: 'Enc',
       rol: 'encargado',
+      sedes: [actor.sedeId],
       pin: '730194',
       pinConfirmacion: '730194',
     })
@@ -283,7 +290,7 @@ describe('auditoría y snapshot del carrito', () => {
     await guardarCarrito(db, actor, c, T1)
 
     // "Restart": orphan snapshot found.
-    const r = await auditarCarritoHuerfano(db, actor.terminalId)
+    const r = await auditarCarritoHuerfano(db, actor)
     expect(r).toMatchObject({ perfilId: actor.perfilId, carrito: c })
     expect(eventos(sqlite)).toEqual([
       expect.objectContaining({
@@ -293,11 +300,11 @@ describe('auditoría y snapshot del carrito', () => {
       }),
     ])
     // Another restart before deciding: not audited twice.
-    await auditarCarritoHuerfano(db, actor.terminalId)
+    await auditarCarritoHuerfano(db, actor)
     expect(contar('eventos_seguridad')).toBe(1)
 
-    await descartarCarritoRecuperable(db, actor.terminalId)
-    expect(await auditarCarritoHuerfano(db, actor.terminalId)).toBeNull()
+    await descartarCarritoRecuperable(db, actor.cajaId)
+    expect(await auditarCarritoHuerfano(db, actor)).toBeNull()
   })
 
   it('carrito vacío borra el snapshot; snapshots en serie con la venta', async () => {

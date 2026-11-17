@@ -1,5 +1,6 @@
 import {
   CONFIG_BALANZA_DEFAULT,
+  type Permiso,
   PASOS_REDONDEO,
   POLITICAS_STOCK_NEGATIVO,
   type ConfigBalanza,
@@ -40,22 +41,22 @@ export interface ConfigValores {
 
 export type ClaveConfig = keyof ConfigValores
 
-/** `comercio` settings sync in Fase 2; `terminal` settings stay on this machine. */
+/** `comercio` settings sync in Fase 2; `caja` settings stay on this PC. */
 export const CONFIG_DEFAULTS: {
-  [K in ClaveConfig]: { ambito: 'comercio' | 'terminal'; valor: ConfigValores[K] }
+  [K in ClaveConfig]: { ambito: 'comercio' | 'caja'; valor: ConfigValores[K] }
 } = {
   stock_negativo: { ambito: 'comercio', valor: 'avisar' },
   descuento_tope_bps: { ambito: 'comercio', valor: 0 },
   autobloqueo_min: { ambito: 'comercio', valor: 10 },
   redondeo_paso: { ambito: 'comercio', valor: 0 },
   redondeo_modo: { ambito: 'comercio', valor: 'arriba' },
-  impresora: { ambito: 'terminal', valor: null },
-  ancho_ticket: { ambito: 'terminal', valor: 48 },
+  impresora: { ambito: 'caja', valor: null },
+  ancho_ticket: { ambito: 'caja', valor: 48 },
   balanza: { ambito: 'comercio', valor: CONFIG_BALANZA_DEFAULT },
-  impresion_modo: { ambito: 'terminal', valor: 'siempre' },
-  pagina_codigos: { ambito: 'terminal', valor: 'pc850' },
+  impresion_modo: { ambito: 'caja', valor: 'siempre' },
+  pagina_codigos: { ambito: 'caja', valor: 'pc850' },
   ticket_pie: { ambito: 'comercio', valor: null },
-  cajon_al_cobrar_efectivo: { ambito: 'terminal', valor: false },
+  cajon_al_cobrar_efectivo: { ambito: 'caja', valor: false },
 }
 
 /** Default values only (what a key that isn't stored yet reads as). */
@@ -117,20 +118,39 @@ export const ajustesSchema = z
 
 export type AjustesInput = z.input<typeof ajustesSchema>
 
+/** Who can change each key (PROJECT_SPEC §4). */
+export const PERMISO_AJUSTE: Record<ClaveConfig, Permiso> = {
+  stock_negativo: 'ajustes.caja',
+  descuento_tope_bps: 'ajustes.caja',
+  autobloqueo_min: 'ajustes.caja',
+  redondeo_paso: 'ajustes.caja',
+  redondeo_modo: 'ajustes.caja',
+  ticket_pie: 'ajustes.caja',
+  impresion_modo: 'ajustes.caja',
+  impresora: 'ajustes.impresora',
+  ancho_ticket: 'ajustes.impresora',
+  pagina_codigos: 'ajustes.avanzados',
+  cajon_al_cobrar_efectivo: 'ajustes.avanzados',
+  balanza: 'ajustes.avanzados',
+}
+
 /**
- * Saves the changed settings (admin only). Every key that actually changes gets an
- * `ajuste_modificado` event with the previous and new value (JSON); `comercio` keys also
- * go to the outbox. One batch for all of them.
+ * Saves the changed settings, each key with its own permission (`PERMISO_AJUSTE`). Every
+ * key that actually changes gets an `ajuste_modificado` event with the previous and new
+ * value (JSON); `comercio` keys also go to the outbox. One batch for all of them.
  */
 export function guardarAjustes(db: Db, actor: Actor, input: AjustesInput, now = new Date()) {
   return enSerie(db, async () => {
-    await exigirPermiso(db, actor, 'ajustes.caja')
     const nuevos = ajustesSchema.parse(input) as Partial<ConfigValores>
     const actuales = await leerConfig(db)
     const cambios = (Object.keys(nuevos) as ClaveConfig[]).filter(
       (k) => JSON.stringify(nuevos[k]) !== JSON.stringify(actuales[k]),
     )
     if (cambios.length === 0) return []
+    // Only the keys that actually change need their permission (the screen sends them all).
+    for (const p of new Set(cambios.map((k) => PERMISO_AJUSTE[k]))) {
+      await exigirPermiso(db, actor, p)
+    }
 
     const ts = iso(now)
     const ops = cambios.flatMap((clave) => {

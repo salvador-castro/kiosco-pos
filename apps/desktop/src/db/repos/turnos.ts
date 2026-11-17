@@ -20,8 +20,8 @@ export interface TurnoAbierto {
   abiertoPor: string
 }
 
-/** The open cash session of this terminal, or null. */
-export async function turnoAbierto(db: Db, terminalId: string): Promise<TurnoAbierto | null> {
+/** The open cash session of this caja, or null. */
+export async function turnoAbierto(db: Db, cajaId: string): Promise<TurnoAbierto | null> {
   const t = await db
     .select({
       id: sesionesCaja.id,
@@ -32,7 +32,7 @@ export async function turnoAbierto(db: Db, terminalId: string): Promise<TurnoAbi
     })
     .from(sesionesCaja)
     .innerJoin(perfiles, eq(perfiles.id, sesionesCaja.perfilAperturaId))
-    .where(and(eq(sesionesCaja.terminalId, terminalId), eq(sesionesCaja.estado, 'abierta')))
+    .where(and(eq(sesionesCaja.cajaId, cajaId), eq(sesionesCaja.estado, 'abierta')))
     .get()
   return t ?? null
 }
@@ -48,18 +48,19 @@ export function abrirTurno(db: Db, actor: Actor, montoInicial: number, now = new
     if (!Number.isSafeInteger(montoInicial) || montoInicial < 0) {
       throw new ErrorNegocio('Monto inicial inválido')
     }
-    if (await turnoAbierto(db, actor.terminalId)) {
+    if (await turnoAbierto(db, actor.cajaId)) {
       throw new ErrorNegocio('Ya hay un turno abierto en esta caja')
     }
     const ultimo = await db
       .select({ numero: sesionesCaja.numero })
       .from(sesionesCaja)
-      .where(eq(sesionesCaja.terminalId, actor.terminalId))
+      .where(eq(sesionesCaja.cajaId, actor.cajaId))
       .orderBy(desc(sesionesCaja.numero))
       .get()
     const fila = {
       id: newId(),
-      terminalId: actor.terminalId,
+      sedeId: actor.sedeId,
+      cajaId: actor.cajaId,
       numero: (ultimo?.numero ?? 0) + 1,
       perfilAperturaId: actor.perfilId,
       perfilCierreId: null,

@@ -18,11 +18,13 @@ import {
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { Db } from '../proxy'
 import {
+  cajas,
   carritoActual,
   comercio,
   movimientosStock,
   perfiles,
-  terminal,
+  productoSede,
+  sedes,
   productoCodigos,
   productos,
   stockActual,
@@ -40,6 +42,7 @@ import {
   metaAlta,
   type Actor,
 } from './comun'
+import { enSede, habilitadoEnSede, precioEfectivo } from './productos'
 import { turnoAbierto } from './turnos'
 
 export interface ProductoEnCaja extends ProductoVendible {
@@ -47,26 +50,27 @@ export interface ProductoEnCaja extends ProductoVendible {
   stock: number
 }
 
-const columnasCaja = {
-  id: productos.id,
-  nombre: productos.nombre,
-  unidadVenta: productos.unidadVenta,
-  precioVenta: productos.precioVenta,
-  alicuotaIvaBps: productos.alicuotaIvaBps,
-  controlaStock: productos.controlaStock,
-  activo: productos.activo,
-  stock: sql<number>`coalesce(${stockActual.stock}, 0)`,
-}
-
-function conStock(db: Db) {
+/** Products as sold in a sede: effective price, enabled flag and the sede's stock. */
+function enCaja(db: Db, sedeId: string) {
+  const join = enSede(sedeId)
   return db
-    .select(columnasCaja)
+    .select({
+      id: productos.id,
+      nombre: productos.nombre,
+      unidadVenta: productos.unidadVenta,
+      precioVenta: precioEfectivo,
+      alicuotaIvaBps: productos.alicuotaIvaBps,
+      controlaStock: productos.controlaStock,
+      vendible: sql<number>`(${productos.activo} = 1 and ${habilitadoEnSede} = 1)`,
+      stock: sql<number>`coalesce(${stockActual.stock}, 0)`,
+    })
     .from(productos)
-    .leftJoin(stockActual, eq(stockActual.productoId, productos.id))
+    .leftJoin(productoSede, join.ps)
+    .leftJoin(stockActual, join.stock)
 }
 
-async function porCodigo(db: Db, codigos: string[]) {
-  return conStock(db)
+async function porCodigo(db: Db, sedeId: string, codigos: string[]) {
+  return enCaja(db, sedeId)
     .innerJoin(productoCodigos, eq(productoCodigos.productoId, productos.id))
     .where(
       and(
@@ -85,25 +89,27 @@ export type ResultadoBusqueda =
       /** Quantity read from a scale label (thousandths), or null to use the default. */
       cantidad: number | null
     }
+  /** Deactivated, or not enabled in this sede. */
   | { tipo: 'inactivo'; nombre: string }
   | { tipo: 'no_encontrado' }
 
-const aCaja = ({ activo: _a, ...p }: { activo: boolean } & ProductoEnCaja): ProductoEnCaja => p
+const aCaja = ({ vendible: _v, ...p }: { vendible: number } & ProductoEnCaja): ProductoEnCaja => p
 
 /**
- * Scanner input: a scale label (if enabled and the PLU matches a weighed product) or an
- * exact barcode.
+ * Scanner input in a sede: a scale label (if enabled and the PLU matches a weighed product)
+ * or an exact barcode. Price = the sede's own or the general one.
  */
 export async function buscarParaVenta(
   db: Db,
+  sedeId: string,
   codigo: string,
   balanza: ConfigBalanza,
 ): Promise<ResultadoBusqueda> {
   const c = codigo.trim()
   const etiqueta = leerEtiquetaBalanza(c, balanza)
   if (etiqueta) {
-    const p = await porCodigo(db, candidatosPlu(etiqueta.plu))
-    if (p && p.activo && p.unidadVenta === 'kg') {
+    const p = await porCodigo(db, sedeId, candidatosPlu(etiqueta.plu))
+    if (p && p.vendible && p.unidadVenta === 'kg') {
       const cantidad =
         etiqueta.tipo === 'peso'
           ? etiqueta.cantidad
@@ -111,25 +117,26 @@ export async function buscarParaVenta(
       return { tipo: 'producto', producto: aCaja(p), cantidad }
     }
   }
-  const p = await porCodigo(db, [c])
+  const p = await porCodigo(db, sedeId, [c])
   if (!p) return { tipo: 'no_encontrado' }
-  if (!p.activo) return { tipo: 'inactivo', nombre: p.nombre }
+  if (!p.vendible) return { tipo: 'inactivo', nombre: p.nombre }
   return { tipo: 'producto', producto: aCaja(p), cantidad: null }
 }
 
-/** Name autocomplete for the cash register: active products, every word must match. */
+/** Name autocomplete for the register: products sellable in the sede, every word matches. */
 export async function sugerenciasCaja(
   db: Db,
+  sedeId: string,
   texto: string,
   limite = 8,
 ): Promise<ProductoEnCaja[]> {
   const palabras = texto.trim().split(/\s+/).filter(Boolean)
   if (palabras.length === 0) return []
-  const filas = await conStock(db)
+  const filas = await enCaja(db, sedeId)
     .where(
       and(
         isNull(productos.deletedAt),
-        eq(productos.activo, true),
+        sql`(${productos.activo} = 1 and ${habilitadoEnSede} = 1)`,
         ...palabras.map(
           (p) =>
             sql`${productos.nombre} like ${`%${p.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`} escape '\\'`,
@@ -141,13 +148,17 @@ export async function sugerenciasCaja(
   return filas.map(aCaja)
 }
 
-/** Current stock per product (thousandths). */
-export async function stockDe(db: Db, productoIds: string[]): Promise<Map<string, number>> {
+/** Current stock per product in a sede (thousandths). */
+export async function stockDe(
+  db: Db,
+  sedeId: string,
+  productoIds: string[],
+): Promise<Map<string, number>> {
   if (productoIds.length === 0) return new Map()
   const filas = await db
     .select()
     .from(stockActual)
-    .where(inArray(stockActual.productoId, productoIds))
+    .where(and(eq(stockActual.sedeId, sedeId), inArray(stockActual.productoId, productoIds)))
   return new Map(filas.map((f) => [f.productoId, f.stock]))
 }
 
@@ -172,7 +183,10 @@ export async function registrarItemQuitado(
   item: ItemCarrito,
   now = new Date(),
 ) {
-  await db.batch([...insertEvento(db, actor, 'item_quitado', detalleItem(item), now)])
+  const turno = await turnoAbierto(db, actor.cajaId)
+  await db.batch([
+    ...insertEvento(db, actor, 'item_quitado', detalleItem(item), now, null, turno?.id ?? null),
+  ])
 }
 
 export type MotivoCancelacion =
@@ -193,6 +207,7 @@ export function registrarVentaCancelada(
 ) {
   return enSerie(db, async () => {
     const t = totales(carrito)
+    const turno = await turnoAbierto(db, actor.cajaId)
     await db.batch([
       ...insertEvento(
         db,
@@ -208,8 +223,10 @@ export function registrarVentaCancelada(
           ...extra,
         },
         now,
+        null,
+        turno?.id ?? null,
       ),
-      db.delete(carritoActual).where(eq(carritoActual.terminalId, actor.terminalId)),
+      db.delete(carritoActual).where(eq(carritoActual.cajaId, actor.cajaId)),
     ])
   })
 }
@@ -224,11 +241,11 @@ export function guardarCarrito(db: Db, actor: Actor, carrito: Carrito, now = new
   // and resurrect a cart that was already charged.
   return enSerie(db, async () => {
     if (carrito.items.length === 0) {
-      await db.delete(carritoActual).where(eq(carritoActual.terminalId, actor.terminalId))
+      await db.delete(carritoActual).where(eq(carritoActual.cajaId, actor.cajaId))
       return
     }
     const fila = {
-      terminalId: actor.terminalId,
+      cajaId: actor.cajaId,
       perfilId: actor.perfilId,
       carrito,
       canceladoEn: null,
@@ -237,7 +254,7 @@ export function guardarCarrito(db: Db, actor: Actor, carrito: Carrito, now = new
     await db
       .insert(carritoActual)
       .values(fila)
-      .onConflictDoUpdate({ target: carritoActual.terminalId, set: fila })
+      .onConflictDoUpdate({ target: carritoActual.cajaId, set: fila })
   })
 }
 
@@ -255,18 +272,15 @@ export interface CarritoRecuperable {
  */
 export async function auditarCarritoHuerfano(
   db: Db,
-  terminalId: string,
+  caja: { cajaId: string; sedeId: string },
   now = new Date(),
 ): Promise<CarritoRecuperable | null> {
-  const fila = await db
-    .select()
-    .from(carritoActual)
-    .where(eq(carritoActual.terminalId, terminalId))
-    .get()
+  const { cajaId, sedeId } = caja
+  const fila = await db.select().from(carritoActual).where(eq(carritoActual.cajaId, cajaId)).get()
   if (!fila) return null
   const carrito = fila.carrito as Carrito
   if (carrito.items.length === 0) {
-    await db.delete(carritoActual).where(eq(carritoActual.terminalId, terminalId))
+    await db.delete(carritoActual).where(eq(carritoActual.cajaId, cajaId))
     return null
   }
   if (!fila.canceladoEn) {
@@ -274,7 +288,7 @@ export async function auditarCarritoHuerfano(
     await db.batch([
       ...insertEvento(
         db,
-        { perfilId: fila.perfilId, terminalId },
+        { perfilId: fila.perfilId, cajaId, sedeId },
         'venta_cancelada',
         {
           motivo: 'cierre inesperado',
@@ -290,19 +304,17 @@ export async function auditarCarritoHuerfano(
       db
         .update(carritoActual)
         .set({ canceladoEn: iso(now) })
-        .where(eq(carritoActual.terminalId, terminalId)),
+        .where(eq(carritoActual.cajaId, cajaId)),
     ])
   }
   return { perfilId: fila.perfilId, carrito, actualizadoEn: fila.actualizadoEn }
 }
 
 /** Discards an audited orphan cart (the user chose not to recover it). */
-export async function descartarCarritoRecuperable(db: Db, terminalId: string) {
+export async function descartarCarritoRecuperable(db: Db, cajaId: string) {
   await db
     .delete(carritoActual)
-    .where(
-      and(eq(carritoActual.terminalId, terminalId), sql`${carritoActual.canceladoEn} is not null`),
-    )
+    .where(and(eq(carritoActual.cajaId, cajaId), sql`${carritoActual.canceladoEn} is not null`))
 }
 
 // ---------------------------------------------------------------------------
@@ -318,14 +330,14 @@ export interface DatosVenta {
 /**
  * Charges the cart: venta + items + pagos + stock movements + audit events (F6/F9) and
  * their outbox rows in ONE batch; clears the cart snapshot. Serialized so the sale number
- * is sequential per terminal (the unique index is the backstop).
+ * is sequential per caja (the unique index is the backstop).
  */
 export function registrarVenta(db: Db, actor: Actor, datos: DatosVenta, now = new Date()) {
   return enSerie(db, async () => {
     await exigirPermiso(db, actor, 'venta.cobrar')
     const { carrito } = datos
     if (carrito.items.length === 0) throw new ErrorNegocio('La venta no tiene ítems')
-    const turno = await turnoAbierto(db, actor.terminalId)
+    const turno = await turnoAbierto(db, actor.cajaId)
     if (!turno) throw new ErrorNegocio('No hay un turno abierto en esta caja')
 
     const t = totales(carrito)
@@ -334,7 +346,9 @@ export function registrarVenta(db: Db, actor: Actor, datos: DatosVenta, now = ne
 
     // Re-check the stock policy at charge time (stock may have moved since adding).
     if (datos.politicaStock === 'bloquear') {
-      const stock = await stockDe(db, [...new Set(carrito.items.map((i) => i.productoId))])
+      const stock = await stockDe(db, actor.sedeId, [
+        ...new Set(carrito.items.map((i) => i.productoId)),
+      ])
       const sinStock = carrito.items.find(
         (i) =>
           evaluarStock(
@@ -350,13 +364,14 @@ export function registrarVenta(db: Db, actor: Actor, datos: DatosVenta, now = ne
     const ultima = await db
       .select({ numero: ventas.numero })
       .from(ventas)
-      .where(eq(ventas.terminalId, actor.terminalId))
+      .where(eq(ventas.cajaId, actor.cajaId))
       .orderBy(desc(ventas.numero))
       .get()
     const ts = iso(now)
     const venta = {
       id: newId(),
-      terminalId: actor.terminalId,
+      sedeId: actor.sedeId,
+      cajaId: actor.cajaId,
       sesionId: turno.id,
       perfilId: actor.perfilId,
       numero: (ultima?.numero ?? 0) + 1,
@@ -421,7 +436,8 @@ export function registrarVenta(db: Db, actor: Actor, datos: DatosVenta, now = ne
             ventaId: venta.id,
             compraId: null,
             perfilId: actor.perfilId,
-            terminalId: actor.terminalId,
+            sedeId: actor.sedeId,
+            cajaId: actor.cajaId,
             createdAt: ts,
           }) satisfies typeof movimientosStock.$inferInsert,
       )
@@ -437,6 +453,7 @@ export function registrarVenta(db: Db, actor: Actor, datos: DatosVenta, now = ne
             { ...detalleItem(i), precio_original: i.precioOriginal, venta_id: venta.id },
             now,
             i.precioAutorizadoPor,
+            turno.id,
           ),
         ),
       ...(carrito.descuento && t.descuento > 0
@@ -453,6 +470,7 @@ export function registrarVenta(db: Db, actor: Actor, datos: DatosVenta, now = ne
             },
             now,
             carrito.descuento.autorizadoPor,
+            turno.id,
           )
         : []),
     ]
@@ -473,7 +491,7 @@ export function registrarVenta(db: Db, actor: Actor, datos: DatosVenta, now = ne
         insertOutbox(db, 'movimientos_stock', m.id, movimientosStock, m, now),
       ]),
       ...eventos,
-      db.delete(carritoActual).where(eq(carritoActual.terminalId, actor.terminalId)),
+      db.delete(carritoActual).where(eq(carritoActual.cajaId, actor.cajaId)),
     ])
     return { id: venta.id, numero: venta.numero, total: venta.total, vuelto: pagos.vuelto }
   })
@@ -499,18 +517,22 @@ export async function ventaParaTicket(db: Db, ventaId: string) {
       descuento: ventas.descuento,
       total: ventas.total,
       cajero: perfiles.nombre,
-      terminalNombre: terminal.nombre,
-      terminalNumero: terminal.numero,
+      cajaNombre: cajas.nombre,
+      cajaNumero: cajas.numero,
+      sedeNombre: sedes.nombre,
+      sedeCodigo: sedes.codigo,
+      sedeDomicilio: sedes.domicilio,
     })
     .from(ventas)
     .innerJoin(perfiles, eq(perfiles.id, ventas.perfilId))
-    .innerJoin(terminal, eq(terminal.id, ventas.terminalId))
+    .innerJoin(cajas, eq(cajas.id, ventas.cajaId))
+    .innerJoin(sedes, eq(sedes.id, ventas.sedeId))
     .where(eq(ventas.id, ventaId))
     .get()
   if (!v) throw new ErrorNegocio('La venta no existe')
   const [c, items, pagos] = await Promise.all([
     db
-      .select({ nombre: comercio.razonSocial, domicilio: comercio.domicilio, cuit: comercio.cuit })
+      .select({ nombre: comercio.razonSocial, cuit: comercio.cuit })
       .from(comercio)
       .where(isNull(comercio.deletedAt))
       .get(),
@@ -532,8 +554,9 @@ export async function ventaParaTicket(db: Db, ventaId: string) {
       .orderBy(asc(ventaPagos.createdAt)),
   ])
   return {
-    comercio: c ?? { nombre: '', domicilio: null, cuit: null },
-    terminal: { nombre: v.terminalNombre, numero: v.terminalNumero },
+    comercio: { nombre: c?.nombre ?? '', cuit: c?.cuit ?? null },
+    sede: { nombre: v.sedeNombre, codigo: v.sedeCodigo, domicilio: v.sedeDomicilio },
+    caja: { nombre: v.cajaNombre, numero: v.cajaNumero },
     venta: {
       numero: v.numero,
       fecha: v.fecha,
@@ -547,15 +570,15 @@ export async function ventaParaTicket(db: Db, ventaId: string) {
   }
 }
 
-/** Last completed sale of this terminal (F10 reprint), or null. */
+/** Last completed sale of this caja (F10 reprint), or null. */
 export async function ultimaVenta(
   db: Db,
-  terminalId: string,
+  cajaId: string,
 ): Promise<{ id: string; numero: number } | null> {
   const v = await db
     .select({ id: ventas.id, numero: ventas.numero })
     .from(ventas)
-    .where(and(eq(ventas.terminalId, terminalId), eq(ventas.estado, 'completada')))
+    .where(and(eq(ventas.cajaId, cajaId), eq(ventas.estado, 'completada')))
     .orderBy(desc(ventas.numero))
     .get()
   return v ?? null
@@ -575,6 +598,8 @@ export async function registrarReimpresion(
       'ticket_reimpreso',
       { venta_id: venta.id, numero: venta.numero },
       now,
+      null,
+      (await turnoAbierto(db, actor.cajaId))?.id ?? null,
     ),
   ])
 }
@@ -589,5 +614,8 @@ export async function registrarCajonManual(
   autorizadoPor: string,
   now = new Date(),
 ) {
-  await db.batch([...insertEvento(db, actor, 'cajon_abierto_manual', {}, now, autorizadoPor)])
+  const turno = await turnoAbierto(db, actor.cajaId)
+  await db.batch([
+    ...insertEvento(db, actor, 'cajon_abierto_manual', {}, now, autorizadoPor, turno?.id ?? null),
+  ])
 }

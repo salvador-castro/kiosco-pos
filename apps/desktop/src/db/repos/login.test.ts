@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createTestDb } from '../testing'
 import * as s from '../schema'
 import { crearComercioInicial } from './comercio'
-import { autorizarEncargado, estadoPinTerminal, intentarLogin, perfilesActivos } from './login'
+import { autorizarEncargado, estadoPinCaja, intentarLogin, perfilesActivos } from './login'
 import { DATOS_SETUP, fakePins } from './testing'
 
 const T0 = new Date('2026-11-18T12:00:00.000Z')
@@ -13,17 +13,49 @@ const MIN = 60_000
 async function setup() {
   const { db, sqlite } = createTestDb()
   const pins = fakePins(sqlite)
-  const { terminal, admin } = await crearComercioInicial(db, pins, DATOS_SETUP, T0)
+  const { caja, admin } = await crearComercioInicial(db, pins, DATOS_SETUP, T0)
+  const sedeId = caja.sede.id
+  const otraSede = newId()
   const cajero = { id: newId(), nombre: 'ana', rol: 'cajero' as const }
   const inactivo = { id: newId(), nombre: 'Zoe', rol: 'cajero' as const }
+  const deOtraSede = { id: newId(), nombre: 'Lucas', rol: 'cajero' as const }
+  const duenia = { id: newId(), nombre: 'Marta', rol: 'duenio' as const }
+  const asignar = (perfilId: string, sede: string) =>
+    db.insert(s.perfilSedes).values({ id: newId(), perfilId, sedeId: sede })
   await db.batch([
+    db.insert(s.sedes).values({ id: otraSede, nombre: 'Campus', codigo: 'CAM' }),
     db.insert(s.perfiles).values({ ...cajero, pinHash: 'fake:4826' }),
     db.insert(s.perfiles).values({ ...inactivo, pinHash: 'fake:4826', activo: false }),
+    db.insert(s.perfiles).values({ ...deOtraSede, pinHash: 'fake:4826' }),
+    db.insert(s.perfiles).values({ ...duenia, pinHash: 'fake:730194' }),
+    asignar(cajero.id, sedeId),
+    asignar(inactivo.id, sedeId),
+    asignar(deOtraSede.id, otraSede),
   ])
   sqlite.prepare('delete from outbox').run()
+  const intento = (perfilId: string, pin: string, ms = 0) => ({
+    cajaId: caja.id,
+    sedeId,
+    perfilId,
+    pin,
+    now: at(ms),
+  })
   const login = (perfilId: string, pin: string, ms = 0) =>
-    intentarLogin(db, pins, { terminalId: terminal.id, perfilId, pin, now: at(ms) })
-  return { db, sqlite, pins, terminal, admin, cajero, inactivo, login }
+    intentarLogin(db, pins, intento(perfilId, pin, ms))
+  return {
+    db,
+    sqlite,
+    pins,
+    caja,
+    sedeId,
+    admin,
+    cajero,
+    inactivo,
+    deOtraSede,
+    duenia,
+    login,
+    intento,
+  }
 }
 
 const eventos = (sqlite: ReturnType<typeof createTestDb>['sqlite']) =>
@@ -32,10 +64,21 @@ const eventos = (sqlite: ReturnType<typeof createTestDb>['sqlite']) =>
     .all() as { tipo: string; perfil_id: string | null; detalle: string }[]
 
 describe('perfilesActivos', () => {
-  it('lista activos ordenados por nombre, y filtra por rol', async () => {
-    const { db, admin, cajero } = await setup()
-    expect((await perfilesActivos(db)).map((p) => p.id)).toEqual([cajero.id, admin.id])
-    expect(await perfilesActivos(db, ['admin', 'encargado'])).toEqual([admin])
+  it('solo los de la sede (más admin y dueño), ordenados por nombre, y filtra por rol', async () => {
+    const { db, sedeId, admin, deOtraSede, duenia } = await setup()
+    expect((await perfilesActivos(db, sedeId)).map((p) => p.nombre)).toEqual([
+      'ana',
+      'Diego',
+      'Marta',
+    ])
+    expect(await perfilesActivos(db, sedeId, ['admin', 'encargado'])).toEqual([admin])
+    expect((await perfilesActivos(db, sedeId)).map((p) => p.id)).not.toContain(deOtraSede.id)
+    expect(await perfilesActivos(db, sedeId, ['duenio'])).toEqual([duenia])
+  })
+
+  it('un cajero de otra sede no puede entrar en esta caja (cuenta como fallo)', async () => {
+    const { deOtraSede, login } = await setup()
+    expect(await login(deOtraSede.id, '4826')).toEqual({ tipo: 'fallido', restantes: 4 })
   })
 })
 
@@ -50,11 +93,11 @@ describe('intentarLogin', () => {
     expect(outbox).toEqual([{ tabla: 'eventos_seguridad' }])
   })
 
-  it('el contador es por terminal: cambiar de usuario no lo resetea', async () => {
-    const { db, sqlite, terminal, admin, cajero, login } = await setup()
+  it('el contador es por caja: cambiar de usuario no lo resetea', async () => {
+    const { db, sqlite, caja, admin, cajero, login } = await setup()
     expect(await login(cajero.id, '1111', 0)).toEqual({ tipo: 'fallido', restantes: 4 })
     expect(await login(admin.id, '1111', 1000)).toEqual({ tipo: 'fallido', restantes: 3 })
-    expect((await estadoPinTerminal(db, terminal.id)).fallosConsecutivos).toBe(2)
+    expect((await estadoPinCaja(db, caja.id)).fallosConsecutivos).toBe(2)
     expect(eventos(sqlite).map((e) => e.tipo)).toEqual(['pin_fallido', 'pin_fallido'])
   })
 
@@ -82,17 +125,17 @@ describe('intentarLogin', () => {
   })
 
   it('intentos simultáneos se serializan (no leen el mismo estado)', async () => {
-    const { db, terminal, cajero, login } = await setup()
+    const { db, caja, cajero, login } = await setup()
     await Promise.all(Array.from({ length: 3 }, (_, i) => login(cajero.id, '0000', i)))
-    expect((await estadoPinTerminal(db, terminal.id)).fallosConsecutivos).toBe(3)
+    expect((await estadoPinCaja(db, caja.id)).fallosConsecutivos).toBe(3)
   })
 })
 
 describe('autorizarEncargado', () => {
   it('acepta admin/encargado y rechaza el PIN de un cajero, compartiendo el contador', async () => {
-    const { db, sqlite, pins, terminal, admin, cajero } = await setup()
+    const { db, sqlite, pins, caja, admin, cajero, intento } = await setup()
     const autorizar = (perfilId: string, pin: string) =>
-      autorizarEncargado(db, pins, { terminalId: terminal.id, perfilId, pin, now: T0 })
+      autorizarEncargado(db, pins, intento(perfilId, pin))
 
     expect(await autorizar(cajero.id, '4826')).toMatchObject({ tipo: 'fallido', restantes: 4 })
     expect(await autorizar(admin.id, '482613')).toEqual({ tipo: 'ok', perfil: admin })
@@ -100,6 +143,6 @@ describe('autorizarEncargado', () => {
       'autorizacion',
       'autorizacion',
     ])
-    expect((await estadoPinTerminal(db, terminal.id)).fallosConsecutivos).toBe(0)
+    expect((await estadoPinCaja(db, caja.id)).fallosConsecutivos).toBe(0)
   })
 })

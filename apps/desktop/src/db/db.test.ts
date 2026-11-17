@@ -6,15 +6,17 @@ import { createTestDb } from './testing'
 
 async function fixture() {
   const { db } = createTestDb()
-  const ids = { terminal: newId(), perfil: newId(), sesion: newId(), producto: newId() }
+  const ids = { sede: newId(), caja: newId(), perfil: newId(), sesion: newId(), producto: newId() }
   await db.batch([
-    db.insert(s.terminal).values({ id: ids.terminal, nombre: 'Caja 1' }),
+    db.insert(s.sedes).values({ id: ids.sede, nombre: 'Medrano', codigo: 'MED' }),
+    db.insert(s.cajas).values({ id: ids.caja, sedeId: ids.sede, nombre: 'Caja 1', numero: 1 }),
     db
       .insert(s.perfiles)
       .values({ id: ids.perfil, nombre: 'Ana', rol: 'cajero', pinHash: '$2b$10$x' }),
     db.insert(s.sesionesCaja).values({
       id: ids.sesion,
-      terminalId: ids.terminal,
+      sedeId: ids.sede,
+      cajaId: ids.caja,
       numero: 1,
       perfilAperturaId: ids.perfil,
     }),
@@ -52,7 +54,12 @@ describe('esquema local + proxy Drizzle', () => {
 
   it('batch es atómico: si falla un statement no queda nada', async () => {
     const { db, ids } = await fixture()
-    const venta = { terminalId: ids.terminal, sesionId: ids.sesion, perfilId: ids.perfil }
+    const venta = {
+      sedeId: ids.sede,
+      cajaId: ids.caja,
+      sesionId: ids.sesion,
+      perfilId: ids.perfil,
+    }
     await expect(
       db.batch([
         db.insert(s.ventas).values({ id: newId(), ...venta, numero: 1, subtotal: 100, total: 100 }),
@@ -66,22 +73,31 @@ describe('esquema local + proxy Drizzle', () => {
   it('stock_actual suma movimientos en milésimas', async () => {
     const { db, ids } = await fixture()
     await db.batch([
-      db
-        .insert(s.movimientosStock)
-        .values({ id: newId(), productoId: ids.producto, tipo: 'compra', cantidad: 5_000 }),
-      db
-        .insert(s.movimientosStock)
-        .values({ id: newId(), productoId: ids.producto, tipo: 'venta', cantidad: -250 }),
       db.insert(s.movimientosStock).values({
         id: newId(),
         productoId: ids.producto,
+        sedeId: ids.sede,
+        tipo: 'compra',
+        cantidad: 5_000,
+      }),
+      db.insert(s.movimientosStock).values({
+        id: newId(),
+        productoId: ids.producto,
+        sedeId: ids.sede,
+        tipo: 'venta',
+        cantidad: -250,
+      }),
+      db.insert(s.movimientosStock).values({
+        id: newId(),
+        productoId: ids.producto,
+        sedeId: ids.sede,
         tipo: 'merma',
         cantidad: -100,
         motivo: 'Vencido',
       }),
     ])
     const [row] = await db.select().from(s.stockActual)
-    expect(row).toEqual({ productoId: ids.producto, stock: 4_650 })
+    expect(row).toEqual({ productoId: ids.producto, sedeId: ids.sede, stock: 4_650 })
   })
 
   it('eventos_seguridad guarda el detalle como JSON', async () => {
@@ -89,7 +105,8 @@ describe('esquema local + proxy Drizzle', () => {
     const detalle = { producto_id: ids.producto, cantidad: 250, monto: 308_642 }
     await db.insert(s.eventosSeguridad).values({
       id: newId(),
-      terminalId: ids.terminal,
+      sedeId: ids.sede,
+      cajaId: ids.caja,
       perfilId: ids.perfil,
       tipo: 'item_quitado',
       detalle,

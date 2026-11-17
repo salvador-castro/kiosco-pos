@@ -10,13 +10,13 @@ import {
   registrarFallo,
   verificarBloqueo,
   validarFormatoPin,
-  type EstadoPinTerminal,
+  type EstadoPinCaja,
 } from './pin'
 
 const MIN = 60_000
 const T0 = Date.UTC(2026, 10, 18, 12, 0, 0)
 
-function fallar(n: number, estado: EstadoPinTerminal = ESTADO_PIN_INICIAL, t = T0) {
+function fallar(n: number, estado: EstadoPinCaja = ESTADO_PIN_INICIAL, t = T0) {
   let e = estado
   const eventos = []
   for (let i = 0; i < n; i++) {

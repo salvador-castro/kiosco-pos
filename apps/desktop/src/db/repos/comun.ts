@@ -1,8 +1,15 @@
-import { can, newId, type Permiso, type Rol, type TipoEventoSeguridad } from '@kiosco/shared'
+import {
+  accedeASede,
+  can,
+  newId,
+  type Permiso,
+  type Rol,
+  type TipoEventoSeguridad,
+} from '@kiosco/shared'
 import { and, eq, getTableColumns, isNull } from 'drizzle-orm'
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
 import type { Db } from '../proxy'
-import { eventosSeguridad, outbox, perfiles } from '../schema'
+import { eventosSeguridad, outbox, perfiles, perfilSedes } from '../schema'
 
 /** ISO-8601 UTC with milliseconds, the format of every SQLite timestamp. */
 export const iso = (d: Date) => d.toISOString()
@@ -59,10 +66,11 @@ export function enSerie<T>(clave: object, fn: () => Promise<T>): Promise<T> {
   return actual
 }
 
-/** Who performs a write: the logged-in perfil on this terminal. */
+/** Who performs a write: the logged-in perfil on this PC's caja (and its sede). */
 export interface Actor {
   perfilId: string
-  terminalId: string
+  cajaId: string
+  sedeId: string
 }
 
 /** Domain error with a message meant for the UI (Spanish). */
@@ -70,32 +78,54 @@ export class ErrorNegocio extends Error {
   override name = 'ErrorNegocio'
 }
 
+/** Sedes assigned to a perfil (empty for admin/dueño, who access every sede). */
+export async function sedesDePerfil(db: Db, perfilId: string): Promise<string[]> {
+  const filas = await db
+    .select({ sedeId: perfilSedes.sedeId })
+    .from(perfilSedes)
+    .where(and(eq(perfilSedes.perfilId, perfilId), isNull(perfilSedes.deletedAt)))
+  return filas.map((f) => f.sedeId)
+}
+
 /**
  * Re-checks the permission against the DB (the session in memory could be stale, e.g. a
- * user deactivated or demoted while logged in). Returns the actor's current role.
+ * user deactivated, demoted or unassigned from the sede while logged in), including
+ * access to `sedeId` (the actor's sede by default). Returns the actor's current role.
  */
-export async function exigirPermiso(db: Db, actor: Actor, permiso: Permiso): Promise<Rol> {
+export async function exigirPermiso(
+  db: Db,
+  actor: Actor,
+  permiso: Permiso,
+  sedeId: string = actor.sedeId,
+): Promise<Rol> {
   const p = await db
     .select({ rol: perfiles.rol, activo: perfiles.activo })
     .from(perfiles)
     .where(and(eq(perfiles.id, actor.perfilId), isNull(perfiles.deletedAt)))
     .get()
   if (!p || !can(p, permiso)) throw new ErrorNegocio('No tenés permiso para hacer esto')
+  if (!accedeASede(p, sedeId, await sedesDePerfil(db, actor.perfilId))) {
+    throw new ErrorNegocio('No tenés acceso a esa sede')
+  }
   return p.rol
 }
 
 /** Security event + its outbox row (append to the same batch as the change). */
 export function insertEvento(
   db: Db,
-  actor: Actor,
+  /** `perfilId` null only for PIN attempts on a perfil that doesn't exist. */
+  actor: Omit<Actor, 'perfilId'> & { perfilId: string | null },
   tipo: TipoEventoSeguridad,
   detalle: Record<string, string | number | boolean | null>,
   now: Date,
   autorizadoPor: string | null = null,
+  turnoId: string | null = null,
 ) {
   const evento = {
     id: newId(),
-    terminalId: actor.terminalId,
+    sedeId: actor.sedeId,
+    cajaId: actor.cajaId,
+    turnoId,
     perfilId: actor.perfilId,
     autorizadoPor,
     tipo,

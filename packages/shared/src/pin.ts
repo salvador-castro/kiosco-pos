@@ -1,14 +1,14 @@
 /**
- * PIN lockout policy, evaluated offline on each terminal.
+ * PIN lockout policy, evaluated offline on each caja.
  *
- * - Counting is PER TERMINAL (not per user): every failed PIN on the terminal counts,
+ * - Counting is PER CAJA (not per user): every failed PIN on the caja counts,
  *   whichever perfil was selected, so cycling users doesn't bypass the limit.
- * - After MAX_INTENTOS consecutive failures the terminal locks. Lock duration doubles on
+ * - After MAX_INTENTOS consecutive failures the caja locks. Lock duration doubles on
  *   each consecutive lock (5, 10, 20, 40, 60 min cap) and resets after a successful login.
  * - Clock rollback protection: if the local clock goes backwards while locked, the lock
  *   stays (we never unlock because of an earlier `now`).
  *
- * Pure functions: the caller persists `EstadoPinTerminal` in SQLite and records the
+ * Pure functions: the caller persists `EstadoPinCaja` in SQLite and records the
  * returned `evento` in the local `eventos_seguridad` table (synced via outbox).
  */
 import type { Rol } from './roles'
@@ -40,10 +40,10 @@ export function validarFormatoPin(rol: Rol, pin: string): string | null {
   return null
 }
 
-export interface EstadoPinTerminal {
+export interface EstadoPinCaja {
   fallosConsecutivos: number
   bloqueosConsecutivos: number
-  /** Epoch ms until which the terminal is locked, or null. */
+  /** Epoch ms until which the caja is locked, or null. */
   bloqueadoHasta: number | null
   /** Epoch ms of the last attempt, used to detect clock rollback. */
   ultimoIntento: number | null
@@ -83,7 +83,7 @@ export interface EventoPin {
   detalle: Record<string, number | string | null>
 }
 
-export const ESTADO_PIN_INICIAL: EstadoPinTerminal = {
+export const ESTADO_PIN_INICIAL: EstadoPinCaja = {
   fallosConsecutivos: 0,
   bloqueosConsecutivos: 0,
   bloqueadoHasta: null,
@@ -100,7 +100,7 @@ export interface VerificacionBloqueo {
   restanteMs: number
 }
 
-export function verificarBloqueo(estado: EstadoPinTerminal, now: number): VerificacionBloqueo {
+export function verificarBloqueo(estado: EstadoPinCaja, now: number): VerificacionBloqueo {
   if (estado.bloqueadoHasta === null) return { bloqueado: false, restanteMs: 0 }
   // Clock went backwards (before the last attempt): keep the full lock.
   if (estado.ultimoIntento !== null && now < estado.ultimoIntento) {
@@ -111,11 +111,11 @@ export function verificarBloqueo(estado: EstadoPinTerminal, now: number): Verifi
 }
 
 export function registrarFallo(
-  estado: EstadoPinTerminal,
+  estado: EstadoPinCaja,
   now: number,
-): { estado: EstadoPinTerminal; evento: EventoPin } {
+): { estado: EstadoPinCaja; evento: EventoPin } {
   if (verificarBloqueo(estado, now).bloqueado) {
-    throw new Error('La terminal está bloqueada: no se deben validar PINs')
+    throw new Error('La caja está bloqueada: no se deben validar PINs')
   }
   const fallos = estado.fallosConsecutivos + 1
   if (fallos < PIN_MAX_INTENTOS) {
@@ -150,9 +150,9 @@ export function registrarFallo(
 }
 
 export function registrarExito(
-  estado: EstadoPinTerminal,
+  estado: EstadoPinCaja,
   now: number,
-): { estado: EstadoPinTerminal; evento: EventoPin } {
+): { estado: EstadoPinCaja; evento: EventoPin } {
   return {
     estado: { ...ESTADO_PIN_INICIAL, ultimoIntento: now },
     evento: { tipo: 'pin_ok', detalle: { fallos_previos: estado.fallosConsecutivos } },
@@ -161,13 +161,13 @@ export function registrarExito(
 
 export type ResultadoIntentoPin =
   | { tipo: 'bloqueado'; restanteMs: number }
-  | { tipo: 'ok'; estado: EstadoPinTerminal; evento: EventoPin }
-  | { tipo: 'fallido'; estado: EstadoPinTerminal; evento: EventoPin; restantes: number }
-  | { tipo: 'bloqueo'; estado: EstadoPinTerminal; evento: EventoPin; restanteMs: number }
+  | { tipo: 'ok'; estado: EstadoPinCaja; evento: EventoPin }
+  | { tipo: 'fallido'; estado: EstadoPinCaja; evento: EventoPin; restantes: number }
+  | { tipo: 'bloqueo'; estado: EstadoPinCaja; evento: EventoPin; restanteMs: number }
 
-/** Must be checked BEFORE verifying the PIN: a locked terminal never runs the hash check. */
+/** Must be checked BEFORE verifying the PIN: a locked caja never runs the hash check. */
 export function puedeIntentarPin(
-  estado: EstadoPinTerminal,
+  estado: EstadoPinCaja,
   now: number,
 ): Extract<ResultadoIntentoPin, { tipo: 'bloqueado' }> | null {
   const v = verificarBloqueo(estado, now)
@@ -176,10 +176,10 @@ export function puedeIntentarPin(
 
 /**
  * Login flow on top of the lockout rules: given whether the PIN matched, returns the new
- * terminal state and the event to persist (both in the same db batch).
+ * caja state and the event to persist (both in the same db batch).
  */
 export function resolverIntentoPin(
-  estado: EstadoPinTerminal,
+  estado: EstadoPinCaja,
   pinCorrecto: boolean,
   now: number,
 ): ResultadoIntentoPin {
