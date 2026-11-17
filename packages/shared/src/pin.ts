@@ -64,6 +64,10 @@ export const TIPOS_EVENTO_SEGURIDAD = [
   'usuario_desactivado',
   'usuario_reactivado',
   'pin_reseteado',
+  // Settings and printing (detalle: clave + valor_anterior / valor_nuevo; venta_id)
+  'ajuste_modificado',
+  'cajon_abierto_manual',
+  'ticket_reimpreso',
 ] as const
 
 export type TipoEventoSeguridad = (typeof TIPOS_EVENTO_SEGURIDAD)[number]

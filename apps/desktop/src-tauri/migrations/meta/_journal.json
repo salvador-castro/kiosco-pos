@@ -29,6 +29,13 @@
       "when": 1794948589920,
       "tag": "0003_carrito_actual",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1794950112097,
+      "tag": "0004_eventos_ajustes_impresion",
+      "breakpoints": true
     }
   ]
 }

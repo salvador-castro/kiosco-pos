@@ -1,4 +1,5 @@
 mod db;
+mod impresora;
 mod pin;
 
 use db::{
@@ -55,7 +56,9 @@ pub fn run() {
             db_batch,
             db_info,
             pin::pin_hash,
-            pin::pin_verificar
+            pin::pin_verificar,
+            impresora::impresoras_listar,
+            impresora::imprimir_raw
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar la aplicación");
