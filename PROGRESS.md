@@ -19,14 +19,27 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 **Próximo paso exacto:**
 
-1. **Bloque 6 (multi-sede local y roles), en curso en la rama `feat/multisede`:**
-   - ✅ `shared` (rol dueño, matriz de permisos completa con tests, reglas de sedes, `numeroTicket`) y migración local `0005_multisede` (verificada: estructura idéntica a `schema.ts` y test de Rust con datos v4 → v5).
-   - ✅ Repositorios (`92dd789`): actor con caja y sede, permisos con alcance por sede, asistente con sede/caja/vinculación, login por sede, usuarios con sedes, Sedes y cajas + revincular, `producto_sede` (precio efectivo, habilitación, stock por sede), reglas del encargado y revisión de productos, ventas/turnos/ticket/ajustes por clave. 81 tests de desktop (9 específicos multi-sede).
-   - ⏳ **Siguiente: la UI** (renombre terminal → caja en stores/pantallas, cabecera "Sede · Caja", asistente de 4 pasos, página Sedes y cajas con revincular, usuarios con sedes y rol dueño, producto con tarjeta "Por sede" y vista de pendientes de revisión, ajustes por permiso). La app desktop no compila en la rama hasta terminarla.
-   - Después: migración de Supabase (rol `duenio`, `sedes`, `perfil_sedes`, `terminales` → `cajas`, eventos), seed y `apps/web`.
-   - Al quedar todo en verde: merge a `main` con los commits por capa, versión 0.2.0 y prueba manual.
-2. Cada build a probar sube la versión con `pnpm version:desktop` (el último probado es 0.1.0; el bloque 6 cierra con 0.2.0).
-3. Sigue sin confirmar el autobloqueo a los 10 min sin actividad (bloque 2).
+1. **Bloque 6 (multi-sede local y roles): implementado, en `main`; falta la prueba manual con la versión 0.2.0.**
+   - **Aplicar en maxiKiosco** `20261123000000_multisede.sql` con `pnpm db:push --password` (probada en PGlite con datos previos y desde cero; la caja demo existente pasa a "Sede 1").
+   - **Probar en la app** (`pnpm dev:desktop`; al abrir aplica la migración local `0005` con backup y tu base pasa a "Sede 1 · Caja 1"):
+     - Cabecera "Sede 1 · Caja 1"; ventas, F10 y tickets con número `S01-C01-…`.
+     - Sedes y cajas: crear una sede (ej. Campus, CAM) con cajas; editar; "Vincular esta PC" a otra caja (pide cerrar sesión) y volver.
+     - Usuarios: crear un dueño (PIN 6–8) y un cajero solo de Campus; el cajero no aparece en el login de Sede 1. Como dueño: no puede tocar admins.
+     - Productos: precio propio en una sede (el listado muestra "propio · general $X"); deshabilitar en una sede ("no se vende en esta sede" y en la caja da "desactivado").
+     - Como encargado: crear un producto (sin costo, habilitado solo en su sede, se vende al instante), intentar cambiar el precio general (bloqueado), editar el precio de su sede en "Por sede". Como dueño: "Pendientes de revisión" muestra "sin costo"; revisar.
+     - Ajustes como encargado: solo impresora y ancho.
+2. **Siguiente bloque: 7 — turnos por empleado** (presentar el plan detallado).
+3. Cada build a probar sube la versión con `pnpm version:desktop` (el bloque 6 es la 0.2.0).
+4. Sigue sin confirmar el autobloqueo a los 10 min sin actividad (bloque 2).
+
+### Bloque 6: qué quedó hecho
+
+- **`shared`:** rol dueño, matriz completa de permisos (testeada rol × permiso), `accedeASede`, reglas de usuarios por sede, `sedeSchema`/`cajaSchema`, `numeroTicket`.
+- **Migración local `0005_multisede`:** escrita a mano a partir del DDL de drizzle-kit (estructura idéntica a `schema.ts`, verificada); test de Rust v4 → v5 con datos.
+- **Repositorios:** actor con caja y sede (permiso con alcance por sede), asistente con sede/caja/vinculación, login por sede, usuarios con sedes, sedes y cajas + revincular, `producto_sede`, reglas del encargado y revisión, ventas/turnos/ticket/ajustes por clave. 9 tests multi-sede.
+- **UI:** cabecera "Sede · Caja", asistente de 4 pasos, Sedes y cajas, usuarios con sedes y rol Dueño, tarjeta "Por sede", aviso y página de pendientes de revisión ("sin costo"), ajustes por permiso.
+- **Supabase:** migración `20261123000000_multisede.sql` + seed (sede Medrano) + `db:seed:clean`; probadas en PGlite. **La prueba encontró un bug antes de aplicarla:** el backfill de `eventos_seguridad` chocaba con su trigger append-only (en Supabase el `db push` habría fallado); se desactiva el trigger solo para ese `UPDATE`.
+- **Reportes de margen (futuro):** marcar o excluir con aviso los productos sin costo (creados por encargados, no revisados). Anotado en `PROJECT_SPEC.md` §6.5.
 
 ### Bloque 6: decisiones (17/11)
 
@@ -133,7 +146,7 @@ Plan original aprobado el 18/11/2026; reordenado el 17/11 por el cambio de alcan
 | 3   | ABM productos / categorías / proveedores + usuarios                             | ✅                               |
 | 4   | Pantalla de caja + cobro (+ EAN-13 de balanza, opcional y apagado)              | ✅                               |
 | 5   | Ticket ESC/POS (Windows RAW; COM y red después)                                 | ✅ (falta probar con la térmica) |
-| 6   | Multi-sede local y roles (sedes, cajas, `perfil_sedes`, `producto_sede`, dueño) | ⏳ siguiente                     |
+| 6   | Multi-sede local y roles (sedes, cajas, `perfil_sedes`, `producto_sede`, dueño) | 🧪 a probar (0.2.0)              |
 | 7   | Turnos por empleado (traspaso, retiros, arqueo, cierre forzado, Z, reportes)    | Pendiente                        |
 
 **Después de la Fase 1 (orden para llegar cuanto antes a sync + panel web):**
@@ -207,6 +220,7 @@ Los bloques viejos 6 (stock), 7 (turnos), 8 (reporte de ítems quitados y ventas
 | `20261120000000_comercio_fiscal_opcional.sql`  | CUIT y condición IVA opcionales                   |
 | `20261121000000_eventos_usuarios.sql`          | eventos de gestión de usuarios                    |
 | `20261122000000_eventos_ajustes_impresion.sql` | ajustes, cajón manual, reimpresión                |
+| `20261123000000_multisede.sql`                 | ⏳ sin aplicar: sedes, perfil_sedes, cajas, dueño |
 
 ## Decisiones tomadas
 

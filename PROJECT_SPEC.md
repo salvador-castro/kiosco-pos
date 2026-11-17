@@ -191,7 +191,7 @@ Generá las migraciones SQL con **RLS habilitado en todas las tablas**, índices
 ### 6.5 Reportes
 - **Por turno y por empleado:** ventas, diferencias de arqueo, ítems quitados, ventas canceladas, descuentos y aperturas manuales del cajón (en la caja y en el panel web).
 - Ventas por día/rango, sede, caja, producto, categoría, cajero y medio de pago.
-- Margen bruto, ranking de productos y productos sin rotación.
+- Margen bruto, ranking de productos y productos sin rotación. **Los productos sin costo** (creados por encargados y todavía no revisados) **se marcan o se excluyen con un aviso** en los reportes de margen hasta que se revisen.
 - En el panel web, cada reporte muestra la **hora de la última sincronización de cada caja**.
 - Exportación a CSV/Excel.
 
