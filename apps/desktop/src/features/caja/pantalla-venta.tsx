@@ -23,7 +23,7 @@ import {
   type PagoIngresado,
 } from '@kiosco/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CloudOff, ScanBarcode } from 'lucide-react'
+import { CloudOff, Inbox, ScanBarcode } from 'lucide-react'
 import { useDeferredValue, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Confirmar } from '@/components/confirmar'
@@ -35,9 +35,12 @@ import type { TurnoAbierto } from '@/db/repos/turnos'
 import {
   buscarParaVenta,
   pendientesSync,
+  registrarCajonManual,
   registrarItemQuitado,
+  registrarReimpresion,
   registrarVenta,
   sugerenciasCaja,
+  ultimaVenta,
   type ProductoEnCaja,
 } from '@/db/repos/ventas'
 import { solicitarAutorizacion, useSolicitud } from '@/features/autorizacion/solicitud'
@@ -46,6 +49,7 @@ import { mensajeError } from '@/lib/errores'
 import { cn } from '@/lib/utils'
 import { actualizarCarrito, cancelarCarrito, useCarrito, vaciarCarrito } from '@/stores/carrito'
 import { useSesion } from '@/stores/sesion'
+import { abrirCajon, avisarErrorImpresion, imprimirVenta } from '@/impresion/servicio'
 import { CobroDialog } from './cobro-dialog'
 import { DescuentoDialog, EntradaDialog } from './dialogos'
 import { parsePrecio } from './parse'
@@ -62,6 +66,7 @@ type Dialogo =
   | { tipo: 'descuento' }
   | { tipo: 'cobro' }
   | { tipo: 'cancelar' }
+  | { tipo: 'imprimir'; ventaId: string; cajon: boolean }
   | null
 
 interface UltimaVenta {
@@ -76,6 +81,7 @@ const ATAJOS = [
   ['F6', 'Descuento'],
   ['F8', 'Quitar ítem'],
   ['F9', 'Cambiar precio'],
+  ['F10', 'Reimprimir'],
   ['Esc', 'Cancelar venta'],
 ] as const
 
@@ -189,9 +195,55 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
       })
       vaciarCarrito()
       setUltima({ numero: r.numero, total: r.total, vuelto: r.vuelto })
-      setDialogo(null)
+      const cajon =
+        cfg.cajon_al_cobrar_efectivo && pagos.some((p) => p.medio === 'efectivo' && p.monto > 0)
+      if (cfg.impresion_modo === 'siempre') {
+        setDialogo(null)
+        imprimirTicket(r.id, cajon)
+      } else {
+        setDialogo({ tipo: 'imprimir', ventaId: r.id, cajon })
+      }
       void queryClient.invalidateQueries({ queryKey: ['pendientes-sync'] })
       void queryClient.invalidateQueries({ queryKey: ['productos'] })
+    } catch (e) {
+      toast.error(mensajeError(e))
+    }
+  }
+
+  /** Never undoes the sale: on failure, an error toast with preview and retry. */
+  const imprimirTicket = (ventaId: string, cajon: boolean, reimpresion = false) => {
+    void imprimirVenta(ventaId, { abrirCajon: cajon, reimpresion }).then((r) => {
+      if (!r.ok) avisarErrorImpresion(r, () => imprimirTicket(ventaId, false, reimpresion))
+    })
+  }
+
+  /** F10: reprint the last sale of this terminal (audited). */
+  const reimprimir = async () => {
+    try {
+      const v = await ultimaVenta(db, actor.terminalId)
+      if (!v) return toast.info('Todavía no hay ventas para reimprimir')
+      await registrarReimpresion(db, actor, v)
+      imprimirTicket(v.id, false, true)
+      toast.info(`Reimprimiendo la venta #${v.numero}`)
+    } catch (e) {
+      toast.error(mensajeError(e))
+    }
+  }
+
+  /** Manual drawer opening (no sale): encargado/admin PIN, always audited. */
+  const abrirCajonManual = async () => {
+    try {
+      let autorizadoPor = perfil?.id ?? null
+      if (!puedeAutorizar) {
+        const enc = await solicitarAutorizacion('Abrir el cajón sin una venta.')
+        if (!enc) return enfocar()
+        autorizadoPor = enc.id
+      }
+      if (!autorizadoPor) return
+      await registrarCajonManual(db, actor, autorizadoPor)
+      const r = await abrirCajon()
+      if (!r.ok) avisarErrorImpresion(r)
+      enfocar()
     } catch (e) {
       toast.error(mensajeError(e))
     }
@@ -219,6 +271,9 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
           break
         case 'F9':
           if (seleccion) setDialogo({ tipo: 'precio', itemId: seleccion.id })
+          break
+        case 'F10':
+          void reimprimir()
           break
         case 'Escape':
           if (entrada) setEntrada('')
@@ -426,6 +481,9 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
               </Button>
             ))}
           </div>
+          <Button variant="ghost" size="sm" onClick={() => void abrirCajonManual()}>
+            <Inbox /> Abrir cajón
+          </Button>
           <p className="text-xs text-muted-foreground">
             ↑/↓ elegir ítem · <kbd>+</kbd>/<kbd>-</kbd> cantidad · Ctrl+L bloquear
           </p>
@@ -556,6 +614,25 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
       {dialogo?.tipo === 'cobro' && (
         <CobroDialog total={t.total} onConfirmar={cobrar} onCerrar={() => setDialogo(null)} />
       )}
+
+      <Confirmar
+        abierto={dialogo?.tipo === 'imprimir'}
+        titulo="¿Imprimir el ticket?"
+        descripcion="Enter imprime; Esc sigue sin ticket."
+        accion="Imprimir (Enter)"
+        cancelar="Sin ticket (Esc)"
+        onConfirmar={() => {
+          if (dialogo?.tipo === 'imprimir') imprimirTicket(dialogo.ventaId, dialogo.cajon)
+          setDialogo(null)
+        }}
+        onCerrar={() => {
+          // No ticket, but a cash sale still opens the drawer.
+          if (dialogo?.tipo === 'imprimir' && dialogo.cajon) {
+            void abrirCajon().then((r) => !r.ok && avisarErrorImpresion(r))
+          }
+          setDialogo(null)
+        }}
+      />
 
       <Confirmar
         abierto={dialogo?.tipo === 'cancelar'}

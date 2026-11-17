@@ -1,6 +1,15 @@
 import { APP_NAME, can, ROL_LABEL, type Permiso } from '@kiosco/shared'
 import { useQuery } from '@tanstack/react-query'
-import { Building2, Lock, Package, ShoppingCart, Tags, Users, type LucideIcon } from 'lucide-react'
+import {
+  Building2,
+  Lock,
+  Package,
+  Settings,
+  ShoppingCart,
+  Tags,
+  Users,
+  type LucideIcon,
+} from 'lucide-react'
 import { Navigate, NavLink, Outlet } from 'react-router'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
@@ -8,6 +17,7 @@ import { db } from '@/db/client'
 import { CONFIG_DEFAULTS, leerConfig } from '@/db/repos/config'
 import { AutorizacionEncargadoDialog } from '@/features/autorizacion/autorizacion'
 import { useAutobloqueo } from '@/hooks/use-autobloqueo'
+import { VistaPreviaDialog } from '@/impresion/vista-previa'
 import { cn } from '@/lib/utils'
 import { useSesion } from '@/stores/sesion'
 
@@ -24,6 +34,7 @@ const MENU: ItemMenu[] = [
   { to: '/categorias', label: 'Categorías', icono: Tags, permiso: 'catalogo.abm' },
   { to: '/proveedores', label: 'Proveedores', icono: Building2, permiso: 'catalogo.abm' },
   { to: '/usuarios', label: 'Usuarios', icono: Users, permiso: 'usuarios.gestionar' },
+  { to: '/ajustes', label: 'Ajustes', icono: Settings, permiso: 'ajustes.gestionar' },
 ]
 
 /** Logged-in shell: header, side menu, Ctrl+L / inactivity lock and the authorization dialog. */
@@ -79,6 +90,7 @@ export function SesionLayout() {
         </main>
       </div>
       <AutorizacionEncargadoDialog />
+      <VistaPreviaDialog />
     </div>
   )
 }

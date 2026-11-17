@@ -25,7 +25,7 @@ export interface ConfigValores {
   /** Windows printer name (RAW), or null if not configured. */
   impresora: string | null
   /** Characters per line on the ticket (48 = 80 mm, 32 = 58 mm). */
-  ancho_ticket: number
+  ancho_ticket: 48 | 32
   /** Scale labels (EAN-13 20–29). Disabled by default. */
   balanza: ConfigBalanza
   /** Print every ticket, or ask at checkout. */

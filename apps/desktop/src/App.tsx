@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ThemeProvider } from 'next-themes'
 import { createHashRouter, Navigate, RouterProvider } from 'react-router'
 import { Toaster } from '@/components/ui/sonner'
+import { AjustesPage } from '@/features/ajustes/ajustes-page'
 import { Arranque } from '@/features/arranque/arranque'
 import { CajaPage } from '@/features/caja/caja-page'
 import { CierreVentana } from '@/features/caja/cierre-ventana'
@@ -41,6 +42,14 @@ const router = createHashRouter([
             ...r,
             element: <ConPermiso permiso="catalogo.abm">{r.element}</ConPermiso>,
           })),
+          {
+            path: 'ajustes',
+            element: (
+              <ConPermiso permiso="ajustes.gestionar">
+                <AjustesPage />
+              </ConPermiso>
+            ),
+          },
           {
             path: 'usuarios',
             element: (

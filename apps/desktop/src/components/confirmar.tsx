@@ -9,12 +9,16 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 
-/** Yes/no confirmation for destructive or sensitive actions. */
+/**
+ * Yes/no confirmation for destructive or sensitive actions. `onConfirmar` and `onCerrar`
+ * are exclusive; the caller closes it (`abierto = false`) after confirming.
+ */
 export function Confirmar({
   abierto,
   titulo,
   descripcion,
   accion,
+  cancelar = 'Cancelar',
   destructivo = false,
   onConfirmar,
   onCerrar,
@@ -23,6 +27,7 @@ export function Confirmar({
   titulo: string
   descripcion: React.ReactNode
   accion: string
+  cancelar?: string
   destructivo?: boolean
   onConfirmar(): void
   onCerrar(): void
@@ -35,12 +40,17 @@ export function Confirmar({
           <AlertDialogDescription>{descripcion}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancelar</AlertDialogCancel>
+          <AlertDialogCancel>{cancelar}</AlertDialogCancel>
           <AlertDialogAction
             className={
               destructivo ? 'bg-destructive text-white hover:bg-destructive/90' : undefined
             }
-            onClick={onConfirmar}
+            onClick={(e) => {
+              // Don't let Radix auto-close: that would also fire onOpenChange → onCerrar
+              // (the "no" path). Callers close the dialog through their own state.
+              e.preventDefault()
+              onConfirmar()
+            }}
           >
             {accion}
           </AlertDialogAction>
