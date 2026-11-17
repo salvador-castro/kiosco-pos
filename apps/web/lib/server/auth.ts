@@ -4,7 +4,7 @@ import type { z } from 'zod'
 /**
  * Single entry point for API security.
  *
- * The API talks to Supabase with service_role, which BYPASSES RLS. Therefore every
+ * The API talks to Supabase with the secret key (service_role), which BYPASSES RLS. Therefore every
  * endpoint must:
  *   1. validate the Supabase JWT (requireAuth),
  *   2. take comercio_id and rol ONLY from `perfiles` (never from the request),
@@ -57,8 +57,9 @@ function bearerToken(req: Request): string {
 
 export async function requireAuth(req: Request, deps: AuthDeps): Promise<AuthContext> {
   const token = bearerToken(req)
-  const claims = await deps.verifyToken(token)
-  // The anon/service keys are JWTs too: only accept real user sessions.
+  // getClaims() throws (instead of returning an error) on malformed tokens: treat as invalid.
+  const claims = await deps.verifyToken(token).catch(() => null)
+  // Only accept real user sessions (rejects legacy anon/service JWTs and any non-user token).
   if (!claims || claims.role !== 'authenticated' || typeof claims.sub !== 'string') {
     throw new ApiError(401, 'token_invalido', 'Sesión inválida o vencida')
   }

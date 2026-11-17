@@ -45,7 +45,19 @@ describe('requireAuth', () => {
     })
   })
 
-  it('rechaza la anon key (role anon) aunque la firma sea válida', async () => {
+  it('token mal formado (el verificador lanza) → 401, no 500', async () => {
+    const d = deps({
+      verifyToken: async () => {
+        throw new Error('Invalid JWT structure')
+      },
+    })
+    await expect(requireAuth(req({ token: 'abc.def.ghi' }), d)).rejects.toMatchObject({
+      status: 401,
+      code: 'token_invalido',
+    })
+  })
+
+  it('rechaza JWT legacy anon/service (role ≠ authenticated)', async () => {
     const d = deps({ verifyToken: async () => ({ role: 'anon' }) })
     await expect(requireAuth(req({ token: 'anon' }), d)).rejects.toMatchObject({ status: 401 })
   })
