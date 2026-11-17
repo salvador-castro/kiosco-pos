@@ -1,6 +1,12 @@
 export const ROLES = ['admin', 'encargado', 'cajero'] as const
 export type Rol = (typeof ROLES)[number]
 
+export const ROL_LABEL: Record<Rol, string> = {
+  admin: 'Administrador',
+  encargado: 'Encargado',
+  cajero: 'Cajero',
+}
+
 /**
  * Permission matrix (PROJECT_SPEC §4). Enforced again via RLS and in the Vercel API;
  * this is the single source of truth for the UI and server-side checks.
