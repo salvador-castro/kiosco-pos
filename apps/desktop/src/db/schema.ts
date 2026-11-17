@@ -73,16 +73,51 @@ export const comercio = sqliteTable(
   ],
 )
 
-/** This physical terminal (exactly one row). */
-export const terminal = sqliteTable('terminal', {
-  id: id(),
-  nombre: text('nombre').notNull(),
-  /** Short number printed on tickets (T01-000123). */
-  numero: integer('numero').notNull().default(1),
-  versionApp: text('version_app'),
-  ultimoSync: text('ultimo_sync'),
-  ...sincronizable,
-})
+/** Sedes of the comercio. The code identifies tickets across sedes (CAM-C03-000123). */
+export const sedes = sqliteTable(
+  'sedes',
+  {
+    id: id(),
+    nombre: text('nombre').notNull(),
+    codigo: text('codigo').notNull(),
+    domicilio: text('domicilio'),
+    activa: bool('activa').notNull().default(true),
+    ...sincronizable,
+  },
+  (t) => [
+    uniqueIndex('sedes_nombre_uq')
+      .on(sql`lower(${t.nombre})`)
+      .where(sql`${t.deletedAt} is null`),
+    uniqueIndex('sedes_codigo_uq')
+      .on(t.codigo)
+      .where(sql`${t.deletedAt} is null`),
+  ],
+)
+
+/** Cash registers of each sede. One PC = one caja (see `vinculacion`). */
+export const cajas = sqliteTable(
+  'cajas',
+  {
+    id: id(),
+    sedeId: text('sede_id')
+      .notNull()
+      .references(() => sedes.id),
+    nombre: text('nombre').notNull(),
+    /** Unique per sede; printed on tickets (CAM-C03-000123). */
+    numero: integer('numero').notNull(),
+    versionApp: text('version_app'),
+    ultimoSync: text('ultimo_sync'),
+    ...sincronizable,
+  },
+  (t) => [
+    uniqueIndex('cajas_nombre_uq')
+      .on(t.sedeId, sql`lower(${t.nombre})`)
+      .where(sql`${t.deletedAt} is null`),
+    uniqueIndex('cajas_numero_uq')
+      .on(t.sedeId, t.numero)
+      .where(sql`${t.deletedAt} is null`),
+  ],
+)
 
 export const perfiles = sqliteTable(
   'perfiles',
@@ -100,6 +135,27 @@ export const perfiles = sqliteTable(
     uniqueIndex('perfiles_nombre_uq')
       .on(sql`lower(${t.nombre})`)
       .where(sql`${t.deletedAt} is null`),
+  ],
+)
+
+/** Sedes of encargados and cajeros (admin and dueño access every sede without rows). */
+export const perfilSedes = sqliteTable(
+  'perfil_sedes',
+  {
+    id: id(),
+    perfilId: text('perfil_id')
+      .notNull()
+      .references(() => perfiles.id),
+    sedeId: text('sede_id')
+      .notNull()
+      .references(() => sedes.id),
+    ...sincronizable,
+  },
+  (t) => [
+    uniqueIndex('perfil_sedes_uq')
+      .on(t.perfilId, t.sedeId)
+      .where(sql`${t.deletedAt} is null`),
+    index('perfil_sedes_sede_idx').on(t.sedeId),
   ],
 )
 
@@ -154,6 +210,13 @@ export const productos = sqliteTable(
     stockMinimo: integer('stock_minimo').notNull().default(0),
     controlaStock: bool('controla_stock').notNull().default(true),
     activo: bool('activo').notNull().default(true),
+    /** Who created it (null for products from before multi-sede or from the server). */
+    creadoPor: text('creado_por').references(() => perfiles.id),
+    /**
+     * Created by an encargado: enabled only in their sede until a dueño/admin reviews it
+     * (enable in other sedes, adjust the general price, drop the sede's own price).
+     */
+    revisionPendiente: bool('revision_pendiente').notNull().default(false),
     ...sincronizable,
   },
   (t) => [
@@ -161,6 +224,42 @@ export const productos = sqliteTable(
     check('productos_precio_chk', sql`${t.precioVenta} >= 0 and ${t.costo} >= 0`),
     index('productos_categoria_idx').on(t.categoriaId),
     index('productos_updated_idx').on(t.updatedAt),
+    index('productos_revision_idx')
+      .on(t.revisionPendiente)
+      .where(sql`${t.revisionPendiente} = 1`),
+  ],
+)
+
+/**
+ * Per-sede values. No row = enabled with the general values; a row only exists when
+ * something differs (disabled, own price, own min stock).
+ */
+export const productoSede = sqliteTable(
+  'producto_sede',
+  {
+    id: id(),
+    productoId: text('producto_id')
+      .notNull()
+      .references(() => productos.id),
+    sedeId: text('sede_id')
+      .notNull()
+      .references(() => sedes.id),
+    habilitado: bool('habilitado').notNull().default(true),
+    /** Cents; null = general price. */
+    precioVenta: integer('precio_venta'),
+    /** Thousandths; null = general min stock. */
+    stockMinimo: integer('stock_minimo'),
+    ...sincronizable,
+  },
+  (t) => [
+    uniqueIndex('producto_sede_uq')
+      .on(t.productoId, t.sedeId)
+      .where(sql`${t.deletedAt} is null`),
+    index('producto_sede_sede_idx').on(t.sedeId),
+    check(
+      'producto_sede_valores_chk',
+      sql`(${t.precioVenta} is null or ${t.precioVenta} >= 0) and (${t.stockMinimo} is null or ${t.stockMinimo} >= 0)`,
+    ),
   ],
 )
 
@@ -191,6 +290,8 @@ export const historialPrecios = sqliteTable(
     productoId: text('producto_id')
       .notNull()
       .references(() => productos.id),
+    /** Null = general price; otherwise the sede's own price. */
+    sedeId: text('sede_id').references(() => sedes.id),
     precioAnterior: integer('precio_anterior'),
     precioNuevo: integer('precio_nuevo').notNull(),
     costoAnterior: integer('costo_anterior'),
@@ -212,10 +313,13 @@ export const sesionesCaja = sqliteTable(
   'sesiones_caja',
   {
     id: id(),
-    terminalId: text('terminal_id')
+    sedeId: text('sede_id')
       .notNull()
-      .references(() => terminal.id),
-    /** Sequential per terminal (Turno #12). */
+      .references(() => sedes.id),
+    cajaId: text('caja_id')
+      .notNull()
+      .references(() => cajas.id),
+    /** Sequential per caja (Turno #12). */
     numero: integer('numero').notNull(),
     perfilAperturaId: text('perfil_apertura_id')
       .notNull()
@@ -233,10 +337,10 @@ export const sesionesCaja = sqliteTable(
   },
   (t) => [
     enumCheck('sesiones_caja_estado_chk', 'estado', ['abierta', 'cerrada']),
-    uniqueIndex('sesiones_caja_numero_uq').on(t.terminalId, t.numero),
-    // At most one open cash session per terminal.
+    uniqueIndex('sesiones_caja_numero_uq').on(t.cajaId, t.numero),
+    // At most one open cash session per caja.
     uniqueIndex('sesiones_caja_abierta_uq')
-      .on(t.terminalId)
+      .on(t.cajaId)
       .where(sql`${t.estado} = 'abierta'`),
   ],
 )
@@ -265,6 +369,12 @@ export const movimientosCaja = sqliteTable(
   'movimientos_caja',
   {
     id: id(),
+    sedeId: text('sede_id')
+      .notNull()
+      .references(() => sedes.id),
+    cajaId: text('caja_id')
+      .notNull()
+      .references(() => cajas.id),
     sesionId: text('sesion_id')
       .notNull()
       .references(() => sesionesCaja.id),
@@ -290,16 +400,19 @@ export const ventas = sqliteTable(
   'ventas',
   {
     id: id(),
-    terminalId: text('terminal_id')
+    sedeId: text('sede_id')
       .notNull()
-      .references(() => terminal.id),
+      .references(() => sedes.id),
+    cajaId: text('caja_id')
+      .notNull()
+      .references(() => cajas.id),
     sesionId: text('sesion_id')
       .notNull()
       .references(() => sesionesCaja.id),
     perfilId: text('perfil_id')
       .notNull()
       .references(() => perfiles.id),
-    /** Internal sequential number per terminal (ticket T01-000123). */
+    /** Internal sequential number per caja (ticket CAM-C03-000123). */
     numero: integer('numero').notNull(),
     fecha: text('fecha').notNull().default(nowIso),
     subtotal: integer('subtotal').notNull(),
@@ -325,7 +438,8 @@ export const ventas = sqliteTable(
     enumCheck('ventas_estado_chk', 'estado', ['completada', 'anulada']),
     enumCheck('ventas_estado_fiscal_chk', 'estado_fiscal', ESTADOS_FISCALES),
     check('ventas_total_chk', sql`${t.total} = ${t.subtotal} - ${t.descuento}`),
-    uniqueIndex('ventas_numero_uq').on(t.terminalId, t.numero),
+    uniqueIndex('ventas_numero_uq').on(t.cajaId, t.numero),
+    index('ventas_sede_fecha_idx').on(t.sedeId, t.fecha),
     index('ventas_sesion_idx').on(t.sesionId),
     index('ventas_fecha_idx').on(t.fecha),
     index('ventas_estado_fiscal_idx').on(t.estadoFiscal),
@@ -386,6 +500,9 @@ export const ventaPagos = sqliteTable(
 
 export const compras = sqliteTable('compras', {
   id: id(),
+  sedeId: text('sede_id')
+    .notNull()
+    .references(() => sedes.id),
   proveedorId: text('proveedor_id').references(() => proveedores.id),
   numeroComprobante: text('numero_comprobante'),
   fecha: text('fecha').notNull().default(nowIso),
@@ -426,6 +543,10 @@ export const movimientosStock = sqliteTable(
     productoId: text('producto_id')
       .notNull()
       .references(() => productos.id),
+    /** Stock is per sede: SUM(cantidad) grouped by (producto, sede). */
+    sedeId: text('sede_id')
+      .notNull()
+      .references(() => sedes.id),
     tipo: text('tipo', { enum: TIPOS_MOVIMIENTO_STOCK }).notNull(),
     /** Thousandths, signed (+ in, − out). */
     cantidad: integer('cantidad').notNull(),
@@ -434,7 +555,8 @@ export const movimientosStock = sqliteTable(
     ventaId: text('venta_id').references(() => ventas.id),
     compraId: text('compra_id').references(() => compras.id),
     perfilId: text('perfil_id').references(() => perfiles.id),
-    terminalId: text('terminal_id').references(() => terminal.id),
+    /** Null when it doesn't come from a register (e.g. the web panel). */
+    cajaId: text('caja_id').references(() => cajas.id),
     createdAt: text('created_at').notNull().default(nowIso),
   },
   (t) => [
@@ -447,6 +569,7 @@ export const movimientosStock = sqliteTable(
     ),
     index('movimientos_stock_producto_idx').on(t.productoId, t.createdAt),
     index('movimientos_stock_venta_idx').on(t.ventaId),
+    index('movimientos_stock_sede_producto_idx').on(t.sedeId, t.productoId),
   ],
 )
 
@@ -455,9 +578,14 @@ export const eventosSeguridad = sqliteTable(
   'eventos_seguridad',
   {
     id: id(),
-    terminalId: text('terminal_id')
+    sedeId: text('sede_id')
       .notNull()
-      .references(() => terminal.id),
+      .references(() => sedes.id),
+    cajaId: text('caja_id')
+      .notNull()
+      .references(() => cajas.id),
+    /** Cash session the event belongs to (null when there's none, e.g. login). */
+    turnoId: text('turno_id').references(() => sesionesCaja.id),
     perfilId: text('perfil_id').references(() => perfiles.id),
     autorizadoPor: text('autorizado_por').references(() => perfiles.id),
     tipo: text('tipo', { enum: TIPOS_EVENTO_SEGURIDAD }).notNull(),
@@ -471,6 +599,7 @@ export const eventosSeguridad = sqliteTable(
     enumCheck('eventos_seguridad_tipo_chk', 'tipo', TIPOS_EVENTO_SEGURIDAD),
     index('eventos_seguridad_perfil_idx').on(t.perfilId, t.ocurridoEn),
     index('eventos_seguridad_tipo_idx').on(t.tipo, t.ocurridoEn),
+    index('eventos_seguridad_turno_idx').on(t.turnoId),
   ],
 )
 
@@ -500,11 +629,11 @@ export const outbox = sqliteTable(
   ],
 )
 
-/** PIN lockout state of this terminal (see @kiosco/shared pin.ts). */
+/** PIN lockout state per caja (see @kiosco/shared pin.ts). */
 export const pinEstado = sqliteTable('pin_estado', {
-  terminalId: text('terminal_id')
+  cajaId: text('caja_id')
     .primaryKey()
-    .references(() => terminal.id),
+    .references(() => cajas.id),
   fallosConsecutivos: integer('fallos_consecutivos').notNull().default(0),
   bloqueosConsecutivos: integer('bloqueos_consecutivos').notNull().default(0),
   /** Epoch ms. */
@@ -513,14 +642,14 @@ export const pinEstado = sqliteTable('pin_estado', {
 })
 
 /**
- * Snapshot of the cart being built on this terminal (one row per terminal), rewritten on
+ * Snapshot of the cart being built on this caja (one row per caja), rewritten on
  * every change. If the app dies with items in it, the next start audits a
  * `venta_cancelada` ("cierre inesperado") and offers to recover it. Never synced.
  */
 export const carritoActual = sqliteTable('carrito_actual', {
-  terminalId: text('terminal_id')
+  cajaId: text('caja_id')
     .primaryKey()
-    .references(() => terminal.id),
+    .references(() => cajas.id),
   perfilId: text('perfil_id')
     .notNull()
     .references(() => perfiles.id),
@@ -531,16 +660,37 @@ export const carritoActual = sqliteTable('carrito_actual', {
   actualizadoEn: text('actualizado_en').notNull().default(nowIso),
 })
 
-/** Key/value settings. `ambito = comercio` will sync in Fase 2; `terminal` stays local. */
+/** Key/value settings. `ambito = comercio` will sync in Fase 2; `caja` stays on this PC. */
 export const config = sqliteTable(
   'config',
   {
     clave: text('clave').primaryKey(),
-    ambito: text('ambito', { enum: ['comercio', 'terminal'] }).notNull(),
+    ambito: text('ambito', { enum: ['comercio', 'caja'] }).notNull(),
     valor: text('valor', { mode: 'json' }).notNull(),
     updatedAt: text('updated_at').notNull().default(nowIso),
   },
-  () => [enumCheck('config_ambito_chk', 'ambito', ['comercio', 'terminal'])],
+  () => [enumCheck('config_ambito_chk', 'ambito', ['comercio', 'caja'])],
+)
+
+/**
+ * Which caja this PC is (exactly one row, id = 1). Set by the first-run wizard; changed
+ * only by an admin (revincular). In Fase 2 the linking also goes through the server.
+ */
+export const vinculacion = sqliteTable(
+  'vinculacion',
+  {
+    id: integer('id').primaryKey(),
+    cajaId: text('caja_id')
+      .notNull()
+      .references(() => cajas.id),
+    sedeId: text('sede_id')
+      .notNull()
+      .references(() => sedes.id),
+    vinculadaEn: text('vinculada_en').notNull().default(nowIso),
+    /** Admin who linked it (null when it came from the multi-sede migration). */
+    perfilId: text('perfil_id').references(() => perfiles.id),
+  },
+  (t) => [check('vinculacion_unica_chk', sql`${t.id} = 1`)],
 )
 
 export const syncState = sqliteTable('sync_state', {
@@ -552,7 +702,11 @@ export const syncState = sqliteTable('sync_state', {
 // Vistas
 // ---------------------------------------------------------------------------
 
+/** Stock per (producto, sede). */
 export const stockActual = sqliteView('stock_actual', {
   productoId: text('producto_id').notNull(),
+  sedeId: text('sede_id').notNull(),
   stock: integer('stock').notNull(),
-}).as(sql`select producto_id, sum(cantidad) as stock from movimientos_stock group by producto_id`)
+}).as(
+  sql`select producto_id, sede_id, sum(cantidad) as stock from movimientos_stock group by producto_id, sede_id`,
+)

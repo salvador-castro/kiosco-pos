@@ -20,14 +20,23 @@ fn migrated() -> (tempfile::TempDir, Db) {
 /// Minimal fixture: terminal + perfil + sesión abierta + producto.
 fn seed(db: &Db) {
     db.batch(&[
-        stmt("insert into terminal (id, nombre) values ('t1', 'Caja 1')", vec![], Method::Run),
+        stmt(
+            "insert into sedes (id, nombre, codigo) values ('sd1', 'Centro', 'CEN')",
+            vec![],
+            Method::Run,
+        ),
+        stmt(
+            "insert into cajas (id, sede_id, nombre, numero) values ('c1', 'sd1', 'Caja 1', 1)",
+            vec![],
+            Method::Run,
+        ),
         stmt(
             "insert into perfiles (id, nombre, rol, pin_hash) values ('p1', 'Ana', 'cajero', 'x')",
             vec![],
             Method::Run,
         ),
         stmt(
-            "insert into sesiones_caja (id, terminal_id, numero, perfil_apertura_id) values ('s1', 't1', 1, 'p1')",
+            "insert into sesiones_caja (id, sede_id, caja_id, numero, perfil_apertura_id) values ('s1', 'sd1', 'c1', 1, 'p1')",
             vec![],
             Method::Run,
         ),
@@ -194,20 +203,17 @@ fn enforces_foreign_keys_and_checks() {
     ));
     assert!(fk.is_err(), "FK debe estar activa");
     let motivo = db.query(&stmt(
-        "insert into movimientos_stock (id, producto_id, tipo, cantidad) values ('m1', 'pr1', 'ajuste', -1000)",
+        "insert into movimientos_stock (id, producto_id, sede_id, tipo, cantidad) values ('m1', 'pr1', 'sd1', 'ajuste', -1000)",
         vec![],
         Method::Run,
     ));
     assert!(motivo.is_err(), "ajuste sin motivo debe fallar");
     let segunda_sesion = db.query(&stmt(
-        "insert into sesiones_caja (id, terminal_id, numero, perfil_apertura_id) values ('s2', 't1', 2, 'p1')",
+        "insert into sesiones_caja (id, sede_id, caja_id, numero, perfil_apertura_id) values ('s2', 'sd1', 'c1', 2, 'p1')",
         vec![],
         Method::Run,
     ));
-    assert!(
-        segunda_sesion.is_err(),
-        "solo una sesión abierta por terminal"
-    );
+    assert!(segunda_sesion.is_err(), "solo una sesión abierta por caja");
 }
 
 #[test]
@@ -216,12 +222,12 @@ fn params_and_result_shapes_match_drizzle_proxy() {
     seed(&db);
     db.batch(&[
         stmt(
-            "insert into movimientos_stock (id, producto_id, tipo, cantidad, motivo) values (?, ?, ?, ?, ?)",
+            "insert into movimientos_stock (id, producto_id, sede_id, tipo, cantidad, motivo) values (?, ?, 'sd1', ?, ?, ?)",
             vec![json!("m1"), json!("pr1"), json!("compra"), json!(12_000), Json::Null],
             Method::Run,
         ),
         stmt(
-            "insert into movimientos_stock (id, producto_id, tipo, cantidad, motivo) values (?, ?, ?, ?, ?)",
+            "insert into movimientos_stock (id, producto_id, sede_id, tipo, cantidad, motivo) values (?, ?, 'sd1', ?, ?, ?)",
             vec![json!("m2"), json!("pr1"), json!("merma"), json!(-250), json!("vencido")],
             Method::Run,
         ),
@@ -272,4 +278,110 @@ fn wal_and_foreign_keys_enabled() {
         .query(&stmt("pragma foreign_keys", vec![], Method::Get))
         .unwrap();
     assert_eq!(fk.rows, json!([1]));
+}
+
+/// 0005_multisede on a v4 database with data: everything lands in "Sede 1 · Caja 1"
+/// (the caja keeps the terminal id), with no FK violations.
+#[test]
+fn migra_datos_v4_a_multisede() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = Db::open(&dir.path().join("kiosco.db")).unwrap();
+    // 0000..0004 (user_version 5): the schema right before multi-sede.
+    let hasta_v4 = &migrations::MIGRATIONS[..5];
+    assert_eq!(hasta_v4.last().unwrap().0, "0004_eventos_ajustes_impresion");
+    db.with_conn(|c| migrations::run_with(c, hasta_v4, None, "test"))
+        .unwrap();
+    db.with_conn(|c| Ok(c.execute_batch(include_str!("fixtures/v4_con_datos.sql"))?))
+        .unwrap();
+
+    let report = db
+        .with_conn(|c| migrations::run(c, Some(&dir.path().join("backups")), "test"))
+        .unwrap();
+    assert_eq!(report.from_version, 5);
+    assert!(report.backup.is_some(), "backup antes de migrar");
+
+    let uno = |sql: &str| -> Json {
+        let r = db.query(&stmt(sql, vec![], Method::Get)).unwrap().rows;
+        r.as_array().unwrap()[0].clone()
+    };
+    assert_eq!(uno("select count(*) from sedes"), json!(1));
+    assert_eq!(
+        uno("select nombre || '|' || codigo || '|' || domicilio from sedes"),
+        json!("Sede 1|S01|Av. Siempreviva 742")
+    );
+    let sede = uno("select id from sedes");
+    assert_eq!(uno("select sede_id from cajas where id = 't1'"), sede);
+    assert_eq!(
+        uno("select caja_id || '|' || sede_id from vinculacion where id = 1"),
+        json!(format!("t1|{}", sede.as_str().unwrap()))
+    );
+    for tabla in [
+        "ventas",
+        "sesiones_caja",
+        "movimientos_caja",
+        "movimientos_stock",
+        "eventos_seguridad",
+    ] {
+        assert_eq!(
+            uno(&format!(
+                "select count(*) from {tabla} where caja_id = 't1' and sede_id = (select id from sedes)"
+            )),
+            uno(&format!("select count(*) from {tabla}")),
+            "{tabla}: todo en Sede 1 · Caja 1"
+        );
+    }
+    assert_eq!(
+        uno("select count(*) from compras where sede_id is not null"),
+        json!(1)
+    );
+    assert_eq!(
+        uno("select turno_id from eventos_seguridad where id = 'e2'"),
+        json!("s1")
+    );
+    assert_eq!(
+        uno("select turno_id from eventos_seguridad where id = 'e1'"),
+        Json::Null
+    );
+    assert_eq!(
+        uno("select fallos_consecutivos from pin_estado where caja_id = 't1'"),
+        json!(2)
+    );
+    assert_eq!(
+        uno("select count(*) from carrito_actual where caja_id = 't1'"),
+        json!(1)
+    );
+    assert_eq!(
+        uno("select ambito from config where clave = 'impresora'"),
+        json!("caja")
+    );
+    assert_eq!(uno("select sede_id from historial_precios"), Json::Null);
+    // Products from before multi-sede: not pending review, no creator.
+    assert_eq!(
+        uno(
+            "select revision_pendiente || '|' || coalesce(creado_por, '-') from productos where id = 'pr1'"
+        ),
+        json!("0|-")
+    );
+    // Encargados and cajeros (not deleted) assigned to Sede 1; admin needs no rows.
+    assert_eq!(
+        uno(
+            "select group_concat(perfil_id) from (select perfil_id from perfil_sedes order by perfil_id)"
+        ),
+        json!("caj1,enc1")
+    );
+    assert_eq!(
+        uno("select stock from stock_actual where producto_id = 'pr1'"),
+        json!(8000)
+    );
+    assert_eq!(
+        uno("select count(*) from pragma_foreign_key_check"),
+        json!(0)
+    );
+    // The new role is accepted.
+    db.query(&stmt(
+        "insert into perfiles (id, nombre, rol, pin_hash) values ('d1', 'Dueña', 'duenio', 'h')",
+        vec![],
+        Method::Run,
+    ))
+    .unwrap();
 }

@@ -36,6 +36,13 @@
       "when": 1794950112097,
       "tag": "0004_eventos_ajustes_impresion",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1794954409811,
+      "tag": "0005_multisede",
+      "breakpoints": true
     }
   ]
 }
