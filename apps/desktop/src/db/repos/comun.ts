@@ -1,8 +1,8 @@
-import { newId } from '@kiosco/shared'
-import { getTableColumns } from 'drizzle-orm'
+import { can, newId, type Permiso, type Rol, type TipoEventoSeguridad } from '@kiosco/shared'
+import { and, eq, getTableColumns, isNull } from 'drizzle-orm'
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
 import type { Db } from '../proxy'
-import { outbox } from '../schema'
+import { eventosSeguridad, outbox, perfiles } from '../schema'
 
 /** ISO-8601 UTC with milliseconds, the format of every SQLite timestamp. */
 export const iso = (d: Date) => d.toISOString()
@@ -58,3 +58,60 @@ export function enSerie<T>(clave: object, fn: () => Promise<T>): Promise<T> {
   )
   return actual
 }
+
+/** Who performs a write: the logged-in perfil on this terminal. */
+export interface Actor {
+  perfilId: string
+  terminalId: string
+}
+
+/** Domain error with a message meant for the UI (Spanish). */
+export class ErrorNegocio extends Error {
+  override name = 'ErrorNegocio'
+}
+
+/**
+ * Re-checks the permission against the DB (the session in memory could be stale, e.g. a
+ * user deactivated or demoted while logged in). Returns the actor's current role.
+ */
+export async function exigirPermiso(db: Db, actor: Actor, permiso: Permiso): Promise<Rol> {
+  const p = await db
+    .select({ rol: perfiles.rol, activo: perfiles.activo })
+    .from(perfiles)
+    .where(and(eq(perfiles.id, actor.perfilId), isNull(perfiles.deletedAt)))
+    .get()
+  if (!p || !can(p, permiso)) throw new ErrorNegocio('No tenés permiso para hacer esto')
+  return p.rol
+}
+
+/** Security event + its outbox row (append to the same batch as the change). */
+export function insertEvento(
+  db: Db,
+  actor: Actor,
+  tipo: TipoEventoSeguridad,
+  detalle: Record<string, string | number | boolean | null>,
+  now: Date,
+  autorizadoPor: string | null = null,
+) {
+  const evento = {
+    id: newId(),
+    terminalId: actor.terminalId,
+    perfilId: actor.perfilId,
+    autorizadoPor,
+    tipo,
+    detalle,
+    ocurridoEn: iso(now),
+  } satisfies typeof eventosSeguridad.$inferInsert
+  return [
+    db.insert(eventosSeguridad).values(evento),
+    insertOutbox(db, 'eventos_seguridad', evento.id, eventosSeguridad, evento, now),
+  ] as const
+}
+
+/** Columns every synced row gets on creation. */
+export const metaAlta = (now: Date) => ({
+  createdAt: iso(now),
+  updatedAt: iso(now),
+  deletedAt: null,
+  version: 1,
+})
