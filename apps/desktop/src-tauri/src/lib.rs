@@ -1,4 +1,5 @@
 mod db;
+mod pin;
 
 use db::{
     Db,
@@ -49,7 +50,12 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            app_info, db_query, db_batch, db_info
+            app_info,
+            db_query,
+            db_batch,
+            db_info,
+            pin::pin_hash,
+            pin::pin_verificar
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar la aplicación");

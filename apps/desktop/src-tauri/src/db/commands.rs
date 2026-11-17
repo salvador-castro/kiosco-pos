@@ -16,14 +16,14 @@ pub struct DbInfo {
 pub struct DbState(pub Result<(Db, MigrationReport), String>);
 
 impl DbState {
-    fn get(&self) -> Result<(Db, MigrationReport), DbError> {
+    pub(crate) fn get(&self) -> Result<(Db, MigrationReport), DbError> {
         self.0
             .clone()
             .map_err(|e| DbError::Invalid(format!("la base local no está disponible: {e}")))
     }
 }
 
-async fn blocking<T: Send + 'static>(
+pub(crate) async fn blocking<T: Send + 'static>(
     f: impl FnOnce() -> Result<T, DbError> + Send + 'static,
 ) -> Result<T, DbError> {
     tauri::async_runtime::spawn_blocking(f)
