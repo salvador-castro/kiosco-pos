@@ -2,27 +2,43 @@
 
 Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo relevante entre fases). La especificación está en [`PROJECT_SPEC.md`](./PROJECT_SPEC.md); las reglas para agentes, en [`CLAUDE.md`](./CLAUDE.md).
 
-| Fase                    | Estado                                       | Cierre     |
-| ----------------------- | -------------------------------------------- | ---------- |
-| 0 — Setup               | ✅ Completa                                  | 17/11/2026 |
-| Ajustes pre-Fase 1      | ✅ Completos y verificados en maxiKiosco     | 18/11/2026 |
-| 1 — MVP local (sin red) | 🚧 5 bloques ✅; replanificando (multi-sede) | —          |
-| 2 — Supabase + sync     | Pendiente                                    | —          |
-| 3 — ARCA                | Pendiente                                    | —          |
-| 4 — Extras              | Pendiente                                    | —          |
+| Fase                    | Estado                                   | Cierre     |
+| ----------------------- | ---------------------------------------- | ---------- |
+| 0 — Setup               | ✅ Completa                              | 17/11/2026 |
+| Ajustes pre-Fase 1      | ✅ Completos y verificados en maxiKiosco | 18/11/2026 |
+| 1 — MVP local (sin red) | 🚧 En curso: 5 de 7 bloques (multi-sede) | —          |
+| 2 — Supabase + sync     | Pendiente                                | —          |
+| 3 — ARCA                | Pendiente                                | —          |
+| 4 — Extras              | Pendiente                                | —          |
 
 ## ▶ Dónde quedamos (17/11/2026, Ubuntu)
 
 **Bloque 5 de la Fase 1 cerrado ✅** (17/11): probado en Ubuntu (Ajustes, vista previa, F10) y en Windows 10 con el `.exe` 0.1.0 (instala, WebView2 OK, asistente OK). Migración `20261122000000` aplicada en maxiKiosco por el usuario. **Pendiente:** la impresión real en la térmica, cuando esté disponible.
 
-**Cambio de alcance (17/11): multi-sede + turnos por empleado + acceso remoto.** El bloque 6 (stock) **no se arranca**. El plan del cambio está presentado y espera aprobación; al aprobarlo hay que actualizar `PROJECT_SPEC.md` y este archivo (nuevo orden de bloques).
+**Cambio de alcance aprobado (17/11): multi-sede + turnos por empleado + acceso remoto.** `PROJECT_SPEC.md` actualizado (modelo comercio → sedes → cajas, rol dueño, matriz de permisos, turnos, panel web con MFA, usuario técnico por caja). Nuevo orden de bloques abajo.
 
 **Próximo paso exacto:**
 
-1. Esperar la aprobación del plan multi-sede (y las respuestas a sus dudas). No hay código empezado.
-2. Al aprobarlo: actualizar `PROJECT_SPEC.md` (modelo comercio → sedes → cajas, roles con dueño, matriz de permisos, turnos por empleado, acceso remoto con MFA) y `PROGRESS.md` (nuevo orden de bloques), y presentar el plan detallado del primer bloque nuevo.
-3. Desde ahora, cada build a probar sube la versión con `pnpm version:desktop` (el último probado es 0.1.0; el próximo será 0.1.1).
-4. Sigue sin confirmar el autobloqueo a los 10 min sin actividad (bloque 2).
+1. **Bloque 6 (multi-sede local y roles):** el plan detallado está presentado y espera el OK y las respuestas a sus dudas. No hay código empezado.
+2. Cada build a probar sube la versión con `pnpm version:desktop` (el último probado es 0.1.0; el bloque 6 cierra con 0.2.0).
+3. Sigue sin confirmar el autobloqueo a los 10 min sin actividad (bloque 2).
+
+### ⛔ Bloqueantes para producción
+
+- **Stock: compras / ingreso de mercadería, ajustes y mermas.** Sin esto no se puede operar el kiosco real. Quedó planificado **después de F2.2 (sync)**; no se sale a producción sin él.
+- **Impresión real en la térmica** sin probar (bloque 5): hay que validarla con el equipo del cliente.
+
+### Cambio de alcance: decisiones (17/11)
+
+- **Modelo:** comercio → sedes → cajas; nombre y número de caja únicos por sede; una PC = una caja, vinculada por el admin (Fase 1 local; Fase 2 contra Supabase), con revinculación.
+- **Renombre `terminal` → `caja`** en código, bases y UI, ahora (bloque 6).
+- **Roles:** admin (técnico), dueño (`duenio`), encargado y cajero (estos dos limitados a `perfil_sedes`). Matriz en `PROJECT_SPEC.md` §4. Elegir la impresora de la lista e imprimir prueba: admin, dueño y encargado; página de códigos, cajón y balanza: solo admin.
+- **Cajas en la Fase 2:** usuario técnico de Supabase Auth por caja (rol `caja`): solo `SELECT` de lo de su sede, sin escrituras directas (push por la API), refresh token en el almacén seguro del SO (crate `keyring`), sin exigencia de `aal2`, revocable al revincular o desde el panel.
+- **Precios masivos:** destino "precio general" o "sedes X e Y"; nunca se pisa en silencio un precio propio de sede.
+- **Importación CSV:** en el panel web (F2.4).
+- **Panel web:** solo dueño y admin, con MFA TOTP obligatorio. Encargado sin acceso por ahora.
+- **Turnos por empleado** reemplazan el bloque 7 viejo e incluyen el reporte del bloque 8 viejo.
+- **Stock** después de F2.2 (bloqueante para producción).
 
 ### Bloque 5: decisiones
 
@@ -92,19 +108,30 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 ## Fase 1 — MVP local 🚧
 
-Plan aprobado el 18/11/2026. Las decisiones están en `PROJECT_SPEC.md`.
+Plan original aprobado el 18/11/2026; reordenado el 17/11 por el cambio de alcance multi-sede. Las decisiones están en `PROJECT_SPEC.md`.
 
-| #   | Bloque                                                              | Estado                           |
-| --- | ------------------------------------------------------------------- | -------------------------------- |
-| 1   | Capa SQLite (rusqlite + Drizzle, migraciones al iniciar con backup) | ✅                               |
-| 2   | Login por PIN offline + asistente de primer arranque                | ✅                               |
-| 3   | ABM productos / categorías / proveedores + usuarios                 | ✅                               |
-| 4   | Pantalla de caja + cobro (+ EAN-13 de balanza, opcional y apagado)  | ✅                               |
-| 5   | Ticket ESC/POS (Windows RAW; COM y red después)                     | ✅ (falta probar con la térmica) |
-| 6   | Stock (compras, ajustes, mermas, faltantes)                         | Pendiente                        |
-| 7   | Turnos de caja + cierre Z                                           | Pendiente                        |
-| 8   | Reporte "ítems quitados y ventas canceladas por cajero"             | Pendiente                        |
-| 9   | Importación CSV de productos (previsualización + errores por fila)  | Pendiente                        |
+| #   | Bloque                                                                          | Estado                           |
+| --- | ------------------------------------------------------------------------------- | -------------------------------- |
+| 1   | Capa SQLite (rusqlite + Drizzle, migraciones al iniciar con backup)             | ✅                               |
+| 2   | Login por PIN offline + asistente de primer arranque                            | ✅                               |
+| 3   | ABM productos / categorías / proveedores + usuarios                             | ✅                               |
+| 4   | Pantalla de caja + cobro (+ EAN-13 de balanza, opcional y apagado)              | ✅                               |
+| 5   | Ticket ESC/POS (Windows RAW; COM y red después)                                 | ✅ (falta probar con la térmica) |
+| 6   | Multi-sede local y roles (sedes, cajas, `perfil_sedes`, `producto_sede`, dueño) | ⏳ siguiente                     |
+| 7   | Turnos por empleado (traspaso, retiros, arqueo, cierre forzado, Z, reportes)    | Pendiente                        |
+
+**Después de la Fase 1 (orden para llegar cuanto antes a sync + panel web):**
+
+| #    | Bloque                                                                                        | Estado                      |
+| ---- | --------------------------------------------------------------------------------------------- | --------------------------- |
+| F2.1 | Esquema Supabase completo (sede/caja, RLS por sede, `aal2`) + vinculación online de cajas     | Pendiente                   |
+| F2.2 | Sync: push del outbox por la API, pull con supabase-js + Realtime, stock consolidado por sede | Pendiente                   |
+| S    | **Stock por sede: compras, ajustes, mermas, faltantes** (⛔ bloqueante para producción)       | Pendiente (después de F2.2) |
+| F2.3 | Panel web (lectura): login + MFA, estado de cajas y turnos, reportes, auditoría               | Pendiente                   |
+| F2.4 | Panel web (gestión): precios por sede y masivos, catálogo, importación CSV, usuarios, sedes   | Pendiente                   |
+| F3   | ARCA con punto de venta por sede                                                              | Pendiente                   |
+
+Los bloques viejos 6 (stock), 7 (turnos), 8 (reporte de ítems quitados y ventas canceladas) y 9 (importación CSV) quedaron absorbidos en esta tabla: stock en S, turnos y reporte en el 7 nuevo, CSV en F2.4.
 
 **Bloque 1, capa SQLite ✅**
 
@@ -167,24 +194,27 @@ Plan aprobado el 18/11/2026. Las decisiones están en `PROJECT_SPEC.md`.
 
 ## Decisiones tomadas
 
-| Tema                   | Decisión                                                                                                                                                                                                              |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| React / Tailwind       | React 19 + Tailwind v4 en todo el monorepo                                                                                                                                                                            |
-| Importes               | Centavos enteros en todas las capas; los decimales solo en los requests a ARCA                                                                                                                                        |
-| Cantidades             | Milésimas enteras; `subtotal = round(cantidad × precio / 1000)`; productos por `unidad` o `kg`                                                                                                                        |
-| Porcentajes            | Puntos básicos (1% = 100)                                                                                                                                                                                             |
-| TypeScript / ESLint    | TS 6.0 y ESLint 9 (typescript-eslint y eslint-config-next aún no soportan TS 7 / ESLint 10)                                                                                                                           |
-| SQLite local           | rusqlite propio (una conexión, `db_batch` transaccional) en lugar de tauri-plugin-sql                                                                                                                                 |
-| Escrituras en Supabase | `authenticated` solo lee (RLS). Las escrituras pasan por la API con la secret key vía `apiRoute()`                                                                                                                    |
-| Supabase dev           | Proyecto remoto maxiKiosco (`kxaygskhpuykrtysklim`); producción será otro proyecto                                                                                                                                    |
-| Login Fase 1           | PIN local para todos los roles; asistente de primer arranque. Supabase Auth en Fase 2                                                                                                                                 |
-| PIN                    | Admin/encargado 6–8 dígitos, cajero 4–6; sin repetidos ni secuencias                                                                                                                                                  |
-| Bloqueo de PIN         | Por terminal, 5 intentos, backoff exponencial de 5 a 60 min                                                                                                                                                           |
-| Caja                   | F8 libre antes de cobrar; F6 (sobre el tope) y F9 piden PIN de encargado; todo queda auditado                                                                                                                         |
-| Stock negativo         | Configurable: permitir / avisar (default) / bloquear                                                                                                                                                                  |
-| Impresora              | Windows RAW en la Fase 1; COM y red cuando se confirme el modelo                                                                                                                                                      |
-| Datos fiscales         | El asistente no pide CUIT ni condición frente al IVA (varía según el cliente). Los configura el admin junto con ARCA en la Fase 3, que debe contemplar más condiciones (exento, etc.)                                 |
-| Usuarios               | ABM en el bloque 3 (solo admin). Nadie se desactiva a sí mismo ni se puede quitar el último admin. Altas, cambios de rol, bajas y reseteos de PIN quedan en `eventos_seguridad`                                       |
-| Stock inicial          | Opcional al crear el producto: movimiento `ajuste` con motivo "stock inicial"                                                                                                                                         |
-| Balanza                | Sin confirmar si el cliente usa etiquetas. El bloque 4 trae soporte de EAN-13 de balanza (prefijos 20–29, peso o precio embebido) configurable y desactivado por defecto                                              |
-| Importación            | CSV simple de productos (nombre, códigos, categoría, proveedor, costo, margen o precio, stock inicial) como bloque 9, antes de cerrar la Fase 1, con previsualización y errores por fila. Export y Excel en la Fase 4 |
+| Tema                   | Decisión                                                                                                                                                                                 |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| React / Tailwind       | React 19 + Tailwind v4 en todo el monorepo                                                                                                                                               |
+| Importes               | Centavos enteros en todas las capas; los decimales solo en los requests a ARCA                                                                                                           |
+| Cantidades             | Milésimas enteras; `subtotal = round(cantidad × precio / 1000)`; productos por `unidad` o `kg`                                                                                           |
+| Porcentajes            | Puntos básicos (1% = 100)                                                                                                                                                                |
+| TypeScript / ESLint    | TS 6.0 y ESLint 9 (typescript-eslint y eslint-config-next aún no soportan TS 7 / ESLint 10)                                                                                              |
+| SQLite local           | rusqlite propio (una conexión, `db_batch` transaccional) en lugar de tauri-plugin-sql                                                                                                    |
+| Escrituras en Supabase | `authenticated` solo lee (RLS). Las escrituras pasan por la API con la secret key vía `apiRoute()`                                                                                       |
+| Supabase dev           | Proyecto remoto maxiKiosco (`kxaygskhpuykrtysklim`); producción será otro proyecto                                                                                                       |
+| Login Fase 1           | PIN local para todos los roles; asistente de primer arranque. Supabase Auth en Fase 2                                                                                                    |
+| PIN                    | Admin/encargado 6–8 dígitos, cajero 4–6; sin repetidos ni secuencias                                                                                                                     |
+| Bloqueo de PIN         | Por caja, 5 intentos, backoff exponencial de 5 a 60 min                                                                                                                                  |
+| Caja                   | F8 libre antes de cobrar; F6 (sobre el tope) y F9 piden PIN de encargado; todo queda auditado                                                                                            |
+| Stock negativo         | Configurable: permitir / avisar (default) / bloquear                                                                                                                                     |
+| Impresora              | Windows RAW en la Fase 1; COM y red cuando se confirme el modelo                                                                                                                         |
+| Datos fiscales         | El asistente no pide CUIT ni condición frente al IVA (varía según el cliente). Los configura el admin junto con ARCA en la Fase 3, que debe contemplar más condiciones (exento, etc.)    |
+| Usuarios               | ABM en el bloque 3 (solo admin). Nadie se desactiva a sí mismo ni se puede quitar el último admin. Altas, cambios de rol, bajas y reseteos de PIN quedan en `eventos_seguridad`          |
+| Multi-sede             | Comercio → sedes → cajas; una PC = una caja vinculada por el admin; `perfil_sedes`, `producto_sede` (precio y stock mínimo propios), stock por sede. Ver "Cambio de alcance: decisiones" |
+| Roles                  | admin, dueño (`duenio`), encargado, cajero. Matriz en `PROJECT_SPEC.md` §4                                                                                                               |
+| Panel web              | Solo dueño y admin, MFA TOTP obligatorio; cajas como usuario técnico de Supabase (rol `caja`)                                                                                            |
+| Stock inicial          | Opcional al crear el producto: movimiento `ajuste` con motivo "stock inicial"                                                                                                            |
+| Balanza                | Sin confirmar si el cliente usa etiquetas. El bloque 4 trae soporte de EAN-13 de balanza (prefijos 20–29, peso o precio embebido) configurable y desactivado por defecto                 |
+| Importación            | CSV de productos en el panel web (F2.4), con previsualización y errores por fila. Export y Excel en la Fase 4                                                                            |

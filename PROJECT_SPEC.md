@@ -52,72 +52,96 @@ kiosco-diego/            # carpeta; el monorepo/paquete raíz se llama kiosco-po
 ## 3. Arquitectura y reglas clave
 
 - **Offline-first:** la caja **siempre** vende contra su SQLite local. Si no hay internet, el kiosco sigue funcionando.
+- **Multi-sede:** **comercio → sedes → cajas.** Ejemplo real: sede Medrano (Caja 1–2), sede Campus (Caja 1–7). El nombre y el número de caja son únicos dentro de la sede.
+  - **Una PC = una caja**, fija en una sede. Al instalar, el admin **vincula** la PC a sede + caja (Fase 1: asistente local; Fase 2: vinculación contra Supabase). El admin puede **revincular** si la PC cambia de lugar.
+  - Cada caja guarda localmente el catálogo del comercio, la configuración por sede de su sede, los usuarios de su sede (más admin y dueño) y sus propias operaciones. Con varias cajas en la misma sede, el stock compartido se consolida al sincronizar; offline cada caja ve sus propios movimientos.
+  - **Sin sincronización, cada PC es un comercio aislado:** la operación real con varias PCs empieza en la Fase 2.
 - **Sincronización:**
-  - **Pull** (Supabase → local): productos, precios, categorías, usuarios/roles, configuración. Incremental por `updated_at > last_pulled_at`.
-  - **Push** (local → Supabase): ventas, ítems, pagos, movimientos de stock, sesiones de caja. Usar una tabla local `outbox` y reintentos con backoff.
-  - Los IDs son **UUID v7 generados en el cliente**, para que no haya colisiones entre terminales.
+  - **Pull** (Supabase → local): catálogo, `producto_sede`, precios, categorías, perfiles de la sede, sedes y cajas, configuración. Incremental por `updated_at > last_pulled_at`, con supabase-js + RLS usando el usuario técnico de la caja, y aviso por **Realtime** para traer cambios al instante si está online.
+  - **Push** (local → Supabase): ventas, ítems, pagos, movimientos de stock, turnos, movimientos de caja, eventos de seguridad. Tabla local `outbox` → `POST /api/sync/push`, con reintentos y backoff.
+  - Los IDs son **UUID v7 generados en el cliente**, para que no haya colisiones entre cajas.
   - Los movimientos de stock son **append-only**: el stock es la suma de los movimientos, así que no hay conflictos al mergear. El servidor es la fuente de verdad para precios y catálogo.
   - Borrado lógico (`deleted_at`) en todo lo que se sincroniza.
-- **Multi-tenant desde el inicio:** todas las tablas llevan `comercio_id`, con **RLS** en Supabase filtrando por el comercio del usuario autenticado.
+- **Multi-tenant desde el inicio:** todas las tablas llevan `comercio_id` (y `sede_id` / `caja_id` donde corresponde), con **RLS** en Supabase filtrando por el comercio y las sedes del usuario autenticado.
 - **Seguridad:**
-  - La app desktop usa **solo** la `publishable key` (`sb_publishable_…`) + el JWT del usuario. La `secret key` (`sb_secret_…`, rol `service_role`) vive **únicamente** en Vercel. No se usan las keys legacy `anon`/`service_role` (deprecadas en 2027).
+  - La app desktop usa **solo** la `publishable key` (`sb_publishable_…`) + el JWT de su usuario técnico. La `secret key` (`sb_secret_…`, rol `service_role`) vive **únicamente** en Vercel. No se usan las keys legacy `anon`/`service_role` (deprecadas en 2027).
+  - **Cada caja es un usuario técnico de Supabase Auth** (rol `caja`), creado por la API al vincular la PC:
+    - solo `SELECT` de lo de su sede (catálogo, `producto_sede`, perfiles de su sede, sedes/cajas, config); **ninguna escritura directa** (el push va por la API);
+    - el refresh token vive en el **almacén seguro del SO** (Windows Credential Manager vía el crate `keyring`), nunca en SQLite en texto plano;
+    - las policies que exigen `aal2` (MFA) no aplican al rol `caja`;
+    - se **revoca** al revincular la PC o desde el panel web.
   - Los certificados ARCA nunca tocan la app desktop.
-  - Toda operación sensible (facturar, cambios masivos de precio, gestión de usuarios) pasa por la API de Vercel, que valida el rol.
+  - Toda operación sensible (facturar, cambios masivos de precio, gestión de usuarios, vinculación) pasa por la API de Vercel, que valida el rol.
 - **Login:**
-  - Admin y Encargado: Supabase Auth (email + contraseña). Requiere conexión.
-  - Cajero: **PIN de 4–6 dígitos**, validado localmente contra un hash (bcrypt/argon2) sincronizado. Funciona offline.
-  - **PIN mínimo de 6 dígitos para Admin y Encargado** (6–8); 4–6 para Cajero.
-  - **Fase 1 (sin red):** todos los roles entran con PIN local; un asistente de primer arranque crea comercio, terminal y admin. Supabase Auth para Admin/Encargado llega en la Fase 2.
-  - **Bloqueo:** 5 PIN fallidos consecutivos **por terminal** → bloqueo de 5 min, duplicándose en bloqueos consecutivos (tope 60 min). Cada intento queda en `eventos_seguridad`.
+  - **En la caja:** todos los roles entran con **PIN local** (hash bcrypt sincronizado; funciona offline). La caja ya sabe su sede y su caja (cabecera "Campus · Caja 3"). **Solo entran los usuarios asignados a esa sede** (`perfil_sedes`); admin y dueño entran en todas.
+  - **PIN:** admin, dueño y encargado 6–8 dígitos; cajero 4–6. Sin dígitos repetidos ni secuencias.
+  - **Panel web:** dueño y admin con **Supabase Auth (email + contraseña) + MFA TOTP obligatorio** (`aal2`). El encargado no accede al panel por ahora.
+  - **Fase 1 (sin red):** un asistente de primer arranque crea comercio, Sede 1, Caja 1 y admin, y vincula la PC.
+  - **Bloqueo:** 5 PIN fallidos consecutivos **por caja** → bloqueo de 5 min, duplicándose en bloqueos consecutivos (tope 60 min). Cada intento queda en `eventos_seguridad`.
 
 ## 4. Roles y permisos
 
-| Permiso | Admin | Encargado | Cajero |
-|---|:-:|:-:|:-:|
-| Vender / cobrar | ✅ | ✅ | ✅ |
-| Anular venta / nota de crédito | ✅ | ✅ | ❌ (requiere autorización con PIN de encargado) |
-| Modificar precio en caja | ✅ | ✅ | ❌ |
-| ABM productos / categorías / proveedores | ✅ | ✅ | ❌ |
-| Carga y ajuste de stock | ✅ | ✅ | ❌ |
-| Actualización masiva de precios + sync | ✅ | ❌ | ❌ |
-| Usuarios y roles | ✅ | ❌ | ❌ |
-| Configuración fiscal ARCA | ✅ | ❌ | ❌ |
-| Reportes | ✅ | ✅ (sin márgenes ni costos) | ❌ (solo su cierre de caja) |
-| Apertura y cierre de caja | ✅ | ✅ | ✅ |
+Roles: **admin** (técnico: todo lo del dueño + ARCA, vincular/revincular PCs y ajustes avanzados), **dueño** (todo lo de negocio en todas sus sedes), **encargado** y **cajero** (limitados a sus sedes asignadas en `perfil_sedes`). En el código el rol del dueño es `duenio` (sin ñ en el enum; en la UI, "Dueño").
+
+| Permiso | Admin | Dueño | Encargado | Cajero |
+|---|:-:|:-:|:-:|:-:|
+| Vender, abrir y cerrar su propio turno | ✅ | ✅ | ✅ | ✅ |
+| Cierre forzado de un turno ajeno (con PIN, auditado) | ✅ | ✅ | ✅ (sus sedes) | ❌ |
+| Anular venta / nota de crédito | ✅ | ✅ | ✅ | ❌ (PIN de encargado) |
+| Modificar precio en caja; autorizar F6 sobre el tope, F9, apertura manual del cajón y retiros | ✅ | ✅ | ✅ | ❌ (PIN de encargado) |
+| ABM productos / categorías / proveedores, `producto_sede` | ✅ | ✅ | ✅ (sus sedes) | ❌ |
+| Carga y ajuste de stock | ✅ | ✅ | ✅ (sus sedes) | ❌ |
+| Actualización masiva de precios (precio general o sedes elegidas) | ✅ | ✅ | ❌ | ❌ |
+| Usuarios y asignación de sedes | ✅ | ✅ (no crea ni edita admins) | ❌ | ❌ |
+| Sedes y cajas | ✅ | ✅ | ❌ | ❌ |
+| Ajustes de caja: tope de descuento, stock negativo, autobloqueo, redondeo, pie del ticket, modo de impresión | ✅ | ✅ | ❌ | ❌ |
+| Elegir la impresora de la lista + imprimir prueba | ✅ | ✅ | ✅ | ❌ |
+| Ajustes avanzados: página de códigos, cajón, balanza; vincular / revincular PC | ✅ | ❌ | ❌ | ❌ |
+| Configuración fiscal ARCA | ✅ | ❌ | ❌ | ❌ |
+| Reportes | ✅ todas las sedes | ✅ todas las sedes | ✅ sus sedes, sin márgenes ni costos | ❌ (solo su turno) |
+| Panel web (email + contraseña + MFA) | ✅ | ✅ | ❌ | ❌ |
+
+Reglas: siempre queda **al menos un admin activo**; nadie se desactiva a sí mismo; el dueño no crea ni edita admins; encargado y cajero solo entran en las cajas de sus sedes.
 
 **Reglas de caja:**
 - `F8` (quitar ítem antes de cobrar): libre para el cajero.
-- `F6` (descuento): requiere PIN de Encargado/Admin, salvo hasta un **tope configurable** (default 0%).
-- `F9` (modificar precio): requiere PIN de Encargado/Admin.
-- **Auditoría obligatoria** en `eventos_seguridad` de cada ítem quitado, venta cancelada, cambio de precio y descuento, con usuario, producto, cantidad, monto y **quién autorizó**. Reporte de "ítems quitados y ventas canceladas por cajero" desde la Fase 1.
+- `F6` (descuento): requiere PIN de Encargado/Dueño/Admin, salvo hasta un **tope configurable** (default 0%).
+- `F9` (modificar precio): requiere PIN de Encargado/Dueño/Admin.
+- **Auditoría obligatoria** en `eventos_seguridad` (con `sede_id`, `caja_id` y `turno_id`) de cada ítem quitado, venta cancelada, cambio de precio, descuento, apertura manual del cajón, reimpresión, cambio de ajustes y gestión de usuarios, con usuario, producto, cantidad, monto y **quién autorizó**.
 
 Implementar los permisos como **constantes en `shared`** (`can(user, 'venta.anular')`) y reforzarlos con RLS y en la API.
 
 ## 5. Modelo de datos (Supabase — adaptar el espejo en SQLite)
 
-Todas las tablas sincronizables llevan: `id uuid pk`, `comercio_id`, `created_at`, `updated_at`, `deleted_at`, `version int`.
+Todas las tablas sincronizables llevan: `id uuid pk`, `comercio_id`, `created_at`, `updated_at`, `deleted_at`, `version int`. Las operativas llevan además `sede_id` y `caja_id`.
 
 **Cantidades en milésimas enteras** (1 unidad = 1000; 1 kg = 1000 g) en todas las capas. `subtotal = round(cantidad × precio_unitario / 1000)` en centavos. Para productos por kg, la caja acepta decimales al ingresar el peso.
 
 **Importes en centavos enteros en todas las capas:** `bigint` en Postgres, `INTEGER` en SQLite y `number` (entero) en TS. La conversión a decimales se hace **solo** al armar los requests a ARCA.
 
-- `comercios`: razón social, CUIT, condición IVA (monotributo / RI), domicilio, inicio de actividades, punto de venta ARCA, ambiente (`homologacion` | `produccion`).
-- `terminales`: cajas físicas del comercio (nombre, último sync, versión de la app).
-- `perfiles`: `user_id` (auth.users, nullable para cajeros solo-PIN), nombre, rol, `pin_hash`, activo.
+- `comercios`: razón social, CUIT y condición IVA (opcionales hasta configurar ARCA), domicilio, inicio de actividades, ambiente ARCA (`homologacion` | `produccion`).
+- `sedes`: comercio, nombre (único por comercio), **código corto** para el ticket (`MED`, `CAM`), domicilio, activa; **punto de venta ARCA por sede** (Fase 3).
+- `cajas` (antes `terminales`): sede, nombre y número (únicos por sede), último sync, versión de la app, usuario técnico de Supabase vinculado.
+- `perfiles`: `user_id` (auth.users; null para usuarios solo-PIN), nombre, rol (`admin` | `duenio` | `encargado` | `cajero`), `pin_hash`, activo.
+- `perfil_sedes`: perfil ↔ sede (encargados y cajeros; admin y dueño acceden a todas).
 - `categorias`, `proveedores`.
-- `productos`: código de barras (único por comercio, admite varios códigos vía tabla `producto_codigos`), nombre, categoría, proveedor, **`unidad_venta` (`unidad` | `kg`)**, `costo`, `margen_bps`, `precio_venta`, `alicuota_iva_bps`, `stock_minimo`, `controla_stock`, `activo`.
-- `historial_precios`: producto, precio anterior, precio nuevo, usuario, motivo, `lote_id` (para actualizaciones masivas).
-- `movimientos_stock`: producto, tipo (`compra` | `venta` | `ajuste` | `anulacion` | `merma`), cantidad (±), costo unitario, motivo, referencia (venta_id / compra_id), usuario, terminal.
-- `compras` + `compra_items`: ingreso de mercadería por remito o factura de proveedor.
-- `sesiones_caja`: terminal, usuario, apertura (monto inicial), cierre (montos declarados vs. calculados por medio de pago), diferencia, estado.
-- `movimientos_caja`: retiros e ingresos de efectivo.
-- `ventas`: terminal, sesión de caja, usuario, fecha, subtotal, descuento, total, estado (`completada` | `anulada`), **datos fiscales**: tipo de comprobante (C/B/A, NC), punto de venta, número, CAE, vencimiento del CAE, `estado_fiscal` (`pendiente` | `autorizado` | `rechazado` | `no_fiscal`), observaciones de ARCA, `intentos`.
+- `productos` (nivel comercio): código de barras (único por comercio, admite varios códigos vía `producto_codigos`), nombre, categoría, proveedor, **`unidad_venta` (`unidad` | `kg`)**, `costo`, `margen_bps`, `precio_venta` (**precio general**), `alicuota_iva_bps`, `stock_minimo`, `controla_stock`, `activo`.
+- `producto_sede`: producto + sede (único): **habilitado**, `precio_venta` propio opcional (si es null se usa el general), `stock_minimo` propio opcional.
+- `historial_precios`: producto, **sede (null = precio general)**, precio anterior, precio nuevo, usuario, motivo, `lote_id` (para actualizaciones masivas).
+- `movimientos_stock`: producto, **sede**, caja, tipo (`compra` | `venta` | `ajuste` | `anulacion` | `merma`), cantidad (±), costo unitario, motivo, referencia (venta_id / compra_id), usuario. Stock = suma por **(producto, sede)**.
+- `compras` + `compra_items`: ingreso de mercadería por remito o factura de proveedor, por sede.
+- `turnos` (antes `sesiones_caja`): caja, sede, **usuario dueño del turno**, apertura (monto sugerido por el traspaso, monto confirmado, diferencia de apertura), cierre (arqueo, efectivo que queda en caja), diferencia, estado, cierre forzado (quién y quién autorizó).
+- `arqueos_caja`: turno, medio de pago, calculado, declarado.
+- `movimientos_caja`: retiros e ingresos de efectivo del turno.
+- `ventas`: sede, caja, turno, usuario, **número interno por caja**, fecha, subtotal, descuento, total, estado (`completada` | `anulada`), **datos fiscales**: tipo de comprobante (C/B/A, NC), punto de venta, número, CAE, vencimiento del CAE, `estado_fiscal` (`pendiente` | `autorizado` | `rechazado` | `no_fiscal`), observaciones de ARCA, `intentos`.
 - `venta_items`: producto, descripción snapshot, cantidad, precio unitario snapshot, alícuota IVA, subtotal.
 - `venta_pagos`: medio (`efectivo` | `debito` | `credito` | `qr_mp` | `transferencia`), monto, vuelto.
+- `eventos_seguridad`: append-only; sede, caja, turno, perfil, quién autorizó, tipo, detalle.
 - `arca_credenciales`: comercio, certificado y clave privada **cifrados** (Supabase Vault o AES con una key en una env var de Vercel), vencimiento.
 - `arca_tokens`: caché del TA de WSAA (token, sign, expiración) por comercio y servicio.
 
-Generá las migraciones SQL con **RLS habilitado en todas las tablas**, índices (código de barras, `updated_at`, `comercio_id`) y una vista o función `stock_actual(producto_id)`.
+Generá las migraciones SQL con **RLS habilitado en todas las tablas**, índices (código de barras, `updated_at`, `comercio_id`, `sede_id`) y una vista o función `stock_actual(producto_id, sede_id)`.
+
 
 ## 6. Módulos funcionales
 
@@ -130,28 +154,36 @@ Generá las migraciones SQL con **RLS habilitado en todas las tablas**, índices
 - Indicador visible de estado: online/offline, ventas pendientes de sincronizar y pendientes de CAE.
 
 ### 6.2 Productos y precios
-- ABM con validación Zod, importación y exportación CSV/Excel.
+- ABM con validación Zod. Catálogo a nivel comercio; por sede (`producto_sede`): habilitado, precio propio opcional y stock mínimo propio.
+- **Importación CSV** de productos (nombre, códigos, categoría, proveedor, costo, margen o precio, stock inicial) **en el panel web**, con previsualización y errores por fila. Exportación y Excel en la Fase 4.
 - Precio = costo × (1 + margen). Se puede editar cualquiera de los dos y se recalcula el otro, con redondeo configurable (a $10, $50, $100).
-- **Actualización masiva** (solo Admin): filtrar por categoría o proveedor → aplicar un % o un monto → **previsualizar** antes/después → confirmar. Se guarda en `historial_precios` con un `lote_id`, y las terminales lo reciben en el próximo pull. Hay que poder forzar un "sincronizar ahora" a todas las cajas (Supabase Realtime para notificar).
+- **Actualización masiva** (Admin y Dueño, desde la caja o el panel web): filtrar por categoría o proveedor → aplicar un % o un monto → elegir el **destino**: **precio general** (afecta a las sedes sin precio propio) o **sedes X e Y** (escribe el precio propio de esas sedes) → **previsualizar** antes/después → confirmar. **Nunca se pisa en silencio un precio propio de sede**: si el destino es el precio general, se muestran las sedes con precio propio y se ofrece aparte quitarlos. Se guarda en `historial_precios` con un `lote_id`; las cajas lo reciben en el próximo pull, con aviso por Realtime si están online.
 
 ### 6.3 Stock
-- Ingreso de compras, ajustes con motivo obligatorio y registro de mermas.
-- Alertas de stock mínimo y listado de faltantes para hacer el pedido.
+- Por **sede**. Ingreso de compras, ajustes con motivo obligatorio y registro de mermas.
+- Alertas de stock mínimo (el de la sede, si está definido) y listado de faltantes para hacer el pedido.
 - **Stock negativo configurable en Ajustes:** `permitir` | `avisar` (default) | `bloquear`.
-- Historial de movimientos por producto.
+- Historial de movimientos por producto y sede.
 
 ### 6.4 Caja / turnos
-- Apertura con monto inicial, retiros, cierre con arqueo por medio de pago y diferencia, y reporte imprimible del cierre (Z interno).
+- **Varios turnos por día por caja, cada uno de un usuario** (por ejemplo 8–12, 12–17 y 17–22). Solo el dueño del turno vende en él.
+- **Apertura:** el monto inicial viene precargado con el efectivo que dejó el turno anterior; el que entra lo confirma o declara otro monto, y la diferencia queda registrada en su turno.
+- **Durante el turno:** retiros e ingresos de efectivo con motivo (el cajero necesita PIN de encargado para retirar).
+- **Cierre:** arqueo por medio de pago (declarado vs calculado; la diferencia queda atribuida a ese turno y usuario) y declaración del efectivo que queda en caja para el turno siguiente. Z del turno imprimible.
+- **Turno abierto de otra persona:** si otro usuario inicia sesión en esa caja, primero debe cerrarse ese turno: por su dueño, o con **cierre forzado** por encargado/dueño/admin con PIN (queda registrado).
+- **Cierre del día** por caja (suma de sus turnos; Z diario imprimible) y **consolidado por sede** en el panel web.
 
 ### 6.5 Reportes
-- Ventas por día/rango, producto, categoría, cajero y medio de pago.
+- **Por turno y por empleado:** ventas, diferencias de arqueo, ítems quitados, ventas canceladas, descuentos y aperturas manuales del cajón (en la caja y en el panel web).
+- Ventas por día/rango, sede, caja, producto, categoría, cajero y medio de pago.
 - Margen bruto, ranking de productos y productos sin rotación.
+- En el panel web, cada reporte muestra la **hora de la última sincronización de cada caja**.
 - Exportación a CSV/Excel.
 
 ### 6.6 Impresión
 - Ticket térmico de 80 mm con ESC/POS: los bytes se arman en TypeScript (encoder propio, testeado) y un **comando Rust en Tauri** los envía. Fase 1: **impresora Windows en modo RAW**. Puerto COM y red (TCP 9100) quedan para cuando se confirme el modelo de impresora del cliente.
 - Si la venta tiene CAE: imprimir los datos fiscales obligatorios y el **QR de ARCA** (JSON en base64 según la especificación de ARCA).
-- Configurar impresora y ancho desde Ajustes.
+- Configurar impresora y ancho desde Ajustes. Encabezado con el comercio y la sede; número de ticket con sede y caja (`CAM-C03-000123`).
 
 ## 7. Facturación electrónica ARCA (ex AFIP)
 
@@ -171,16 +203,19 @@ Generá las migraciones SQL con **RLS habilitado en todas las tablas**, índices
 - Para el SOAP: cliente propio liviano (`fetch` + XML con `fast-xml-parser`). No depender de SDKs pagos.
 
 ## 8. API de Vercel (además de ARCA)
-- `POST /api/sync/push`: recibe lotes del outbox, valida con Zod, hace upsert idempotente por UUID y devuelve los IDs aceptados y rechazados.
-- `GET /api/sync/pull?since=`: cambios desde un timestamp (o pull directo con supabase-js + RLS; elegir y justificar).
-- `POST /api/precios/actualizacion-masiva` (Admin).
-- `POST /api/usuarios` (Admin): alta de usuarios con la `secret key`.
-- Todas validan el JWT de Supabase y el rol.
+- `POST /api/sync/push`: recibe lotes del outbox de una caja autenticada (rol `caja`), valida con Zod, hace upsert idempotente por UUID y devuelve los IDs aceptados y rechazados. `comercio_id`, `sede_id` y `caja_id` salen del usuario técnico, nunca del body.
+- **Pull:** directo con supabase-js + RLS desde la caja (usuario técnico, solo lectura de su sede), más un canal de Realtime para avisar cambios.
+- `POST /api/cajas/vincular` y `POST /api/cajas/:id/revocar` (Admin): crean o revocan el usuario técnico de la caja.
+- `POST /api/precios/actualizacion-masiva` (Admin y Dueño).
+- `POST /api/usuarios` (Admin y Dueño): alta de usuarios con la `secret key`.
+- Todas validan el JWT de Supabase y el rol; para dueño y admin exigen `aal2` (MFA).
 
-## 9. Panel web admin (`apps/web`)
-- Login con Supabase Auth, solo para Admin y Encargado.
-- Dashboard de ventas del día y las terminales conectadas (último sync).
-- ABM de productos, actualización masiva de precios, usuarios y configuración ARCA (subida del certificado .crt y la .key).
+## 9. Panel web (`apps/web`)
+- Login con Supabase Auth, **solo Dueño y Admin**, con **MFA TOTP obligatorio** (enrolamiento la primera vez; sin `aal2` no hay acceso).
+- Estado de cada sede: cajas, turnos abiertos y **última sincronización** de cada caja.
+- Reportes online: ventas, turnos, arqueos y auditoría por sede, caja y empleado.
+- Precios por sede (individual y masivo), catálogo e **importación CSV**, usuarios y sedes asignadas, sedes y cajas (vinculación y revocación).
+- Configuración ARCA (subida del certificado .crt y la .key), solo Admin.
 
 ## 10. Calidad
 - ESLint + Prettier y `tsc --noEmit` en CI.
@@ -192,9 +227,9 @@ Generá las migraciones SQL con **RLS habilitado en todas las tablas**, índices
 ## 11. Fases
 
 1. **Fase 0 – Setup:** monorepo pnpm, Tauri 2 + React + Tailwind + shadcn, Next.js, paquete `shared`, proyecto Supabase con migraciones base y CI que buildea el `.exe` en `windows-latest`.
-2. **Fase 1 – MVP local (sin red):** SQLite local, login por PIN, roles, ABM de productos, pantalla de caja completa, stock, apertura/cierre de caja y ticket no fiscal.
-3. **Fase 2 – Supabase + sync:** Auth, RLS, outbox push/pull, actualización masiva de precios desde Admin con notificación por Realtime y panel web admin.
-4. **Fase 3 – ARCA:** WSAA + WSFEv1 en homologación, cola de pendientes, notas de crédito, QR fiscal en el ticket y configuración de certificados.
-5. **Fase 4 – Extras:** reportes avanzados, Mercado Pago QR, import/export, auto-update y hardening.
+2. **Fase 1 – MVP local (sin red):** SQLite local, login por PIN, roles, ABM de productos, pantalla de caja completa, ticket no fiscal, **modelo multi-sede (comercio → sedes → cajas) y turnos por empleado**. Lo demás (stock, importación CSV) se reordena detrás del sync para llegar antes al panel web; ver `PROGRESS.md`.
+3. **Fase 2 – Supabase + sync:** esquema completo con sede/caja y RLS por sede, vinculación de cajas (usuario técnico por caja), outbox push / pull con Realtime, panel web con MFA (estado, reportes, precios por sede, catálogo, usuarios, sedes y cajas, importación CSV).
+4. **Fase 3 – ARCA:** WSAA + WSFEv1 en homologación, punto de venta por sede, cola de pendientes, notas de crédito, QR fiscal en el ticket y configuración de certificados.
+5. **Fase 4 – Extras:** reportes avanzados, Mercado Pago QR, exportación, auto-update y hardening.
 
-**Empezá por la Fase 0: devolveme el plan y esperá mi confirmación.**
+> **Cambio de alcance (17/11/2026):** multi-sede + turnos por empleado + acceso remoto. El orden vigente de bloques está en `PROGRESS.md`.
