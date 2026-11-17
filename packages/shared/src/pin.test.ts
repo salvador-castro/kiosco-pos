@@ -6,6 +6,7 @@ import {
   registrarExito,
   registrarFallo,
   verificarBloqueo,
+  validarFormatoPin,
   type EstadoPinTerminal,
 } from './pin'
 
@@ -68,5 +69,23 @@ describe('bloqueo por PIN', () => {
     const v = verificarBloqueo(estado, T0 - 24 * 60 * MIN)
     expect(v.bloqueado).toBe(true)
     expect(v.restanteMs).toBe(5 * MIN)
+  })
+})
+
+describe('validarFormatoPin', () => {
+  it('admin y encargado necesitan 6 a 8 dígitos', () => {
+    expect(validarFormatoPin('admin', '4821')).toMatch(/entre 6 y 8/)
+    expect(validarFormatoPin('encargado', '482193')).toBeNull()
+    expect(validarFormatoPin('admin', '482193751')).toMatch(/entre 6 y 8/)
+  })
+  it('cajero acepta 4 a 6 dígitos', () => {
+    expect(validarFormatoPin('cajero', '4821')).toBeNull()
+    expect(validarFormatoPin('cajero', '4821937')).toMatch(/entre 4 y 6/)
+  })
+  it('rechaza no numéricos, repetidos y secuencias', () => {
+    expect(validarFormatoPin('cajero', '12a4')).toMatch(/números/)
+    expect(validarFormatoPin('cajero', '1111')).toMatch(/repetido/)
+    expect(validarFormatoPin('cajero', '1234')).toMatch(/secuencia/)
+    expect(validarFormatoPin('admin', '987654')).toMatch(/secuencia/)
   })
 })

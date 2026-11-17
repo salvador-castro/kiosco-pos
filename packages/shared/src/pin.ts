@@ -11,11 +11,33 @@
  * Pure functions: the caller persists `EstadoPinTerminal` in SQLite and records the
  * returned `evento` in the local `eventos_seguridad` table (synced via outbox).
  */
+import type { Rol } from './roles'
 
 export const PIN_MAX_INTENTOS = 5
 export const PIN_BLOQUEO_BASE_MS = 5 * 60_000
 export const PIN_BLOQUEO_MAX_MS = 60 * 60_000
-export const PIN_REGEX = /^\d{4,6}$/
+/** Allowed PIN length per role: admin/encargado need a stronger PIN. */
+export const PIN_LARGO: Record<Rol, { min: number; max: number }> = {
+  admin: { min: 6, max: 8 },
+  encargado: { min: 6, max: 8 },
+  cajero: { min: 4, max: 6 },
+}
+
+/** Returns an error message (Spanish, for the UI) or null if the PIN format is valid. */
+export function validarFormatoPin(rol: Rol, pin: string): string | null {
+  const { min, max } = PIN_LARGO[rol]
+  if (!/^\d+$/.test(pin)) return 'El PIN solo puede tener números'
+  if (pin.length < min || pin.length > max) {
+    return min === max
+      ? `El PIN debe tener ${min} dígitos`
+      : `El PIN debe tener entre ${min} y ${max} dígitos`
+  }
+  if (/^(\d)\1+$/.test(pin)) return 'El PIN no puede ser un mismo dígito repetido'
+  if ('0123456789'.includes(pin) || '9876543210'.includes(pin)) {
+    return 'El PIN no puede ser una secuencia (1234…)'
+  }
+  return null
+}
 
 export interface EstadoPinTerminal {
   fallosConsecutivos: number
@@ -26,7 +48,19 @@ export interface EstadoPinTerminal {
   ultimoIntento: number | null
 }
 
-export type TipoEventoSeguridad = 'pin_ok' | 'pin_fallido' | 'pin_bloqueo'
+export const TIPOS_EVENTO_SEGURIDAD = [
+  // Login / PIN
+  'pin_ok',
+  'pin_fallido',
+  'pin_bloqueo',
+  // Cash register audit (who, product, quantity, amount, who authorized)
+  'item_quitado',
+  'venta_cancelada',
+  'precio_modificado',
+  'descuento_aplicado',
+] as const
+
+export type TipoEventoSeguridad = (typeof TIPOS_EVENTO_SEGURIDAD)[number]
 
 export interface EventoPin {
   tipo: TipoEventoSeguridad

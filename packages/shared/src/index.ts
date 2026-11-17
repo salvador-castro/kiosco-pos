@@ -1,3 +1,4 @@
+export * from './cantidad'
 export * from './ids'
 export * from './money'
 export * from './pin'
