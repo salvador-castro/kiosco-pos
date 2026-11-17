@@ -6,3 +6,4 @@ target
 src-tauri/gen
 supabase/.temp
 PROJECT_SPEC.md
+apps/web/AGENTS.md

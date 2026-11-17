@@ -32,3 +32,4 @@ Thumbs.db
 .vercel
 .vscode/*
 !.vscode/extensions.json
+next-env.d.ts
