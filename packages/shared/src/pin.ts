@@ -58,6 +58,12 @@ export const TIPOS_EVENTO_SEGURIDAD = [
   'venta_cancelada',
   'precio_modificado',
   'descuento_aplicado',
+  // User management (perfil_id = who did it; detalle.usuario_id = affected user)
+  'usuario_alta',
+  'usuario_rol_cambiado',
+  'usuario_desactivado',
+  'usuario_reactivado',
+  'pin_reseteado',
 ] as const
 
 export type TipoEventoSeguridad = (typeof TIPOS_EVENTO_SEGURIDAD)[number]

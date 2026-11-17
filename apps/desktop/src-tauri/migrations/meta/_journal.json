@@ -15,6 +15,13 @@
       "when": 1794945413355,
       "tag": "0001_comercio_fiscal_opcional",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1794946553861,
+      "tag": "0002_eventos_usuarios",
+      "breakpoints": true
     }
   ]
 }
