@@ -23,7 +23,7 @@ Sos un desarrollador senior full stack. Vamos a construir, por fases, un **siste
 | Desktop | **Tauri 2** + **React 19** + **Vite** + **TypeScript** |
 | UI | **Tailwind CSS v4** + **shadcn/ui** + lucide-react. Diseño moderno, modo claro/oscuro, optimizado para teclado y lector de código de barras |
 | Estado / datos | TanStack Query + Zustand (estado de caja) + React Hook Form + Zod |
-| Base local (offline) | **SQLite** vía `tauri-plugin-sql` + **Drizzle ORM** (o Kysely) |
+| Base local (offline) | **SQLite** con capa propia en Rust (**rusqlite**, una sola conexión, transacciones reales vía `db_batch`) + **Drizzle ORM** (driver `sqlite-proxy`) en el frontend. Se descartó `tauri-plugin-sql` porque su pool de conexiones no permite transacciones que abarquen varias llamadas desde JS |
 | Base central | **Supabase** (PostgreSQL + Auth + RLS + Vault) |
 | Backend | **Next.js 16 (App Router, React 19) en Vercel**: route handlers para ARCA, sync y operaciones con privilegios. Además, un panel web de administración |
 | Compartido | Paquete `shared`: tipos, esquemas Zod, cálculo de precios e IVA |
@@ -66,6 +66,9 @@ kiosco-diego/            # carpeta; el monorepo/paquete raíz se llama kiosco-po
 - **Login:**
   - Admin y Encargado: Supabase Auth (email + contraseña). Requiere conexión.
   - Cajero: **PIN de 4–6 dígitos**, validado localmente contra un hash (bcrypt/argon2) sincronizado. Funciona offline.
+  - **PIN mínimo de 6 dígitos para Admin y Encargado** (6–8); 4–6 para Cajero.
+  - **Fase 1 (sin red):** todos los roles entran con PIN local; un asistente de primer arranque crea comercio, terminal y admin. Supabase Auth para Admin/Encargado llega en la Fase 2.
+  - **Bloqueo:** 5 PIN fallidos consecutivos **por terminal** → bloqueo de 5 min, duplicándose en bloqueos consecutivos (tope 60 min). Cada intento queda en `eventos_seguridad`.
 
 ## 4. Roles y permisos
 
@@ -82,11 +85,19 @@ kiosco-diego/            # carpeta; el monorepo/paquete raíz se llama kiosco-po
 | Reportes | ✅ | ✅ (sin márgenes ni costos) | ❌ (solo su cierre de caja) |
 | Apertura y cierre de caja | ✅ | ✅ | ✅ |
 
+**Reglas de caja:**
+- `F8` (quitar ítem antes de cobrar): libre para el cajero.
+- `F6` (descuento): requiere PIN de Encargado/Admin, salvo hasta un **tope configurable** (default 0%).
+- `F9` (modificar precio): requiere PIN de Encargado/Admin.
+- **Auditoría obligatoria** en `eventos_seguridad` de cada ítem quitado, venta cancelada, cambio de precio y descuento, con usuario, producto, cantidad, monto y **quién autorizó**. Reporte de "ítems quitados y ventas canceladas por cajero" desde la Fase 1.
+
 Implementar los permisos como **constantes en `shared`** (`can(user, 'venta.anular')`) y reforzarlos con RLS y en la API.
 
 ## 5. Modelo de datos (Supabase — adaptar el espejo en SQLite)
 
 Todas las tablas sincronizables llevan: `id uuid pk`, `comercio_id`, `created_at`, `updated_at`, `deleted_at`, `version int`.
+
+**Cantidades en milésimas enteras** (1 unidad = 1000; 1 kg = 1000 g) en todas las capas. `subtotal = round(cantidad × precio_unitario / 1000)` en centavos. Para productos por kg, la caja acepta decimales al ingresar el peso.
 
 **Importes en centavos enteros en todas las capas:** `bigint` en Postgres, `INTEGER` en SQLite y `number` (entero) en TS. La conversión a decimales se hace **solo** al armar los requests a ARCA.
 
@@ -94,7 +105,7 @@ Todas las tablas sincronizables llevan: `id uuid pk`, `comercio_id`, `created_at
 - `terminales`: cajas físicas del comercio (nombre, último sync, versión de la app).
 - `perfiles`: `user_id` (auth.users, nullable para cajeros solo-PIN), nombre, rol, `pin_hash`, activo.
 - `categorias`, `proveedores`.
-- `productos`: código de barras (único por comercio, admite varios códigos vía tabla `producto_codigos`), nombre, categoría, proveedor, `costo`, `margen_pct`, `precio_venta`, `alicuota_iva`, `stock_minimo`, `controla_stock`, `activo`.
+- `productos`: código de barras (único por comercio, admite varios códigos vía tabla `producto_codigos`), nombre, categoría, proveedor, **`unidad_venta` (`unidad` | `kg`)**, `costo`, `margen_bps`, `precio_venta`, `alicuota_iva_bps`, `stock_minimo`, `controla_stock`, `activo`.
 - `historial_precios`: producto, precio anterior, precio nuevo, usuario, motivo, `lote_id` (para actualizaciones masivas).
 - `movimientos_stock`: producto, tipo (`compra` | `venta` | `ajuste` | `anulacion` | `merma`), cantidad (±), costo unitario, motivo, referencia (venta_id / compra_id), usuario, terminal.
 - `compras` + `compra_items`: ingreso de mercadería por remito o factura de proveedor.
@@ -126,6 +137,7 @@ Generá las migraciones SQL con **RLS habilitado en todas las tablas**, índices
 ### 6.3 Stock
 - Ingreso de compras, ajustes con motivo obligatorio y registro de mermas.
 - Alertas de stock mínimo y listado de faltantes para hacer el pedido.
+- **Stock negativo configurable en Ajustes:** `permitir` | `avisar` (default) | `bloquear`.
 - Historial de movimientos por producto.
 
 ### 6.4 Caja / turnos
@@ -137,7 +149,7 @@ Generá las migraciones SQL con **RLS habilitado en todas las tablas**, índices
 - Exportación a CSV/Excel.
 
 ### 6.6 Impresión
-- Ticket térmico de 80 mm con ESC/POS, implementado como **comando Rust en Tauri** (USB/serial o impresora Windows).
+- Ticket térmico de 80 mm con ESC/POS: los bytes se arman en TypeScript (encoder propio, testeado) y un **comando Rust en Tauri** los envía. Fase 1: **impresora Windows en modo RAW**. Puerto COM y red (TCP 9100) quedan para cuando se confirme el modelo de impresora del cliente.
 - Si la venta tiene CAE: imprimir los datos fiscales obligatorios y el **QR de ARCA** (JSON en base64 según la especificación de ARCA).
 - Configurar impresora y ancho desde Ajustes.
 
