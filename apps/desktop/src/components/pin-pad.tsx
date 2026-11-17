@@ -1,12 +1,13 @@
 import { Delete } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 interface PinPadProps {
-  value: string
-  onChange(value: string): void
-  onSubmit(): void
+  /** Receives the typed PIN; the pad clears itself after submitting. */
+  onSubmit(pin: string): void
+  /** Called on every change (e.g. to clear the previous error message). */
+  onInput?: () => void
   onCancel?: () => void
   maxLength?: number
   disabled?: boolean
@@ -16,36 +17,67 @@ interface PinPadProps {
 
 const TECLAS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const
 
-/** Numeric PIN entry: on-screen keypad + physical keyboard. Never renders the digits. */
+/**
+ * Numeric PIN entry: on-screen keypad + physical keyboard. Never renders the digits.
+ *
+ * The value lives in a ref updated synchronously in each key handler: a fast typist (or
+ * Enter right after the last digit) can fire several keydowns before React re-renders,
+ * and reading the value from render state would silently drop digits.
+ */
 export function PinPad({
-  value,
-  onChange,
   onSubmit,
+  onInput,
   onCancel,
   maxLength = 8,
   disabled = false,
   capturarTeclado = true,
 }: PinPadProps) {
-  const agregar = (d: string) => {
-    if (!disabled && value.length < maxLength) onChange(value + d)
+  const [value, setValue] = useState('')
+  const valueRef = useRef('')
+  const props = useRef({ onSubmit, onInput, onCancel, maxLength, disabled })
+  useEffect(() => {
+    props.current = { onSubmit, onInput, onCancel, maxLength, disabled }
+  })
+
+  const set = (v: string) => {
+    valueRef.current = v
+    setValue(v)
+    props.current.onInput?.()
   }
-  const borrar = () => !disabled && onChange(value.slice(0, -1))
-  const enviar = () => !disabled && value.length > 0 && onSubmit()
+  const agregar = (d: string) => {
+    const { disabled, maxLength } = props.current
+    if (!disabled && valueRef.current.length < maxLength) set(valueRef.current + d)
+  }
+  const borrar = () => {
+    if (!props.current.disabled) set(valueRef.current.slice(0, -1))
+  }
+  const enviar = () => {
+    const pin = valueRef.current
+    if (props.current.disabled || pin.length === 0) return
+    valueRef.current = ''
+    setValue('')
+    props.current.onSubmit(pin)
+  }
+  const handlers = useRef({ agregar, borrar, enviar })
+  useEffect(() => {
+    handlers.current = { agregar, borrar, enviar }
+  })
 
   useEffect(() => {
     if (!capturarTeclado) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.altKey || e.metaKey) return
-      if (/^\d$/.test(e.key)) agregar(e.key)
-      else if (e.key === 'Backspace') borrar()
-      else if (e.key === 'Enter') enviar()
-      else if (e.key === 'Escape' && onCancel) onCancel()
+      if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return
+      const h = handlers.current
+      if (/^\d$/.test(e.key)) h.agregar(e.key)
+      else if (e.key === 'Backspace') h.borrar()
+      else if (e.key === 'Enter') h.enviar()
+      else if (e.key === 'Escape' && props.current.onCancel) props.current.onCancel()
       else return
       e.preventDefault()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  })
+  }, [capturarTeclado])
 
   return (
     <div className="flex flex-col items-center gap-5">

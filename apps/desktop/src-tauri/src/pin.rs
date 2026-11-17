@@ -78,6 +78,15 @@ mod tests {
         assert!(!bcrypt::verify("U*V", PGCRYPTO_2A).unwrap());
     }
 
+    /// Hash from `bcryptjs` (scripts/reset-pin.ts, dev only) for the throwaway PIN 730194.
+    const BCRYPTJS_2B: &str = "$2b$10$FzLUoRZI7H1vBfsTfW4v1.gA2SiUGe63QhKeMKJDSFMBVvugQ/Tzm";
+
+    #[test]
+    fn verifica_hash_de_bcryptjs() {
+        assert!(verificar_hash("730194", BCRYPTJS_2B));
+        assert!(!verificar_hash("730195", BCRYPTJS_2B));
+    }
+
     #[test]
     fn hash_y_verificacion() {
         let h = hash_pin("482613").unwrap();

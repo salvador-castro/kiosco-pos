@@ -30,7 +30,6 @@ export function SelectorPerfil({
       perfiles.find((p) => p.id === inicialId)?.id ??
       (perfiles.length === 1 ? (perfiles[0]?.id ?? null) : null),
   )
-  const [pin, setPin] = useState('')
   const { restanteMs, mensaje, enviando, enviar, limpiarMensaje } = usePinTerminal(
     terminalId,
     intentar,
@@ -39,14 +38,12 @@ export function SelectorPerfil({
 
   const elegir = (id: string | null) => {
     setSeleccionId(id)
-    setPin('')
     limpiarMensaje()
   }
 
-  const confirmar = async () => {
+  const confirmar = async (pin: string) => {
     if (!seleccion) return
     const r = await enviar(seleccion.id, pin)
-    setPin('')
     if (r?.tipo === 'ok') onOk(r.perfil)
   }
 
@@ -109,12 +106,9 @@ export function SelectorPerfil({
         <p className="text-sm text-muted-foreground">Ingresá tu PIN</p>
       </div>
       <PinPad
-        value={pin}
-        onChange={(v) => {
-          setPin(v)
-          limpiarMensaje()
-        }}
-        onSubmit={() => void confirmar()}
+        key={seleccion.id}
+        onInput={limpiarMensaje}
+        onSubmit={(pin) => void confirmar(pin)}
         onCancel={() => (perfiles.length > 1 ? elegir(null) : onCancelar?.())}
         disabled={enviando}
       />
