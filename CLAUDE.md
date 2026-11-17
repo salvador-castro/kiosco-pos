@@ -14,6 +14,7 @@ Reglas para agentes (Claude Code u otros) que trabajen en este repo. Viven acá,
 - Al cerrar cada bloque o fase, actualizá `PROGRESS.md`: el estado, "Dónde quedamos" y el próximo paso exacto.
 - Si el usuario pide parar ("punto limpio"): commiteá y pusheá todo, aunque sea WIP, y dejá en `PROGRESS.md` el próximo paso concreto.
 - Respuestas concisas, sin resúmenes de relleno. Si algo no se pudo verificar, decilo.
+- **Versión de la app desktop:** cada build que el usuario tenga que probar (instalar el `.exe` o abrir la app para validar un bloque) lleva una versión nueva: `pnpm version:desktop` (patch: 0.1.0 → 0.1.1) o `pnpm version:desktop X.Y.Z`. Sincroniza `package.json`, `tauri.conf.json` y `Cargo.toml`; va en el commit que cierra el bloque a probar. Decí en el resumen qué versión hay que probar.
 
 ## Commits
 

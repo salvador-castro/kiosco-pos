@@ -2,41 +2,27 @@
 
 Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo relevante entre fases). La especificación está en [`PROJECT_SPEC.md`](./PROJECT_SPEC.md); las reglas para agentes, en [`CLAUDE.md`](./CLAUDE.md).
 
-| Fase                    | Estado                                   | Cierre     |
-| ----------------------- | ---------------------------------------- | ---------- |
-| 0 — Setup               | ✅ Completa                              | 17/11/2026 |
-| Ajustes pre-Fase 1      | ✅ Completos y verificados en maxiKiosco | 18/11/2026 |
-| 1 — MVP local (sin red) | 🚧 En curso: bloque 5 sin prueba manual  | —          |
-| 2 — Supabase + sync     | Pendiente                                | —          |
-| 3 — ARCA                | Pendiente                                | —          |
-| 4 — Extras              | Pendiente                                | —          |
+| Fase                    | Estado                                       | Cierre     |
+| ----------------------- | -------------------------------------------- | ---------- |
+| 0 — Setup               | ✅ Completa                                  | 17/11/2026 |
+| Ajustes pre-Fase 1      | ✅ Completos y verificados en maxiKiosco     | 18/11/2026 |
+| 1 — MVP local (sin red) | 🚧 5 bloques ✅; replanificando (multi-sede) | —          |
+| 2 — Supabase + sync     | Pendiente                                    | —          |
+| 3 — ARCA                | Pendiente                                    | —          |
+| 4 — Extras              | Pendiente                                    | —          |
 
 ## ▶ Dónde quedamos (17/11/2026, Ubuntu)
 
-**Bloque 5 de la Fase 1 implementado y con tests; falta la prueba manual** (Ubuntu: vista previa y Ajustes; Windows 10: `.exe` e impresora real). Todo commiteado y pusheado en `main`. El bloque 4 quedó cerrado ✅ (probado con lector en Ubuntu).
+**Bloque 5 de la Fase 1 cerrado ✅** (17/11): probado en Ubuntu (Ajustes, vista previa, F10) y en Windows 10 con el `.exe` 0.1.0 (instala, WebView2 OK, asistente OK). Migración `20261122000000` aplicada en maxiKiosco por el usuario. **Pendiente:** la impresión real en la térmica, cuando esté disponible.
+
+**Cambio de alcance (17/11): multi-sede + turnos por empleado + acceso remoto.** El bloque 6 (stock) **no se arranca**. El plan del cambio está presentado y espera aprobación; al aprobarlo hay que actualizar `PROJECT_SPEC.md` y este archivo (nuevo orden de bloques).
 
 **Próximo paso exacto:**
 
-1. **Aplicar en maxiKiosco** `20261122000000_eventos_ajustes_impresion.sql`: `pnpm db:push` con la contraseña (`--password` o `SUPABASE_DB_PASSWORD`).
-2. **Probar en Ubuntu** (`pnpm dev:desktop`; aplica la migración local `0004` con backup):
-   - Ajustes (solo admin): cambiar tope, autobloqueo, stock negativo, redondeo y balanza; revisar que cada cambio quede en `eventos_seguridad` como `ajuste_modificado`.
-   - Impresora: "Vista previa" (48 y 32 columnas). "Imprimir prueba" tiene que dar el error claro de "solo Windows".
-   - Cobrar con "siempre" y con "preguntar": en Ubuntu sale el aviso con "Ver ticket". `F10` reimprime (evento `ticket_reimpreso`). "Abrir cajón" como cajero pide PIN (evento `cajon_abierto_manual`).
-3. **Probar en Windows 10** con el `.exe` del último build verde de `Desktop (.exe)` (artefacto del workflow):
-   - El instalador instala WebView2 si falta (bootstrapper embebido; necesita internet solo en ese caso).
-   - Ajustes → elegir la térmica de la lista → "Imprimir prueba": acentos bien (si no, "Sin acentos"), corte de papel, ancho correcto.
-   - Venta real con ticket; cajón si está conectado a la impresora.
-4. Cerrar el bloque 5 (✅) y presentar el plan del **bloque 6: stock (compras, ajustes, mermas, faltantes)**.
-
-### Bloque 5: qué quedó hecho
-
-- **Encoder** (`apps/desktop/src/impresion/`): `codificacion.ts` (PC850 o sin acentos), `escpos.ts` (comandos), `ticket.ts` (un modelo de líneas → bytes ESC/POS y vista previa; 48/32 columnas), `servicio.ts` (venta → ticket → Rust) y `vista-previa.tsx`. 10 tests.
-- **Rust** (`src-tauri/src/impresora/`): `impresoras_listar` e `imprimir_raw` con el spooler de Windows (`windows-sys`, datatype RAW) detrás de `#[cfg(windows)]`; stub con error claro en Linux/macOS. El módulo de Windows se verificó con `cargo check` y `clippy` para `x86_64-pc-windows-msvc` (target agregado con rustup); no se pudo probar contra una impresora.
-- **Eventos nuevos:** `ajuste_modificado` (clave, valor anterior y nuevo), `cajon_abierto_manual` (con `autorizado_por`) y `ticket_reimpreso`. Migración local `0004` y de Supabase `20261122000000` (sin aplicar).
-- **Config nueva:** `impresion_modo`, `pagina_codigos`, `ticket_pie`, `cajon_al_cobrar_efectivo`. Permiso nuevo `ajustes.gestionar` (admin).
-- **Caja:** impresión después de cobrar (siempre / preguntar), cajón al cobrar en efectivo, `F10` reimprimir, "Abrir cajón" con PIN de encargado. Un error de impresión nunca deshace la venta.
-- **Instalador:** WebView2 `embedBootstrapper` silencioso.
-- **Fix:** `Confirmar` disparaba también `onCerrar` al confirmar (Radix cerraba solo); ahora son excluyentes.
+1. Esperar la aprobación del plan multi-sede (y las respuestas a sus dudas). No hay código empezado.
+2. Al aprobarlo: actualizar `PROJECT_SPEC.md` (modelo comercio → sedes → cajas, roles con dueño, matriz de permisos, turnos por empleado, acceso remoto con MFA) y `PROGRESS.md` (nuevo orden de bloques), y presentar el plan detallado del primer bloque nuevo.
+3. Desde ahora, cada build a probar sube la versión con `pnpm version:desktop` (el último probado es 0.1.0; el próximo será 0.1.1).
+4. Sigue sin confirmar el autobloqueo a los 10 min sin actividad (bloque 2).
 
 ### Bloque 5: decisiones
 
@@ -108,17 +94,17 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 Plan aprobado el 18/11/2026. Las decisiones están en `PROJECT_SPEC.md`.
 
-| #   | Bloque                                                              | Estado      |
-| --- | ------------------------------------------------------------------- | ----------- |
-| 1   | Capa SQLite (rusqlite + Drizzle, migraciones al iniciar con backup) | ✅          |
-| 2   | Login por PIN offline + asistente de primer arranque                | ✅          |
-| 3   | ABM productos / categorías / proveedores + usuarios                 | ✅          |
-| 4   | Pantalla de caja + cobro (+ EAN-13 de balanza, opcional y apagado)  | ✅          |
-| 5   | Ticket ESC/POS (Windows RAW; COM y red después)                     | 🧪 a probar |
-| 6   | Stock (compras, ajustes, mermas, faltantes)                         | Pendiente   |
-| 7   | Turnos de caja + cierre Z                                           | Pendiente   |
-| 8   | Reporte "ítems quitados y ventas canceladas por cajero"             | Pendiente   |
-| 9   | Importación CSV de productos (previsualización + errores por fila)  | Pendiente   |
+| #   | Bloque                                                              | Estado                           |
+| --- | ------------------------------------------------------------------- | -------------------------------- |
+| 1   | Capa SQLite (rusqlite + Drizzle, migraciones al iniciar con backup) | ✅                               |
+| 2   | Login por PIN offline + asistente de primer arranque                | ✅                               |
+| 3   | ABM productos / categorías / proveedores + usuarios                 | ✅                               |
+| 4   | Pantalla de caja + cobro (+ EAN-13 de balanza, opcional y apagado)  | ✅                               |
+| 5   | Ticket ESC/POS (Windows RAW; COM y red después)                     | ✅ (falta probar con la térmica) |
+| 6   | Stock (compras, ajustes, mermas, faltantes)                         | Pendiente                        |
+| 7   | Turnos de caja + cierre Z                                           | Pendiente                        |
+| 8   | Reporte "ítems quitados y ventas canceladas por cajero"             | Pendiente                        |
+| 9   | Importación CSV de productos (previsualización + errores por fila)  | Pendiente                        |
 
 **Bloque 1, capa SQLite ✅**
 
@@ -169,15 +155,15 @@ Plan aprobado el 18/11/2026. Las decisiones están en `PROJECT_SPEC.md`.
 
 ## Migraciones de Supabase aplicadas en maxiKiosco
 
-| Migración                                      | Contenido                                          |
-| ---------------------------------------------- | -------------------------------------------------- |
-| `20261117000000_nucleo.sql`                    | comercios, terminales, perfiles, helpers, RLS      |
-| `20261118000000_eventos_seguridad.sql`         | eventos de seguridad append-only                   |
-| `20261118100000_grants_api.sql`                | grants explícitos para service_role/authenticated  |
-| `20261119000000_eventos_auditoria_caja.sql`    | tipos de auditoría de caja + `autorizado_por`      |
-| `20261120000000_comercio_fiscal_opcional.sql`  | CUIT y condición IVA opcionales                    |
-| `20261121000000_eventos_usuarios.sql`          | eventos de gestión de usuarios                     |
-| `20261122000000_eventos_ajustes_impresion.sql` | ⏳ sin aplicar: ajustes, cajón manual, reimpresión |
+| Migración                                      | Contenido                                         |
+| ---------------------------------------------- | ------------------------------------------------- |
+| `20261117000000_nucleo.sql`                    | comercios, terminales, perfiles, helpers, RLS     |
+| `20261118000000_eventos_seguridad.sql`         | eventos de seguridad append-only                  |
+| `20261118100000_grants_api.sql`                | grants explícitos para service_role/authenticated |
+| `20261119000000_eventos_auditoria_caja.sql`    | tipos de auditoría de caja + `autorizado_por`     |
+| `20261120000000_comercio_fiscal_opcional.sql`  | CUIT y condición IVA opcionales                   |
+| `20261121000000_eventos_usuarios.sql`          | eventos de gestión de usuarios                    |
+| `20261122000000_eventos_ajustes_impresion.sql` | ajustes, cajón manual, reimpresión                |
 
 ## Decisiones tomadas
 
