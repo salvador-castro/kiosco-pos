@@ -1,0 +1,535 @@
+/**
+ * Local SQLite schema (offline mirror). Source of truth for `drizzle-kit generate`,
+ * which writes the SQL migrations into `src-tauri/migrations/` (applied by Rust at startup).
+ *
+ * Conventions (PROJECT_SPEC §3 / §5):
+ *  - No `comercio_id`: each local DB belongs to exactly one comercio. The server adds it
+ *    from the authenticated session when syncing (the API rejects it from clients).
+ *  - ids: UUID v7 generated on the client (text).
+ *  - Timestamps: ISO-8601 UTC text (`2026-11-18T12:00:00.000Z`), sortable as text.
+ *  - Money: integer cents. Quantities: integer thousandths. Percentages: basis points.
+ *  - Booleans: integer 0/1.
+ *  - Synced catalog tables carry created_at/updated_at/deleted_at/version; append-only
+ *    tables (stock movements, events, price history) only created_at.
+ */
+import {
+  CONDICIONES_IVA,
+  MEDIOS_PAGO,
+  ROLES,
+  TIPOS_EVENTO_SEGURIDAD,
+  TIPOS_MOVIMIENTO_STOCK,
+  UNIDADES_VENTA,
+} from '@kiosco/shared'
+import { sql } from 'drizzle-orm'
+import {
+  check,
+  index,
+  integer,
+  sqliteTable,
+  sqliteView,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core'
+
+const nowIso = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`
+
+const id = () => text('id').primaryKey()
+const bool = (name: string) => integer(name, { mode: 'boolean' })
+
+/** Columns shared by every synced (mutable) table. */
+const sincronizable = {
+  createdAt: text('created_at').notNull().default(nowIso),
+  updatedAt: text('updated_at').notNull().default(nowIso),
+  deletedAt: text('deleted_at'),
+  version: integer('version').notNull().default(1),
+}
+
+const enumCheck = (name: string, column: string, values: readonly string[]) =>
+  check(name, sql.raw(`${column} in (${values.map((v) => `'${v}'`).join(', ')})`))
+
+// ---------------------------------------------------------------------------
+// Catálogo (en la Fase 2 baja del servidor)
+// ---------------------------------------------------------------------------
+
+export const comercio = sqliteTable(
+  'comercio',
+  {
+    id: id(),
+    razonSocial: text('razon_social').notNull(),
+    cuit: text('cuit').notNull(),
+    condicionIva: text('condicion_iva', { enum: CONDICIONES_IVA }).notNull(),
+    domicilio: text('domicilio'),
+    inicioActividades: text('inicio_actividades'),
+    puntoVenta: integer('punto_venta'),
+    ...sincronizable,
+  },
+  (t) => [
+    check('comercio_cuit_chk', sql`length(${t.cuit}) = 11 and ${t.cuit} not glob '*[^0-9]*'`),
+    enumCheck('comercio_condicion_iva_chk', 'condicion_iva', CONDICIONES_IVA),
+  ],
+)
+
+/** This physical terminal (exactly one row). */
+export const terminal = sqliteTable('terminal', {
+  id: id(),
+  nombre: text('nombre').notNull(),
+  /** Short number printed on tickets (T01-000123). */
+  numero: integer('numero').notNull().default(1),
+  versionApp: text('version_app'),
+  ultimoSync: text('ultimo_sync'),
+  ...sincronizable,
+})
+
+export const perfiles = sqliteTable(
+  'perfiles',
+  {
+    id: id(),
+    userId: text('user_id'),
+    nombre: text('nombre').notNull(),
+    rol: text('rol', { enum: ROLES }).notNull(),
+    pinHash: text('pin_hash').notNull(),
+    activo: bool('activo').notNull().default(true),
+    ...sincronizable,
+  },
+  (t) => [
+    enumCheck('perfiles_rol_chk', 'rol', ROLES),
+    uniqueIndex('perfiles_nombre_uq')
+      .on(sql`lower(${t.nombre})`)
+      .where(sql`${t.deletedAt} is null`),
+  ],
+)
+
+export const categorias = sqliteTable(
+  'categorias',
+  {
+    id: id(),
+    nombre: text('nombre').notNull(),
+    ...sincronizable,
+  },
+  (t) => [
+    uniqueIndex('categorias_nombre_uq')
+      .on(sql`lower(${t.nombre})`)
+      .where(sql`${t.deletedAt} is null`),
+  ],
+)
+
+export const proveedores = sqliteTable(
+  'proveedores',
+  {
+    id: id(),
+    nombre: text('nombre').notNull(),
+    cuit: text('cuit'),
+    telefono: text('telefono'),
+    email: text('email'),
+    notas: text('notas'),
+    ...sincronizable,
+  },
+  (t) => [
+    uniqueIndex('proveedores_nombre_uq')
+      .on(sql`lower(${t.nombre})`)
+      .where(sql`${t.deletedAt} is null`),
+  ],
+)
+
+export const productos = sqliteTable(
+  'productos',
+  {
+    id: id(),
+    nombre: text('nombre').notNull(),
+    categoriaId: text('categoria_id').references(() => categorias.id),
+    proveedorId: text('proveedor_id').references(() => proveedores.id),
+    unidadVenta: text('unidad_venta', { enum: UNIDADES_VENTA }).notNull().default('unidad'),
+    /** Cents. */
+    costo: integer('costo').notNull().default(0),
+    /** Basis points over cost. */
+    margenBps: integer('margen_bps'),
+    /** Cents, final consumer price (IVA included). */
+    precioVenta: integer('precio_venta').notNull(),
+    alicuotaIvaBps: integer('alicuota_iva_bps').notNull().default(2100),
+    /** Thousandths. */
+    stockMinimo: integer('stock_minimo').notNull().default(0),
+    controlaStock: bool('controla_stock').notNull().default(true),
+    activo: bool('activo').notNull().default(true),
+    ...sincronizable,
+  },
+  (t) => [
+    enumCheck('productos_unidad_chk', 'unidad_venta', UNIDADES_VENTA),
+    check('productos_precio_chk', sql`${t.precioVenta} >= 0 and ${t.costo} >= 0`),
+    index('productos_categoria_idx').on(t.categoriaId),
+    index('productos_updated_idx').on(t.updatedAt),
+  ],
+)
+
+/** Barcodes: a product can have several; each code is unique among live rows. */
+export const productoCodigos = sqliteTable(
+  'producto_codigos',
+  {
+    id: id(),
+    productoId: text('producto_id')
+      .notNull()
+      .references(() => productos.id),
+    codigo: text('codigo').notNull(),
+    ...sincronizable,
+  },
+  (t) => [
+    uniqueIndex('producto_codigos_codigo_uq')
+      .on(t.codigo)
+      .where(sql`${t.deletedAt} is null`),
+    index('producto_codigos_producto_idx').on(t.productoId),
+  ],
+)
+
+/** Append-only. */
+export const historialPrecios = sqliteTable(
+  'historial_precios',
+  {
+    id: id(),
+    productoId: text('producto_id')
+      .notNull()
+      .references(() => productos.id),
+    precioAnterior: integer('precio_anterior'),
+    precioNuevo: integer('precio_nuevo').notNull(),
+    costoAnterior: integer('costo_anterior'),
+    costoNuevo: integer('costo_nuevo'),
+    perfilId: text('perfil_id').references(() => perfiles.id),
+    motivo: text('motivo'),
+    /** Groups a bulk price update. */
+    loteId: text('lote_id'),
+    createdAt: text('created_at').notNull().default(nowIso),
+  },
+  (t) => [index('historial_precios_producto_idx').on(t.productoId, t.createdAt)],
+)
+
+// ---------------------------------------------------------------------------
+// Operación (en la Fase 2 sube al servidor vía outbox)
+// ---------------------------------------------------------------------------
+
+export const sesionesCaja = sqliteTable(
+  'sesiones_caja',
+  {
+    id: id(),
+    terminalId: text('terminal_id')
+      .notNull()
+      .references(() => terminal.id),
+    /** Sequential per terminal (Turno #12). */
+    numero: integer('numero').notNull(),
+    perfilAperturaId: text('perfil_apertura_id')
+      .notNull()
+      .references(() => perfiles.id),
+    perfilCierreId: text('perfil_cierre_id').references(() => perfiles.id),
+    abiertaEn: text('abierta_en').notNull().default(nowIso),
+    cerradaEn: text('cerrada_en'),
+    montoInicial: integer('monto_inicial').notNull().default(0),
+    /** Sum over medios of (declarado − calculado), cents. */
+    diferencia: integer('diferencia'),
+    estado: text('estado', { enum: ['abierta', 'cerrada'] })
+      .notNull()
+      .default('abierta'),
+    ...sincronizable,
+  },
+  (t) => [
+    enumCheck('sesiones_caja_estado_chk', 'estado', ['abierta', 'cerrada']),
+    uniqueIndex('sesiones_caja_numero_uq').on(t.terminalId, t.numero),
+    // At most one open cash session per terminal.
+    uniqueIndex('sesiones_caja_abierta_uq')
+      .on(t.terminalId)
+      .where(sql`${t.estado} = 'abierta'`),
+  ],
+)
+
+/** Closing count per payment method. */
+export const arqueosCaja = sqliteTable(
+  'arqueos_caja',
+  {
+    id: id(),
+    sesionId: text('sesion_id')
+      .notNull()
+      .references(() => sesionesCaja.id),
+    medio: text('medio', { enum: MEDIOS_PAGO }).notNull(),
+    calculado: integer('calculado').notNull(),
+    declarado: integer('declarado').notNull(),
+    createdAt: text('created_at').notNull().default(nowIso),
+  },
+  (t) => [
+    enumCheck('arqueos_caja_medio_chk', 'medio', MEDIOS_PAGO),
+    uniqueIndex('arqueos_caja_sesion_medio_uq').on(t.sesionId, t.medio),
+  ],
+)
+
+/** Cash withdrawals / deposits during a session. Append-only. */
+export const movimientosCaja = sqliteTable(
+  'movimientos_caja',
+  {
+    id: id(),
+    sesionId: text('sesion_id')
+      .notNull()
+      .references(() => sesionesCaja.id),
+    tipo: text('tipo', { enum: ['retiro', 'ingreso'] }).notNull(),
+    monto: integer('monto').notNull(),
+    motivo: text('motivo').notNull(),
+    perfilId: text('perfil_id')
+      .notNull()
+      .references(() => perfiles.id),
+    autorizadoPor: text('autorizado_por').references(() => perfiles.id),
+    createdAt: text('created_at').notNull().default(nowIso),
+  },
+  (t) => [
+    enumCheck('movimientos_caja_tipo_chk', 'tipo', ['retiro', 'ingreso']),
+    check('movimientos_caja_monto_chk', sql`${t.monto} > 0`),
+    index('movimientos_caja_sesion_idx').on(t.sesionId),
+  ],
+)
+
+export const ESTADOS_FISCALES = ['no_fiscal', 'pendiente', 'autorizado', 'rechazado'] as const
+
+export const ventas = sqliteTable(
+  'ventas',
+  {
+    id: id(),
+    terminalId: text('terminal_id')
+      .notNull()
+      .references(() => terminal.id),
+    sesionId: text('sesion_id')
+      .notNull()
+      .references(() => sesionesCaja.id),
+    perfilId: text('perfil_id')
+      .notNull()
+      .references(() => perfiles.id),
+    /** Internal sequential number per terminal (ticket T01-000123). */
+    numero: integer('numero').notNull(),
+    fecha: text('fecha').notNull().default(nowIso),
+    subtotal: integer('subtotal').notNull(),
+    descuento: integer('descuento').notNull().default(0),
+    total: integer('total').notNull(),
+    estado: text('estado', { enum: ['completada', 'anulada'] })
+      .notNull()
+      .default('completada'),
+    // Fiscal data (Fase 3). Fase 1 always 'no_fiscal'.
+    tipoComprobante: integer('tipo_comprobante'),
+    puntoVenta: integer('punto_venta'),
+    numeroComprobante: integer('numero_comprobante'),
+    cae: text('cae'),
+    caeVencimiento: text('cae_vencimiento'),
+    estadoFiscal: text('estado_fiscal', { enum: ESTADOS_FISCALES }).notNull().default('no_fiscal'),
+    observacionesFiscales: text('observaciones_fiscales'),
+    intentosFiscales: integer('intentos_fiscales').notNull().default(0),
+    clienteDocTipo: integer('cliente_doc_tipo'),
+    clienteDocNro: text('cliente_doc_nro'),
+    ...sincronizable,
+  },
+  (t) => [
+    enumCheck('ventas_estado_chk', 'estado', ['completada', 'anulada']),
+    enumCheck('ventas_estado_fiscal_chk', 'estado_fiscal', ESTADOS_FISCALES),
+    check('ventas_total_chk', sql`${t.total} = ${t.subtotal} - ${t.descuento}`),
+    uniqueIndex('ventas_numero_uq').on(t.terminalId, t.numero),
+    index('ventas_sesion_idx').on(t.sesionId),
+    index('ventas_fecha_idx').on(t.fecha),
+    index('ventas_estado_fiscal_idx').on(t.estadoFiscal),
+  ],
+)
+
+export const ventaItems = sqliteTable(
+  'venta_items',
+  {
+    id: id(),
+    ventaId: text('venta_id')
+      .notNull()
+      .references(() => ventas.id),
+    productoId: text('producto_id').references(() => productos.id),
+    /** Snapshot of the product name at sale time. */
+    descripcion: text('descripcion').notNull(),
+    /** Thousandths. */
+    cantidad: integer('cantidad').notNull(),
+    unidadVenta: text('unidad_venta', { enum: UNIDADES_VENTA }).notNull(),
+    /** Cents, snapshot. */
+    precioUnitario: integer('precio_unitario').notNull(),
+    /** Catalog price when it was overridden with F9 (null if not modified). */
+    precioOriginal: integer('precio_original'),
+    alicuotaIvaBps: integer('alicuota_iva_bps').notNull(),
+    descuento: integer('descuento').notNull().default(0),
+    /** round(cantidad × precio_unitario / 1000) − descuento. */
+    subtotal: integer('subtotal').notNull(),
+    orden: integer('orden').notNull(),
+    createdAt: text('created_at').notNull().default(nowIso),
+  },
+  (t) => [
+    check('venta_items_cantidad_chk', sql`${t.cantidad} > 0`),
+    index('venta_items_venta_idx').on(t.ventaId),
+    index('venta_items_producto_idx').on(t.productoId),
+  ],
+)
+
+export const ventaPagos = sqliteTable(
+  'venta_pagos',
+  {
+    id: id(),
+    ventaId: text('venta_id')
+      .notNull()
+      .references(() => ventas.id),
+    medio: text('medio', { enum: MEDIOS_PAGO }).notNull(),
+    /** Amount applied to the sale, cents. */
+    monto: integer('monto').notNull(),
+    /** Change given back (cash only), cents. */
+    vuelto: integer('vuelto').notNull().default(0),
+    createdAt: text('created_at').notNull().default(nowIso),
+  },
+  (t) => [
+    enumCheck('venta_pagos_medio_chk', 'medio', MEDIOS_PAGO),
+    check('venta_pagos_monto_chk', sql`${t.monto} > 0 and ${t.vuelto} >= 0`),
+    index('venta_pagos_venta_idx').on(t.ventaId),
+  ],
+)
+
+export const compras = sqliteTable('compras', {
+  id: id(),
+  proveedorId: text('proveedor_id').references(() => proveedores.id),
+  numeroComprobante: text('numero_comprobante'),
+  fecha: text('fecha').notNull().default(nowIso),
+  total: integer('total').notNull().default(0),
+  perfilId: text('perfil_id')
+    .notNull()
+    .references(() => perfiles.id),
+  notas: text('notas'),
+  ...sincronizable,
+})
+
+export const compraItems = sqliteTable(
+  'compra_items',
+  {
+    id: id(),
+    compraId: text('compra_id')
+      .notNull()
+      .references(() => compras.id),
+    productoId: text('producto_id')
+      .notNull()
+      .references(() => productos.id),
+    cantidad: integer('cantidad').notNull(),
+    costoUnitario: integer('costo_unitario').notNull(),
+    subtotal: integer('subtotal').notNull(),
+    createdAt: text('created_at').notNull().default(nowIso),
+  },
+  (t) => [
+    check('compra_items_cantidad_chk', sql`${t.cantidad} > 0`),
+    index('compra_items_compra_idx').on(t.compraId),
+  ],
+)
+
+/** Append-only: stock = SUM(cantidad). Never updated, so no merge conflicts. */
+export const movimientosStock = sqliteTable(
+  'movimientos_stock',
+  {
+    id: id(),
+    productoId: text('producto_id')
+      .notNull()
+      .references(() => productos.id),
+    tipo: text('tipo', { enum: TIPOS_MOVIMIENTO_STOCK }).notNull(),
+    /** Thousandths, signed (+ in, − out). */
+    cantidad: integer('cantidad').notNull(),
+    costoUnitario: integer('costo_unitario'),
+    motivo: text('motivo'),
+    ventaId: text('venta_id').references(() => ventas.id),
+    compraId: text('compra_id').references(() => compras.id),
+    perfilId: text('perfil_id').references(() => perfiles.id),
+    terminalId: text('terminal_id').references(() => terminal.id),
+    createdAt: text('created_at').notNull().default(nowIso),
+  },
+  (t) => [
+    enumCheck('movimientos_stock_tipo_chk', 'tipo', TIPOS_MOVIMIENTO_STOCK),
+    check('movimientos_stock_cantidad_chk', sql`${t.cantidad} <> 0`),
+    // Ajustes y mermas exigen motivo.
+    check(
+      'movimientos_stock_motivo_chk',
+      sql`${t.tipo} not in ('ajuste', 'merma') or length(trim(coalesce(${t.motivo}, ''))) > 0`,
+    ),
+    index('movimientos_stock_producto_idx').on(t.productoId, t.createdAt),
+    index('movimientos_stock_venta_idx').on(t.ventaId),
+  ],
+)
+
+/** Append-only security/audit log (PIN attempts, removed items, cancellations, overrides). */
+export const eventosSeguridad = sqliteTable(
+  'eventos_seguridad',
+  {
+    id: id(),
+    terminalId: text('terminal_id')
+      .notNull()
+      .references(() => terminal.id),
+    perfilId: text('perfil_id').references(() => perfiles.id),
+    autorizadoPor: text('autorizado_por').references(() => perfiles.id),
+    tipo: text('tipo', { enum: TIPOS_EVENTO_SEGURIDAD }).notNull(),
+    /** JSON: producto_id, descripcion, cantidad (milésimas), monto (centavos), venta_id… */
+    detalle: text('detalle', { mode: 'json' })
+      .notNull()
+      .default(sql`'{}'`),
+    ocurridoEn: text('ocurrido_en').notNull().default(nowIso),
+  },
+  (t) => [
+    enumCheck('eventos_seguridad_tipo_chk', 'tipo', TIPOS_EVENTO_SEGURIDAD),
+    index('eventos_seguridad_perfil_idx').on(t.perfilId, t.ocurridoEn),
+    index('eventos_seguridad_tipo_idx').on(t.tipo, t.ocurridoEn),
+  ],
+)
+
+// ---------------------------------------------------------------------------
+// Solo locales
+// ---------------------------------------------------------------------------
+
+/** Changes waiting to be pushed to the server (Fase 2). Written in the same transaction. */
+export const outbox = sqliteTable(
+  'outbox',
+  {
+    id: id(),
+    tabla: text('tabla').notNull(),
+    entidadId: text('entidad_id').notNull(),
+    /** Full row snapshot (JSON). */
+    payload: text('payload', { mode: 'json' }).notNull(),
+    createdAt: text('created_at').notNull().default(nowIso),
+    intentos: integer('intentos').notNull().default(0),
+    proximoIntentoEn: text('proximo_intento_en'),
+    ultimoError: text('ultimo_error'),
+    enviadoEn: text('enviado_en'),
+  },
+  (t) => [
+    index('outbox_pendientes_idx')
+      .on(t.createdAt)
+      .where(sql`${t.enviadoEn} is null`),
+  ],
+)
+
+/** PIN lockout state of this terminal (see @kiosco/shared pin.ts). */
+export const pinEstado = sqliteTable('pin_estado', {
+  terminalId: text('terminal_id')
+    .primaryKey()
+    .references(() => terminal.id),
+  fallosConsecutivos: integer('fallos_consecutivos').notNull().default(0),
+  bloqueosConsecutivos: integer('bloqueos_consecutivos').notNull().default(0),
+  /** Epoch ms. */
+  bloqueadoHasta: integer('bloqueado_hasta'),
+  ultimoIntento: integer('ultimo_intento'),
+})
+
+/** Key/value settings. `ambito = comercio` will sync in Fase 2; `terminal` stays local. */
+export const config = sqliteTable(
+  'config',
+  {
+    clave: text('clave').primaryKey(),
+    ambito: text('ambito', { enum: ['comercio', 'terminal'] }).notNull(),
+    valor: text('valor', { mode: 'json' }).notNull(),
+    updatedAt: text('updated_at').notNull().default(nowIso),
+  },
+  () => [enumCheck('config_ambito_chk', 'ambito', ['comercio', 'terminal'])],
+)
+
+export const syncState = sqliteTable('sync_state', {
+  clave: text('clave').primaryKey(),
+  valor: text('valor').notNull(),
+})
+
+// ---------------------------------------------------------------------------
+// Vistas
+// ---------------------------------------------------------------------------
+
+export const stockActual = sqliteView('stock_actual', {
+  productoId: text('producto_id').notNull(),
+  stock: integer('stock').notNull(),
+}).as(sql`select producto_id, sum(cantidad) as stock from movimientos_stock group by producto_id`)

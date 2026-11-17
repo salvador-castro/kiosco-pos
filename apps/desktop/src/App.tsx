@@ -1,6 +1,5 @@
 import { APP_NAME, can, formatARS, newId, precioDesdeMargen } from '@kiosco/shared'
 import { invoke } from '@tauri-apps/api/core'
-import Database from '@tauri-apps/plugin-sql'
 import { Monitor, Moon, Sun } from 'lucide-react'
 import { ThemeProvider, useTheme } from 'next-themes'
 import { useEffect, useState } from 'react'
@@ -8,6 +7,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Toaster } from '@/components/ui/sonner'
+import { db, dbInfo, type DbInfo } from '@/db/client'
+import { perfiles } from '@/db/schema'
 
 interface AppInfo {
   version: string
@@ -57,11 +58,10 @@ function Diagnostico() {
   const rust = useCheck<AppInfo>(() =>
     isTauri ? invoke<AppInfo>('app_info') : Promise.reject(new Error('Fuera de Tauri')),
   )
-  const sqlite = useCheck<string>(async () => {
+  const sqlite = useCheck<DbInfo & { perfiles: number }>(async () => {
     if (!isTauri) throw new Error('Fuera de Tauri')
-    const db = await Database.load('sqlite:kiosco.db')
-    const [fila] = await db.select<{ v: string }[]>('select sqlite_version() as v')
-    return fila?.v ?? '?'
+    const info = await dbInfo()
+    return { ...info, perfiles: await db.$count(perfiles) }
   })
 
   const precio = precioDesdeMargen(100_000, 3_500, { paso: 5_000 })
@@ -80,10 +80,15 @@ function Diagnostico() {
       <Card>
         <CardHeader>
           <CardTitle>SQLite local</CardTitle>
-          <CardDescription>tauri-plugin-sql</CardDescription>
+          <CardDescription>rusqlite + Drizzle · migraciones al iniciar</CardDescription>
         </CardHeader>
         <CardContent>
-          <Estado check={sqlite} render={(v) => `SQLite ${v}`} />
+          <Estado
+            check={sqlite}
+            render={(i) =>
+              `SQLite ${i.sqlite_version} · esquema v${i.schema_version} · ${i.perfiles} perfiles`
+            }
+          />
         </CardContent>
       </Card>
       <Card>

@@ -78,6 +78,19 @@ values ('0193a000-0000-7000-8000-000000000001', '<uuid de auth.users>', 'Admin',
 - **Grants explícitos:** el proyecto no da permisos sobre `public` a los roles de la API por defecto. Cada migración que crea una tabla otorga lo que necesita `authenticated` (por ahora solo `SELECT`); `service_role` recibe acceso automático a las tablas nuevas (`20261118100000_grants_api.sql`).
 - **RLS** está habilitado en todas las tablas. `authenticated` solo lee lo de su comercio. Las escrituras privilegiadas pasan por la API de Vercel con la secret key.
 
+## Base local (SQLite, `apps/desktop`)
+
+- **Esquema:** `apps/desktop/src/db/schema.ts` (Drizzle) es la fuente de verdad.
+- **Migraciones:** `pnpm --filter @kiosco/desktop db:generate --name <nombre>` genera `src-tauri/migrations/NNNN_<nombre>.sql`. `build.rs` las embebe en el `.exe` y la app las aplica **al iniciar**, antes de mostrar la UI:
+  - Si la base ya existe y hay migraciones pendientes, primero guarda una copia en `%APPDATA%\ar.kiosco.pos\backups\` (se conservan las últimas 5).
+  - Cada migración corre en su propia transacción, con verificación de claves foráneas. La versión aplicada queda en `PRAGMA user_version`.
+  - Si una migración falla, se deshace, la app arranca igual y muestra el error.
+  - Si la base es de una versión más nueva que la app, no la toca.
+- **Nunca edites una migración ya publicada:** agregá una nueva.
+- **Acceso:** Rust (`rusqlite`) mantiene **una sola conexión** (WAL, `foreign_keys=ON`). El frontend usa Drizzle con `sqlite-proxy` sobre dos comandos: `db_query` y `db_batch`. Todo lo que tenga que ser atómico (una venta, un cierre de caja) va en **`db.batch([...])`**, que corre en una única transacción. `db.transaction()` está deshabilitado.
+- **Base:** `%APPDATA%\ar.kiosco.pos\kiosco.db`.
+- **Tests:** `cargo test` (capa Rust y migraciones) y Vitest con better-sqlite3 sobre las mismas migraciones (`src/db/testing.ts`).
+
 ## API (`apps/web`)
 
 La API usa la **secret key** (`SUPABASE_SECRET_KEY`, `sb_secret_…`), que corre como `service_role` y **saltea RLS**, así que cada endpoint se arma con `apiRoute()` (`apps/web/lib/server/api.ts`):

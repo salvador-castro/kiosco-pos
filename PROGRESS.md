@@ -38,6 +38,30 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 - [ ] Completar `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` en `apps/desktop/.env.local` (vacías; se necesitan recién en la Fase 2).
 - [ ] Aprobar el plan de la Fase 1.
 
+## Fase 1 — MVP local 🚧
+
+Plan aprobado el 18/11/2026 (decisiones en `PROJECT_SPEC.md`).
+
+| Bloque                                                              | Estado       |
+| ------------------------------------------------------------------- | ------------ |
+| Capa SQLite (rusqlite + Drizzle, migraciones al iniciar con backup) | ✅           |
+| Login por PIN offline + asistente de primer arranque                | ⏳ siguiente |
+| ABM productos / categorías / proveedores                            | Pendiente    |
+| Pantalla de caja + cobro                                            | Pendiente    |
+| Ticket ESC/POS (Windows RAW)                                        | Pendiente    |
+| Stock (compras, ajustes, mermas, faltantes)                         | Pendiente    |
+| Turnos de caja + cierre Z                                           | Pendiente    |
+| Reporte "ítems quitados y ventas canceladas por cajero"             | Pendiente    |
+
+**Capa SQLite:**
+
+- Esquema local con 21 tablas y la vista `stock_actual`, sin `comercio_id`: lo agrega el servidor al sincronizar.
+- Runner de migraciones en Rust: copia de seguridad con `VACUUM INTO`, transacción por migración, verificación de claves foráneas y control con `user_version`.
+- `db_query` y `db_batch` atómico. 9 tests en Rust y 7 en Vitest.
+- Probado en la app real: migró `%APPDATA%\ar.kiosco.pos\kiosco.db` de v0 a v1 al arrancar.
+- `shared` suma cantidades en milésimas (`subtotalItem`, `parseCantidad`), el largo de PIN por rol (admin y encargado 6–8, cajero 4–6) y los tipos de evento de auditoría de caja.
+- Migración de Supabase `eventos_auditoria_caja` (tipos nuevos y `autorizado_por`), aplicada en maxiKiosco.
+
 ## Decisiones tomadas
 
 | Tema                   | Decisión                                                                                           |

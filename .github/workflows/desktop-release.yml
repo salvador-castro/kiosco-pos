@@ -36,6 +36,9 @@ jobs:
           workspaces: apps/desktop/src-tauri -> target
       - run: pnpm install --frozen-lockfile
 
+      - name: Tests Rust (SQLite, migraciones)
+        run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
+
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

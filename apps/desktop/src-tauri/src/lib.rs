@@ -1,4 +1,12 @@
+mod db;
+
+use db::{
+    Db,
+    commands::{DbState, db_batch, db_info, db_query},
+    migrations,
+};
 use serde::Serialize;
+use tauri::Manager;
 
 #[derive(Serialize)]
 struct AppInfo {
@@ -17,11 +25,32 @@ fn app_info(app: tauri::AppHandle) -> AppInfo {
     }
 }
 
+/// Opens `%APPDATA%\ar.kiosco.pos\kiosco.db` and applies pending migrations
+/// (with a backup in `backups\`) before the UI touches the database.
+fn init_db(app: &tauri::AppHandle) -> Result<(Db, migrations::MigrationReport), String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let db = Db::open(&dir.join("kiosco.db")).map_err(|e| e.to_string())?;
+    let version = app.package_info().version.to_string();
+    let report = db
+        .with_conn(|conn| migrations::run(conn, Some(&dir.join("backups")), &version))
+        .map_err(|e| e.to_string())?;
+    Ok((db, report))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_sql::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![app_info])
+        .setup(|app| {
+            let state = init_db(app.handle());
+            if let Err(e) = &state {
+                eprintln!("[db] error al iniciar la base local: {e}");
+            }
+            app.manage(DbState(state));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            app_info, db_query, db_batch, db_info
+        ])
         .run(tauri::generate_context!())
         .expect("error al iniciar la aplicación");
 }
