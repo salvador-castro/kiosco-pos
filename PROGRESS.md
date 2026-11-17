@@ -6,25 +6,20 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 | ----------------------- | ---------------------------------------- | ---------- |
 | 0 — Setup               | ✅ Completa                              | 17/11/2026 |
 | Ajustes pre-Fase 1      | ✅ Completos y verificados en maxiKiosco | 18/11/2026 |
-| 1 — MVP local (sin red) | 🚧 En curso: bloque 2 sin prueba manual  | —          |
+| 1 — MVP local (sin red) | 🚧 En curso: 2 de 8 bloques              | —          |
 | 2 — Supabase + sync     | Pendiente                                | —          |
 | 3 — ARCA                | Pendiente                                | —          |
 | 4 — Extras              | Pendiente                                | —          |
 
 ## ▶ Dónde quedamos (17/11/2026, Ubuntu)
 
-**Bloque 2 de la Fase 1 implementado y con tests; falta la prueba manual en la app** (`pnpm dev:desktop`). Todo commiteado y pusheado en `main`.
+**Bloque 2 de la Fase 1 cerrado ✅:** probado por el usuario en la app (Ubuntu). Todo commiteado y pusheado en `main`.
 
 **Próximo paso exacto:**
 
-1. **Probar el bloque 2 en la app real** (no se pudo hacer desde el agente) y corregir lo que aparezca:
-   - Base vacía → asistente (nombre del comercio, caja, admin con PIN de 6–8 dígitos) → login. Ya no pide CUIT ni condición frente al IVA.
-   - Login con el PIN correcto; 5 PIN incorrectos → cuenta regresiva de 5 min (cambiar de usuario no la resetea).
-   - `Ctrl+L` y el botón "Bloquear" vuelven al login con el último usuario preseleccionado. Autobloqueo a los 10 min sin actividad.
-   - En `/caja`, "Probar autorización de encargado": acepta el PIN de admin/encargado y comparte el bloqueo con el login.
-   - Verificar en la CI que el `.exe` siga buildeando (crate `bcrypt` nuevo).
+1. **Bloque 3 (ABM de productos, categorías y proveedores):** el plan está presentado y espera el OK y las respuestas a sus dudas. No hay código empezado.
 2. Aplicar en maxiKiosco la migración `20261120000000_comercio_fiscal_opcional.sql` con `pnpm db:push` (pendiente de OK del usuario).
-3. Marcar el bloque 2 como ✅ y presentar el plan del **bloque 3: ABM de productos, categorías y proveedores**. Va a necesitar el ABM de usuarios (alta de encargados y cajeros con PIN) o dejarlo para un bloque aparte: decidirlo en el plan.
+3. Pendiente de prueba manual sin confirmar explícitamente: el autobloqueo a los 10 min y el diálogo "Probar autorización de encargado" (este último necesita un encargado, que llega con el ABM de usuarios).
 
 ### Bloque 2: qué quedó hecho
 
@@ -59,16 +54,16 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 Plan aprobado el 18/11/2026. Las decisiones están en `PROJECT_SPEC.md`.
 
-| #   | Bloque                                                              | Estado      |
-| --- | ------------------------------------------------------------------- | ----------- |
-| 1   | Capa SQLite (rusqlite + Drizzle, migraciones al iniciar con backup) | ✅          |
-| 2   | Login por PIN offline + asistente de primer arranque                | 🧪 a probar |
-| 3   | ABM productos / categorías / proveedores                            | Pendiente   |
-| 4   | Pantalla de caja + cobro (diseño aprobado en el plan)               | Pendiente   |
-| 5   | Ticket ESC/POS (Windows RAW; COM y red después)                     | Pendiente   |
-| 6   | Stock (compras, ajustes, mermas, faltantes)                         | Pendiente   |
-| 7   | Turnos de caja + cierre Z                                           | Pendiente   |
-| 8   | Reporte "ítems quitados y ventas canceladas por cajero"             | Pendiente   |
+| #   | Bloque                                                              | Estado    |
+| --- | ------------------------------------------------------------------- | --------- |
+| 1   | Capa SQLite (rusqlite + Drizzle, migraciones al iniciar con backup) | ✅        |
+| 2   | Login por PIN offline + asistente de primer arranque                | ✅        |
+| 3   | ABM productos / categorías / proveedores                            | Pendiente |
+| 4   | Pantalla de caja + cobro (diseño aprobado en el plan)               | Pendiente |
+| 5   | Ticket ESC/POS (Windows RAW; COM y red después)                     | Pendiente |
+| 6   | Stock (compras, ajustes, mermas, faltantes)                         | Pendiente |
+| 7   | Turnos de caja + cierre Z                                           | Pendiente |
+| 8   | Reporte "ítems quitados y ventas canceladas por cajero"             | Pendiente |
 
 **Bloque 1, capa SQLite ✅**
 
