@@ -46,5 +46,8 @@ const reemplazarJson = (f) =>
   writeFileSync(f, leer(f).replace(/("version":\s*")[^"]+(")/, `$1${nueva}$2`))
 reemplazarJson(archivos.pkg)
 reemplazarJson(archivos.tauri)
-writeFileSync(archivos.cargo, leer(archivos.cargo).replace(/^version = "[^"]+"/m, `version = "${nueva}"`))
+writeFileSync(
+  archivos.cargo,
+  leer(archivos.cargo).replace(/^version = "[^"]+"/m, `version = "${nueva}"`),
+)
 console.log(`Versión de la app desktop: ${actual} → ${nueva}`)
