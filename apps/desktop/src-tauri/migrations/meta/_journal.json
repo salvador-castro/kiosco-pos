@@ -22,6 +22,13 @@
       "when": 1794946553861,
       "tag": "0002_eventos_usuarios",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1794948589920,
+      "tag": "0003_carrito_actual",
+      "breakpoints": true
     }
   ]
 }

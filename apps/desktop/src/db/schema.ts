@@ -512,6 +512,25 @@ export const pinEstado = sqliteTable('pin_estado', {
   ultimoIntento: integer('ultimo_intento'),
 })
 
+/**
+ * Snapshot of the cart being built on this terminal (one row per terminal), rewritten on
+ * every change. If the app dies with items in it, the next start audits a
+ * `venta_cancelada` ("cierre inesperado") and offers to recover it. Never synced.
+ */
+export const carritoActual = sqliteTable('carrito_actual', {
+  terminalId: text('terminal_id')
+    .primaryKey()
+    .references(() => terminal.id),
+  perfilId: text('perfil_id')
+    .notNull()
+    .references(() => perfiles.id),
+  /** JSON of @kiosco/shared `Carrito`. */
+  carrito: text('carrito', { mode: 'json' }).notNull(),
+  /** Set when it was audited as cancelled after a crash: kept only to offer recovery. */
+  canceladoEn: text('cancelado_en'),
+  actualizadoEn: text('actualizado_en').notNull().default(nowIso),
+})
+
 /** Key/value settings. `ambito = comercio` will sync in Fase 2; `terminal` stays local. */
 export const config = sqliteTable(
   'config',

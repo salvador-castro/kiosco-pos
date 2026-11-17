@@ -1,4 +1,9 @@
-import type { ModoRedondeo, PoliticaStockNegativo } from '@kiosco/shared'
+import {
+  CONFIG_BALANZA_DEFAULT,
+  type ConfigBalanza,
+  type ModoRedondeo,
+  type PoliticaStockNegativo,
+} from '@kiosco/shared'
 import { sql } from 'drizzle-orm'
 import type { Db } from '../proxy'
 import { config } from '../schema'
@@ -16,6 +21,8 @@ export interface ConfigValores {
   impresora: string | null
   /** Characters per line on the ticket. */
   ancho_ticket: number
+  /** Scale labels (EAN-13 20–29). Disabled by default. */
+  balanza: ConfigBalanza
 }
 
 export type ClaveConfig = keyof ConfigValores
@@ -31,6 +38,7 @@ export const CONFIG_DEFAULTS: {
   redondeo_modo: { ambito: 'comercio', valor: 'arriba' },
   impresora: { ambito: 'terminal', valor: null },
   ancho_ticket: { ambito: 'terminal', valor: 48 },
+  balanza: { ambito: 'comercio', valor: CONFIG_BALANZA_DEFAULT },
 }
 
 /** All settings, falling back to the defaults for keys that aren't stored. */
