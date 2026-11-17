@@ -1,3 +1,4 @@
+export * from './balanza'
 export * from './cantidad'
 export * from './catalogo'
 export * from './cuit'
@@ -8,5 +9,6 @@ export * from './money'
 export * from './pin'
 export * from './roles'
 export * from './usuarios'
+export * from './venta'
 
 export const APP_NAME = 'Kiosco POS'
