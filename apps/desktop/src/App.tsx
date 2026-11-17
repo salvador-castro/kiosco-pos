@@ -4,6 +4,7 @@ import { createHashRouter, Navigate, RouterProvider } from 'react-router'
 import { Toaster } from '@/components/ui/sonner'
 import { Arranque } from '@/features/arranque/arranque'
 import { CajaPage } from '@/features/caja/caja-page'
+import { CierreVentana } from '@/features/caja/cierre-ventana'
 import { LoginPage } from '@/features/login/login-page'
 import { CategoriasPage } from '@/features/catalogo/categorias-page'
 import { ProveedoresPage } from '@/features/catalogo/proveedores-page'
@@ -63,6 +64,7 @@ export default function App() {
           <RouterProvider router={router} />
         </div>
         <Toaster />
+        <CierreVentana />
       </QueryClientProvider>
     </ThemeProvider>
   )

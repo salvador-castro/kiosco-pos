@@ -1,106 +1,152 @@
-import { can, formatARS, newId, precioDesdeMargen } from '@kiosco/shared'
-import { invoke } from '@tauri-apps/api/core'
-import { ShieldCheck } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { formatARS, parsePesos, totales } from '@kiosco/shared'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { toast } from 'sonner'
-import { Badge } from '@/components/ui/badge'
+import { Confirmar } from '@/components/confirmar'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { db, dbInfo, type DbInfo } from '@/db/client'
-import { perfiles } from '@/db/schema'
-import { solicitarAutorizacion } from '@/features/autorizacion/solicitud'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { db } from '@/db/client'
+import { abrirTurno, turnoAbierto } from '@/db/repos/turnos'
+import { descartarCarritoRecuperable } from '@/db/repos/ventas'
+import { useActor } from '@/hooks/use-actor'
+import { mensajeError } from '@/lib/errores'
+import { actualizarCarrito, useCarrito } from '@/stores/carrito'
+import { PantallaVenta } from './pantalla-venta'
 
-/** Placeholder until the cash register screen (Fase 1, bloque 4). */
 export function CajaPage() {
-  const probarAutorizacion = async () => {
-    const p = await solicitarAutorizacion('Prueba: autorizar una acción de encargado.')
-    if (p) toast.success(`Autorizado por ${p.nombre}`)
-    else toast('Autorización cancelada')
+  const actor = useActor()
+  const turno = useQuery({
+    queryKey: ['turno', actor.terminalId],
+    queryFn: () => turnoAbierto(db, actor.terminalId),
+  })
+
+  if (turno.isPending) return null
+  if (turno.isError) {
+    return (
+      <p className="p-6 text-destructive">No se pudo leer el turno: {mensajeError(turno.error)}</p>
+    )
+  }
+  if (!turno.data) return <AperturaTurno />
+  return (
+    <>
+      <PantallaVenta turno={turno.data} />
+      <RecuperarCarrito />
+    </>
+  )
+}
+
+/** Minimal opening (bloque 4): initial cash. Withdrawals and the Z close: bloque 7. */
+function AperturaTurno() {
+  const actor = useActor()
+  const queryClient = useQueryClient()
+  const [texto, setTexto] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [guardando, setGuardando] = useState(false)
+
+  const abrir = async () => {
+    const monto = texto.trim() === '' ? 0 : parsePesos(texto)
+    if (monto === null) return setError('Importe inválido (ej.: 5.000)')
+    setGuardando(true)
+    try {
+      await abrirTurno(db, actor, monto)
+      await queryClient.invalidateQueries({ queryKey: ['turno'] })
+      toast.success(`Turno abierto con ${formatARS(monto)} en caja`)
+    } catch (e) {
+      toast.error(mensajeError(e))
+    } finally {
+      setGuardando(false)
+    }
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4 p-6">
-      <p className="text-muted-foreground">
-        La pantalla de caja llega en el bloque 4 de la Fase 1.
-      </p>
-      <Button variant="outline" onClick={() => void probarAutorizacion()}>
-        <ShieldCheck /> Probar autorización de encargado
-      </Button>
-      <Diagnostico />
+    <div className="flex h-full items-center justify-center p-6">
+      <Card className="w-full max-w-sm">
+        <CardHeader>
+          <CardTitle>Abrir turno</CardTitle>
+          <CardDescription>
+            Contá el efectivo con el que arranca la caja. Retiros y cierre llegan más adelante.
+          </CardDescription>
+        </CardHeader>
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault()
+            void abrir()
+          }}
+        >
+          <CardContent className="space-y-2">
+            <label htmlFor="monto-inicial" className="text-sm font-medium">
+              Efectivo inicial
+            </label>
+            <div className="flex items-center gap-2">
+              <span className="text-muted-foreground">$</span>
+              <Input
+                id="monto-inicial"
+                autoFocus
+                inputMode="decimal"
+                placeholder="0"
+                className="h-12 text-2xl tabular-nums"
+                value={texto}
+                onChange={(e) => {
+                  setTexto(e.target.value)
+                  setError(null)
+                }}
+              />
+            </div>
+            <p className="min-h-5 text-sm text-destructive" role="alert">
+              {error}
+            </p>
+          </CardContent>
+          <CardFooter>
+            <Button type="submit" className="w-full" disabled={guardando}>
+              Abrir turno (Enter)
+            </Button>
+          </CardFooter>
+        </form>
+      </Card>
     </div>
   )
 }
 
-interface AppInfo {
-  version: string
-  os: string
-  arch: string
-}
+/**
+ * The app died with a cart (already audited at startup as "cierre inesperado").
+ * Recovering loads it as a NEW cart for the current user; discarding drops it.
+ */
+function RecuperarCarrito() {
+  const actor = useActor()
+  const recuperable = useCarrito((s) => s.recuperable)
+  const enCurso = useCarrito((s) => s.carrito.items.length > 0)
+  if (!recuperable) return null
+  const t = totales(recuperable.carrito)
+  const n = recuperable.carrito.items.length
 
-type Check<T> =
-  { estado: 'cargando' } | { estado: 'ok'; valor: T } | { estado: 'error'; error: string }
-
-function useCheck<T>(fn: () => Promise<T>): Check<T> {
-  const [check, setCheck] = useState<Check<T>>({ estado: 'cargando' })
-  useEffect(() => {
-    fn()
-      .then((valor) => setCheck({ estado: 'ok', valor }))
-      .catch((e: unknown) => setCheck({ estado: 'error', error: String(e) }))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-  return check
-}
-
-function Estado<T>({ check, render }: { check: Check<T>; render: (v: T) => string }) {
-  if (check.estado === 'cargando') return <Badge variant="secondary">Verificando…</Badge>
-  if (check.estado === 'error') return <Badge variant="destructive">{check.error}</Badge>
-  return <Badge>{render(check.valor)}</Badge>
-}
-
-function Diagnostico() {
-  const rust = useCheck<AppInfo>(() => invoke<AppInfo>('app_info'))
-  const sqlite = useCheck<DbInfo & { perfiles: number }>(async () => {
-    const info = await dbInfo()
-    return { ...info, perfiles: await db.$count(perfiles) }
-  })
-  const precio = precioDesdeMargen(100_000, 3_500, { paso: 5_000 })
-
+  const cerrar = () => useCarrito.setState({ recuperable: null })
   return (
-    <div className="grid gap-4 md:grid-cols-3">
-      <Card>
-        <CardHeader>
-          <CardTitle>Rust (Tauri)</CardTitle>
-          <CardDescription>Comando nativo app_info</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Estado check={rust} render={(i) => `v${i.version} · ${i.os}/${i.arch}`} />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>SQLite local</CardTitle>
-          <CardDescription>rusqlite + Drizzle · migraciones al iniciar</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Estado
-            check={sqlite}
-            render={(i) =>
-              `SQLite ${i.sqlite_version} · esquema v${i.schema_version} · ${i.perfiles} perfiles`
-            }
-          />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Paquete shared</CardTitle>
-          <CardDescription>Precios en centavos, permisos y UUID v7</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-1 text-sm">
-          <p>Costo $1.000 + 35% → {formatARS(precio)}</p>
-          <p>Cajero puede anular: {can({ rol: 'cajero' }, 'venta.anular') ? 'sí' : 'no'}</p>
-          <p className="truncate font-mono text-xs text-muted-foreground">{newId()}</p>
-        </CardContent>
-      </Card>
-    </div>
+    <Confirmar
+      abierto={!enCurso}
+      titulo="Había una venta sin terminar"
+      descripcion={`La app se cerró con ${n} ítem${n === 1 ? '' : 's'} por ${formatARS(t.total)} en la caja. Quedó registrada como cancelada. ¿Querés cargar esos ítems en una venta nueva?`}
+      accion="Recuperar ítems"
+      onConfirmar={() => {
+        cerrar()
+        actualizarCarrito(recuperable.carrito, null).catch((e: unknown) =>
+          toast.error(mensajeError(e)),
+        )
+      }}
+      onCerrar={() => {
+        cerrar()
+        descartarCarritoRecuperable(db, actor.terminalId).catch((e: unknown) =>
+          toast.error(mensajeError(e)),
+        )
+      }}
+    />
   )
 }

@@ -3,6 +3,8 @@ import { TriangleAlert } from 'lucide-react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { dbInfo, db } from '@/db/client'
 import { terminalLocal } from '@/db/repos/comercio'
+import { auditarCarritoHuerfano } from '@/db/repos/ventas'
+import { useCarrito } from '@/stores/carrito'
 import { useSesion } from '@/stores/sesion'
 
 const isTauri = '__TAURI_INTERNALS__' in window
@@ -21,7 +23,12 @@ export function Arranque() {
         throw new Error('La app tiene que ejecutarse dentro de Tauri (pnpm dev:desktop).')
       await dbInfo()
       // Set before resolving, so the first successful render already sees it.
-      useSesion.getState().setTerminal(await terminalLocal(db))
+      const terminal = await terminalLocal(db)
+      useSesion.getState().setTerminal(terminal)
+      // A cart snapshot left by a crash / killed app is audited now, before anyone logs in.
+      if (terminal) {
+        useCarrito.setState({ recuperable: await auditarCarritoHuerfano(db, terminal.id) })
+      }
       return true
     },
     staleTime: Infinity,

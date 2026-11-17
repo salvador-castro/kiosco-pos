@@ -41,12 +41,15 @@ export const CONFIG_DEFAULTS: {
   balanza: { ambito: 'comercio', valor: CONFIG_BALANZA_DEFAULT },
 }
 
+/** Default values only (what a key that isn't stored yet reads as). */
+export const CONFIG_VALORES_DEFAULT = Object.fromEntries(
+  Object.entries(CONFIG_DEFAULTS).map(([k, d]) => [k, d.valor]),
+) as unknown as ConfigValores
+
 /** All settings, falling back to the defaults for keys that aren't stored. */
 export async function leerConfig(db: Db): Promise<ConfigValores> {
   const filas = await db.select().from(config)
-  const valores = Object.fromEntries(
-    Object.entries(CONFIG_DEFAULTS).map(([k, d]) => [k, d.valor]),
-  ) as Record<string, unknown>
+  const valores: Record<string, unknown> = { ...CONFIG_VALORES_DEFAULT }
   for (const f of filas) if (f.clave in CONFIG_DEFAULTS) valores[f.clave] = f.valor
   return valores as unknown as ConfigValores
 }

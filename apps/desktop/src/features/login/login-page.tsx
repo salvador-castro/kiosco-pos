@@ -1,11 +1,14 @@
 import { APP_NAME } from '@kiosco/shared'
 import { useQuery } from '@tanstack/react-query'
 import { Navigate, useNavigate } from 'react-router'
+import { toast } from 'sonner'
 import { SelectorPerfil } from '@/components/selector-perfil'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { db } from '@/db/client'
 import { intentarLogin, perfilesActivos } from '@/db/repos/login'
 import { tauriPins } from '@/lib/pins'
+import { mensajeError } from '@/lib/errores'
+import { alIniciarSesion } from '@/stores/carrito'
 import { useSesion } from '@/stores/sesion'
 
 export function LoginPage() {
@@ -41,8 +44,12 @@ export function LoginPage() {
                 intentarLogin(db, tauriPins, { terminalId: terminal.id, perfilId, pin })
               }
               onOk={(p) => {
-                iniciar(p)
-                void navigate('/caja', { replace: true })
+                alIniciarSesion(p)
+                  .then(() => {
+                    iniciar(p)
+                    void navigate('/caja', { replace: true })
+                  })
+                  .catch((e: unknown) => toast.error(mensajeError(e)))
               }}
             />
           )}
