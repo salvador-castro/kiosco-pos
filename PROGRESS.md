@@ -21,7 +21,9 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 1. **Bloque 6 (multi-sede local y roles), en curso en la rama `feat/multisede`:**
    - ✅ `shared` (rol dueño, matriz de permisos completa con tests, reglas de sedes, `numeroTicket`) y migración local `0005_multisede` (verificada: estructura idéntica a `schema.ts` y test de Rust con datos v4 → v5).
-   - ⏳ Siguiente: repositorios (renombre a caja, sede/caja en cada operación, login por sede, usuarios con sedes, `producto_sede`, productos de encargado pendientes de revisión, Sedes y cajas, ajustes por permiso), UI y migración de Supabase. La app desktop no compila en la rama hasta terminar los repositorios.
+   - ✅ Repositorios (`92dd789`): actor con caja y sede, permisos con alcance por sede, asistente con sede/caja/vinculación, login por sede, usuarios con sedes, Sedes y cajas + revincular, `producto_sede` (precio efectivo, habilitación, stock por sede), reglas del encargado y revisión de productos, ventas/turnos/ticket/ajustes por clave. 81 tests de desktop (9 específicos multi-sede).
+   - ⏳ **Siguiente: la UI** (renombre terminal → caja en stores/pantallas, cabecera "Sede · Caja", asistente de 4 pasos, página Sedes y cajas con revincular, usuarios con sedes y rol dueño, producto con tarjeta "Por sede" y vista de pendientes de revisión, ajustes por permiso). La app desktop no compila en la rama hasta terminarla.
+   - Después: migración de Supabase (rol `duenio`, `sedes`, `perfil_sedes`, `terminales` → `cajas`, eventos), seed y `apps/web`.
    - Al quedar todo en verde: merge a `main` con los commits por capa, versión 0.2.0 y prueba manual.
 2. Cada build a probar sube la versión con `pnpm version:desktop` (el último probado es 0.1.0; el bloque 6 cierra con 0.2.0).
 3. Sigue sin confirmar el autobloqueo a los 10 min sin actividad (bloque 2).
