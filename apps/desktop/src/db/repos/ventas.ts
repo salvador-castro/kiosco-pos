@@ -19,7 +19,10 @@ import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { Db } from '../proxy'
 import {
   carritoActual,
+  comercio,
   movimientosStock,
+  perfiles,
+  terminal,
   productoCodigos,
   productos,
   stockActual,
@@ -480,4 +483,111 @@ export function registrarVenta(db: Db, actor: Actor, datos: DatosVenta, now = ne
 export async function pendientesSync(db: Db): Promise<number> {
   const r = await db.get<[number]>(sql`select count(*) from outbox where enviado_en is null`)
   return r?.[0] ?? 0
+}
+
+// ---------------------------------------------------------------------------
+// Ticket
+// ---------------------------------------------------------------------------
+
+/** Everything the ticket prints for a sale (see src/impresion/ticket.ts `VentaTicket`). */
+export async function ventaParaTicket(db: Db, ventaId: string) {
+  const v = await db
+    .select({
+      numero: ventas.numero,
+      fecha: ventas.fecha,
+      subtotal: ventas.subtotal,
+      descuento: ventas.descuento,
+      total: ventas.total,
+      cajero: perfiles.nombre,
+      terminalNombre: terminal.nombre,
+      terminalNumero: terminal.numero,
+    })
+    .from(ventas)
+    .innerJoin(perfiles, eq(perfiles.id, ventas.perfilId))
+    .innerJoin(terminal, eq(terminal.id, ventas.terminalId))
+    .where(eq(ventas.id, ventaId))
+    .get()
+  if (!v) throw new ErrorNegocio('La venta no existe')
+  const [c, items, pagos] = await Promise.all([
+    db
+      .select({ nombre: comercio.razonSocial, domicilio: comercio.domicilio, cuit: comercio.cuit })
+      .from(comercio)
+      .where(isNull(comercio.deletedAt))
+      .get(),
+    db
+      .select({
+        descripcion: ventaItems.descripcion,
+        cantidad: ventaItems.cantidad,
+        unidadVenta: ventaItems.unidadVenta,
+        precioUnitario: ventaItems.precioUnitario,
+        subtotal: ventaItems.subtotal,
+      })
+      .from(ventaItems)
+      .where(eq(ventaItems.ventaId, ventaId))
+      .orderBy(asc(ventaItems.orden)),
+    db
+      .select({ medio: ventaPagos.medio, monto: ventaPagos.monto, vuelto: ventaPagos.vuelto })
+      .from(ventaPagos)
+      .where(eq(ventaPagos.ventaId, ventaId))
+      .orderBy(asc(ventaPagos.createdAt)),
+  ])
+  return {
+    comercio: c ?? { nombre: '', domicilio: null, cuit: null },
+    terminal: { nombre: v.terminalNombre, numero: v.terminalNumero },
+    venta: {
+      numero: v.numero,
+      fecha: v.fecha,
+      subtotal: v.subtotal,
+      descuento: v.descuento,
+      total: v.total,
+    },
+    cajero: v.cajero,
+    items,
+    pagos,
+  }
+}
+
+/** Last completed sale of this terminal (F10 reprint), or null. */
+export async function ultimaVenta(
+  db: Db,
+  terminalId: string,
+): Promise<{ id: string; numero: number } | null> {
+  const v = await db
+    .select({ id: ventas.id, numero: ventas.numero })
+    .from(ventas)
+    .where(and(eq(ventas.terminalId, terminalId), eq(ventas.estado, 'completada')))
+    .orderBy(desc(ventas.numero))
+    .get()
+  return v ?? null
+}
+
+/** A reprint is audited so tickets can't be duplicated without a trace. */
+export async function registrarReimpresion(
+  db: Db,
+  actor: Actor,
+  venta: { id: string; numero: number },
+  now = new Date(),
+) {
+  await db.batch([
+    ...insertEvento(
+      db,
+      actor,
+      'ticket_reimpreso',
+      { venta_id: venta.id, numero: venta.numero },
+      now,
+    ),
+  ])
+}
+
+/**
+ * Opening the drawer without a sale: always audited, with who authorized it (an
+ * encargado/admin; when the actor is one, themself).
+ */
+export async function registrarCajonManual(
+  db: Db,
+  actor: Actor,
+  autorizadoPor: string,
+  now = new Date(),
+) {
+  await db.batch([...insertEvento(db, actor, 'cajon_abierto_manual', {}, now, autorizadoPor)])
 }

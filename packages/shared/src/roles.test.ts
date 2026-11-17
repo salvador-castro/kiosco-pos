@@ -20,7 +20,7 @@ describe('can', () => {
   })
 
   it('admin tiene todos los permisos', () => {
-    expect(permisosDe('admin')).toHaveLength(12)
+    expect(permisosDe('admin')).toHaveLength(13)
   })
 
   it('usuario inactivo o ausente no tiene permisos', () => {

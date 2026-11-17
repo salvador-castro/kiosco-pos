@@ -21,6 +21,7 @@ export const PERMISOS = {
   'precios.actualizacion_masiva': ['admin'],
   'usuarios.gestionar': ['admin'],
   'arca.configurar': ['admin'],
+  'ajustes.gestionar': ['admin'],
   'reportes.ver': ['admin', 'encargado'],
   'reportes.ver_costos': ['admin'],
   'reportes.cierre_propio': ['admin', 'encargado', 'cajero'],
