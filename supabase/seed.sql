@@ -1,0 +1,29 @@
+-- Datos de desarrollo (solo para kiosco-pos-dev; nunca en producción).
+-- Aplicar con: pnpm db:push -- --include-seed
+
+insert into public.comercios (id, razon_social, cuit, condicion_iva, domicilio, punto_venta, ambiente)
+values (
+  '0193a000-0000-7000-8000-000000000001',
+  'Kiosco Demo',
+  '20111111112',
+  'monotributo',
+  'Av. Siempreviva 742, CABA',
+  1,
+  'homologacion'
+)
+on conflict (id) do nothing;
+
+insert into public.terminales (id, comercio_id, nombre)
+values ('0193a000-0000-7000-8000-000000000101', '0193a000-0000-7000-8000-000000000001', 'Caja 1')
+on conflict (id) do nothing;
+
+-- Cajero solo-PIN (PIN de prueba: 1234), hash bcrypt compatible con bcryptjs.
+insert into public.perfiles (id, comercio_id, nombre, rol, pin_hash)
+values (
+  '0193a000-0000-7000-8000-000000000201',
+  '0193a000-0000-7000-8000-000000000001',
+  'Cajero Demo',
+  'cajero',
+  extensions.crypt('1234', extensions.gen_salt('bf', 10))
+)
+on conflict (id) do nothing;
