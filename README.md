@@ -37,21 +37,31 @@ copy .env.example apps\desktop\.env.local   # dejá solo las variables VITE_*
 
 ## Supabase
 
-En desarrollo se usa un proyecto remoto, **`kiosco-pos-dev`**, en supabase.com. Producción va a ser otro proyecto aparte.
+En desarrollo se usa el proyecto remoto **`maxiKiosco`** (ref `kxaygskhpuykrtysklim`) en supabase.com. Producción va a ser otro proyecto aparte.
+
+> **Ojo:** el Supabase CLI ahora apunta al **stack local** por defecto. Por eso todos los scripts `db:*` que tocan la base pasan `--remote` (el proyecto linkeado). Un `supabase db push` sin `--remote` no toca maxiKiosco.
+
+**Contraseña de la DB:** el login con rol temporal del CLI puede fallar (`failed to connect as temp role` / `password authentication failed`). En ese caso conectá con la contraseña de la base, la que se define al crear el proyecto (se resetea en _Project Settings → Database_). El CLI la toma de la variable de entorno `SUPABASE_DB_PASSWORD`, así que no hace falta pasarla en cada comando:
 
 ```powershell
-# 1. Crear el proyecto kiosco-pos-dev en https://supabase.com/dashboard
-# 2. Login y link (pide la contraseña de la DB)
+$env:SUPABASE_DB_PASSWORD = "<contraseña de la DB>"   # solo para esta terminal; no la guardes en el repo
+```
+
+```powershell
+# 1. Login y link (una vez por máquina)
 pnpm exec supabase login
-pnpm db:link --project-ref <ref-del-proyecto>
-# 3. Aplicar migraciones (y opcionalmente el seed de desarrollo)
-pnpm db:push
-pnpm db:push --include-seed
+pnpm db:link --project-ref kxaygskhpuykrtysklim
+# 2. Aplicar migraciones pendientes al proyecto remoto
+pnpm db:push            # supabase db push --remote
+pnpm db:push:seed       # idem + supabase/seed.sql (solo en desarrollo)
+pnpm db:push --dry-run  # ver qué se aplicaría sin aplicarlo
 # Nueva migración
 pnpm db:new <nombre>
 # Regenerar tipos TS de la base → packages/shared/src/database.types.ts
 pnpm db:types
 ```
+
+**Limpiar el seed antes de producción:** `pnpm db:seed:clean` muestra qué se borraría del seed (comercio demo, Caja 1 y el cajero con PIN 1234) sin tocar nada. Con `pnpm db:seed:clean --confirm` lo borra en una transacción. Necesita `SUPABASE_DB_URL` en `.env.local` de la raíz (connection string de _Connect → Session pooler_). Si el comercio demo tiene otros perfiles vinculados (por ejemplo, tu admin), no lo borra y te avisa: en ese caso actualizá sus datos reales (razón social, CUIT) en vez de borrarlo.
 
 **Primer admin:** creá el usuario en _Authentication → Users_ y vinculalo a un perfil desde el SQL editor:
 
@@ -66,6 +76,29 @@ values ('0193a000-0000-7000-8000-000000000001', '<uuid de auth.users>', 'Admin',
 - Los porcentajes y márgenes se guardan en **puntos básicos** (1% = 100).
 - Las tablas sincronizables tienen `id` (UUID v7 generado en el cliente), `comercio_id`, `created_at`, `updated_at`, `deleted_at` y `version`. Un trigger mantiene `updated_at` y `version`.
 - **RLS** está habilitado en todas las tablas. `authenticated` solo lee lo de su comercio. Las escrituras privilegiadas pasan por la API de Vercel con `service_role`.
+
+## API (`apps/web`)
+
+La API usa `service_role`, que **saltea RLS**, así que cada endpoint se arma con `apiRoute()` (`apps/web/lib/server/api.ts`):
+
+```ts
+export const POST = apiRoute(
+  { permiso: 'catalogo.abm', body: productoSchema },
+  async ({ auth, body }) => {
+    // auth.comercioId y auth.rol salen de `perfiles`, nunca del request
+    await supabaseAdmin()
+      .from('productos')
+      .insert({ ...body, comercio_id: auth.comercioId })
+    return Response.json({ ok: true })
+  },
+)
+```
+
+- `requireAuth`: exige `Authorization: Bearer <JWT de Supabase>`, verifica la firma con `getClaims` (JWKS), exige `role = authenticated` y un perfil activo de un comercio no borrado. Responde 401 o 403.
+- `requirePermiso`: aplica la matriz de `@kiosco/shared` (`can`). Responde 403.
+- Cualquier `comercio_id` o `comercioId` en el body (en cualquier nivel) o en la query se rechaza con **400**.
+- Los errores no controlados devuelven un 500 genérico, sin filtrar detalles.
+- Toda query con `supabaseAdmin()` tiene que filtrar o escribir con `auth.comercioId`.
 
 ## Instalador `.exe`
 
