@@ -25,7 +25,7 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { db } from '@/db/client'
 import { guardarAjustes, leerConfig, type ConfigValores } from '@/db/repos/config'
-import { useActor } from '@/hooks/use-actor'
+import { useActor, usePuede } from '@/hooks/use-actor'
 import { PAGINAS_CODIGOS } from '@/impresion/codificacion'
 import { enviarAImpresora, listarImpresoras, mostrarVistaPrevia } from '@/impresion/servicio'
 import { aEscPos, aTexto, paginaDePrueba } from '@/impresion/ticket'
@@ -65,6 +65,11 @@ export function AjustesPage() {
 
 function FormularioAjustes({ inicial }: { inicial: ConfigValores }) {
   const actor = useActor()
+  // Each section is editable only with its permission (the repository checks it again
+  // per changed key): impresora/ancho → admin, dueño, encargado; caja → admin, dueño;
+  // caracteres, cajón y balanza → admin.
+  const puedeCaja = usePuede('ajustes.caja')
+  const puedeAvanzados = usePuede('ajustes.avanzados')
   const queryClient = useQueryClient()
   const [f, setF] = useState(() => aFormulario(inicial))
   const [errores, setErrores] = useState<Partial<Record<keyof Formulario, string>>>({})
@@ -216,6 +221,7 @@ function FormularioAjustes({ inicial }: { inicial: ConfigValores }) {
               <Campo id="pagina" label="Caracteres">
                 <Select
                   value={f.pagina_codigos}
+                  disabled={!puedeAvanzados}
                   onValueChange={(v) => set('pagina_codigos', v as Formulario['pagina_codigos'])}
                 >
                   <SelectTrigger id="pagina" className="w-full">
@@ -234,6 +240,7 @@ function FormularioAjustes({ inicial }: { inicial: ConfigValores }) {
             <Campo id="modo" label="Ticket después de cobrar">
               <Select
                 value={f.impresion_modo}
+                disabled={!puedeCaja}
                 onValueChange={(v) => set('impresion_modo', v as Formulario['impresion_modo'])}
               >
                 <SelectTrigger id="modo" className="w-full">
@@ -250,6 +257,7 @@ function FormularioAjustes({ inicial }: { inicial: ConfigValores }) {
                 id="pie"
                 maxLength={200}
                 placeholder="¡Gracias por su compra!"
+                disabled={!puedeCaja}
                 value={f.ticket_pie ?? ''}
                 onChange={(e) => set('ticket_pie', e.target.value || null)}
               />
@@ -259,6 +267,7 @@ function FormularioAjustes({ inicial }: { inicial: ConfigValores }) {
               <Switch
                 id="cajon"
                 checked={f.cajon_al_cobrar_efectivo}
+                disabled={!puedeAvanzados}
                 onCheckedChange={(v) => set('cajon_al_cobrar_efectivo', v)}
               />
             </div>
@@ -285,90 +294,93 @@ function FormularioAjustes({ inicial }: { inicial: ConfigValores }) {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Caja</CardTitle>
+              {!puedeCaja && <CardDescription>Los cambia el dueño o el admin.</CardDescription>}
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <Campo
-                  id="tope"
-                  label="Descuento libre hasta (%)"
-                  error={errores.descuento_tope}
-                  ayuda="Por encima, un cajero necesita PIN de encargado."
-                >
-                  <Input
+            <CardContent>
+              <fieldset disabled={!puedeCaja} className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <Campo
                     id="tope"
-                    inputMode="decimal"
-                    value={f.descuento_tope}
-                    onChange={(e) => set('descuento_tope', e.target.value)}
-                  />
-                </Campo>
-                <Campo
-                  id="autobloqueo"
-                  label="Bloqueo por inactividad (min)"
-                  error={errores.autobloqueo}
-                  ayuda="0 = nunca."
-                >
-                  <Input
+                    label="Descuento libre hasta (%)"
+                    error={errores.descuento_tope}
+                    ayuda="Por encima, un cajero necesita PIN de encargado."
+                  >
+                    <Input
+                      id="tope"
+                      inputMode="decimal"
+                      value={f.descuento_tope}
+                      onChange={(e) => set('descuento_tope', e.target.value)}
+                    />
+                  </Campo>
+                  <Campo
                     id="autobloqueo"
-                    inputMode="numeric"
-                    value={f.autobloqueo}
-                    onChange={(e) => set('autobloqueo', e.target.value)}
-                  />
-                </Campo>
-              </div>
-              <Campo id="stock" label="Venta sin stock suficiente">
-                <Select
-                  value={f.stock_negativo}
-                  onValueChange={(v) => set('stock_negativo', v as Formulario['stock_negativo'])}
-                >
-                  <SelectTrigger id="stock" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {POLITICAS_STOCK_NEGATIVO.map((p) => (
-                      <SelectItem key={p} value={p}>
-                        {STOCK_LABEL[p]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Campo>
-              <div className="grid grid-cols-2 gap-4">
-                <Campo id="redondeo" label="Redondeo de precios">
-                  <Select
-                    value={String(f.redondeo_paso)}
-                    onValueChange={(v) => set('redondeo_paso', Number(v))}
+                    label="Bloqueo por inactividad (min)"
+                    error={errores.autobloqueo}
+                    ayuda="0 = nunca."
                   >
-                    <SelectTrigger id="redondeo" className="w-full">
+                    <Input
+                      id="autobloqueo"
+                      inputMode="numeric"
+                      value={f.autobloqueo}
+                      onChange={(e) => set('autobloqueo', e.target.value)}
+                    />
+                  </Campo>
+                </div>
+                <Campo id="stock" label="Venta sin stock suficiente">
+                  <Select
+                    value={f.stock_negativo}
+                    onValueChange={(v) => set('stock_negativo', v as Formulario['stock_negativo'])}
+                  >
+                    <SelectTrigger id="stock" className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {PASOS_REDONDEO.map((p) => (
-                        <SelectItem key={p} value={String(p)}>
-                          {REDONDEO_LABEL(p)}
+                      {POLITICAS_STOCK_NEGATIVO.map((p) => (
+                        <SelectItem key={p} value={p}>
+                          {STOCK_LABEL[p]}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </Campo>
-                <Campo id="redondeo-modo" label="Dirección">
-                  <Select
-                    value={f.redondeo_modo}
-                    disabled={f.redondeo_paso === 0}
-                    onValueChange={(v) => set('redondeo_modo', v as Formulario['redondeo_modo'])}
-                  >
-                    <SelectTrigger id="redondeo-modo" className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(['arriba', 'cercano', 'abajo'] as const).map((m) => (
-                        <SelectItem key={m} value={m}>
-                          {MODO_LABEL[m]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Campo>
-              </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <Campo id="redondeo" label="Redondeo de precios">
+                    <Select
+                      value={String(f.redondeo_paso)}
+                      onValueChange={(v) => set('redondeo_paso', Number(v))}
+                    >
+                      <SelectTrigger id="redondeo" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {PASOS_REDONDEO.map((p) => (
+                          <SelectItem key={p} value={String(p)}>
+                            {REDONDEO_LABEL(p)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Campo>
+                  <Campo id="redondeo-modo" label="Dirección">
+                    <Select
+                      value={f.redondeo_modo}
+                      disabled={f.redondeo_paso === 0}
+                      onValueChange={(v) => set('redondeo_modo', v as Formulario['redondeo_modo'])}
+                    >
+                      <SelectTrigger id="redondeo-modo" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(['arriba', 'cercano', 'abajo'] as const).map((m) => (
+                          <SelectItem key={m} value={m}>
+                            {MODO_LABEL[m]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Campo>
+                </div>
+              </fieldset>
             </CardContent>
           </Card>
 
@@ -380,93 +392,95 @@ function FormularioAjustes({ inicial }: { inicial: ConfigValores }) {
                 peso o el precio. El PLU se carga como código de barras del producto (por kg).
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-center justify-between gap-3">
-                <Label htmlFor="balanza">Leer etiquetas de balanza</Label>
-                <Switch
-                  id="balanza"
-                  checked={f.balanza.habilitada}
-                  onCheckedChange={(v) => setBalanza({ habilitada: v })}
-                />
-              </div>
-              {f.balanza.habilitada && (
-                <>
-                  <div className="space-y-1.5">
-                    <Label>Prefijos</Label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {PREFIJOS.map((p) => {
-                        const activo = f.balanza.prefijos.includes(p)
-                        return (
-                          <Button
-                            key={p}
-                            size="sm"
-                            variant={activo ? 'default' : 'outline'}
-                            className="font-mono"
-                            aria-pressed={activo}
-                            onClick={() =>
-                              setBalanza({
-                                prefijos: activo
-                                  ? f.balanza.prefijos.filter((x) => x !== p)
-                                  : [...f.balanza.prefijos, p].sort(),
-                              })
-                            }
-                          >
-                            {p}
-                          </Button>
-                        )
-                      })}
+            <CardContent>
+              <fieldset disabled={!puedeAvanzados} className="space-y-4">
+                <div className="flex items-center justify-between gap-3">
+                  <Label htmlFor="balanza">Leer etiquetas de balanza</Label>
+                  <Switch
+                    id="balanza"
+                    checked={f.balanza.habilitada}
+                    onCheckedChange={(v) => setBalanza({ habilitada: v })}
+                  />
+                </div>
+                {f.balanza.habilitada && (
+                  <>
+                    <div className="space-y-1.5">
+                      <Label>Prefijos</Label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {PREFIJOS.map((p) => {
+                          const activo = f.balanza.prefijos.includes(p)
+                          return (
+                            <Button
+                              key={p}
+                              size="sm"
+                              variant={activo ? 'default' : 'outline'}
+                              className="font-mono"
+                              aria-pressed={activo}
+                              onClick={() =>
+                                setBalanza({
+                                  prefijos: activo
+                                    ? f.balanza.prefijos.filter((x) => x !== p)
+                                    : [...f.balanza.prefijos, p].sort(),
+                                })
+                              }
+                            >
+                              {p}
+                            </Button>
+                          )
+                        })}
+                      </div>
                     </div>
-                  </div>
-                  <div className="grid grid-cols-3 gap-4">
-                    <Campo id="plu" label="Dígitos del PLU">
-                      <Select
-                        value={String(f.balanza.largoPlu)}
-                        onValueChange={(v) => setBalanza({ largoPlu: Number(v) as 4 | 5 })}
-                      >
-                        <SelectTrigger id="plu" className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="5">5</SelectItem>
-                          <SelectItem value="4">4</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </Campo>
-                    <Campo id="valor" label="La etiqueta trae">
-                      <Select
-                        value={f.balanza.tipo}
-                        onValueChange={(v) => setBalanza({ tipo: v as ConfigBalanza['tipo'] })}
-                      >
-                        <SelectTrigger id="valor" className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="peso">Peso (gramos)</SelectItem>
-                          <SelectItem value="precio">Precio</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </Campo>
-                    <Campo id="decimales" label="Decimales del precio">
-                      <Select
-                        value={String(f.balanza.decimalesPrecio)}
-                        disabled={f.balanza.tipo !== 'precio'}
-                        onValueChange={(v) =>
-                          setBalanza({ decimalesPrecio: Number(v) as 0 | 1 | 2 })
-                        }
-                      >
-                        <SelectTrigger id="decimales" className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="0">0 (pesos)</SelectItem>
-                          <SelectItem value="1">1</SelectItem>
-                          <SelectItem value="2">2 (centavos)</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </Campo>
-                  </div>
-                </>
-              )}
+                    <div className="grid grid-cols-3 gap-4">
+                      <Campo id="plu" label="Dígitos del PLU">
+                        <Select
+                          value={String(f.balanza.largoPlu)}
+                          onValueChange={(v) => setBalanza({ largoPlu: Number(v) as 4 | 5 })}
+                        >
+                          <SelectTrigger id="plu" className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="5">5</SelectItem>
+                            <SelectItem value="4">4</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </Campo>
+                      <Campo id="valor" label="La etiqueta trae">
+                        <Select
+                          value={f.balanza.tipo}
+                          onValueChange={(v) => setBalanza({ tipo: v as ConfigBalanza['tipo'] })}
+                        >
+                          <SelectTrigger id="valor" className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="peso">Peso (gramos)</SelectItem>
+                            <SelectItem value="precio">Precio</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </Campo>
+                      <Campo id="decimales" label="Decimales del precio">
+                        <Select
+                          value={String(f.balanza.decimalesPrecio)}
+                          disabled={f.balanza.tipo !== 'precio'}
+                          onValueChange={(v) =>
+                            setBalanza({ decimalesPrecio: Number(v) as 0 | 1 | 2 })
+                          }
+                        >
+                          <SelectTrigger id="decimales" className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="0">0 (pesos)</SelectItem>
+                            <SelectItem value="1">1</SelectItem>
+                            <SelectItem value="2">2 (centavos)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </Campo>
+                    </div>
+                  </>
+                )}
+              </fieldset>
             </CardContent>
           </Card>
         </div>

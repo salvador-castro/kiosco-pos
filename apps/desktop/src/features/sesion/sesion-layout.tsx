@@ -6,6 +6,7 @@ import {
   Package,
   Settings,
   ShoppingCart,
+  Store,
   Tags,
   Users,
   type LucideIcon,
@@ -33,17 +34,18 @@ const MENU: ItemMenu[] = [
   { to: '/productos', label: 'Productos', icono: Package, permiso: 'catalogo.abm' },
   { to: '/categorias', label: 'Categorías', icono: Tags, permiso: 'catalogo.abm' },
   { to: '/proveedores', label: 'Proveedores', icono: Building2, permiso: 'catalogo.abm' },
+  { to: '/sedes', label: 'Sedes y cajas', icono: Store, permiso: 'sedes.gestionar' },
   { to: '/usuarios', label: 'Usuarios', icono: Users, permiso: 'usuarios.gestionar' },
-  { to: '/ajustes', label: 'Ajustes', icono: Settings, permiso: 'ajustes.caja' },
+  { to: '/ajustes', label: 'Ajustes', icono: Settings, permiso: 'ajustes.impresora' },
 ]
 
 /** Logged-in shell: header, side menu, Ctrl+L / inactivity lock and the authorization dialog. */
 export function SesionLayout() {
-  const { terminal, perfil, bloquear } = useSesion()
+  const { caja, perfil, bloquear } = useSesion()
   const config = useQuery({ queryKey: ['config'], queryFn: () => leerConfig(db) })
   useAutobloqueo(config.data?.autobloqueo_min ?? CONFIG_DEFAULTS.autobloqueo_min.valor, bloquear)
 
-  if (!terminal || !perfil) return <Navigate to="/login" replace />
+  if (!caja || !perfil) return <Navigate to="/login" replace />
   const items = MENU.filter((i) => !i.permiso || can(perfil, i.permiso))
 
   return (
@@ -51,7 +53,9 @@ export function SesionLayout() {
       <header className="flex shrink-0 items-center justify-between gap-4 border-b px-4 py-2.5">
         <div className="flex items-baseline gap-3">
           <h1 className="text-lg font-semibold">{APP_NAME}</h1>
-          <span className="text-sm text-muted-foreground">{terminal.nombre}</span>
+          <span className="text-sm text-muted-foreground">
+            {caja.sede.nombre} · {caja.nombre}
+          </span>
         </div>
         <div className="flex items-center gap-3">
           <span className="text-sm">

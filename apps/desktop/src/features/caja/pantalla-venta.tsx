@@ -105,8 +105,8 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
   const textoNombre = (parseMultiplicador(texto)?.resto ?? texto).trim()
   const buscaNombre = textoNombre.length >= 2 && !/^\d+$/.test(textoNombre)
   const sugerencias = useQuery({
-    queryKey: ['sugerencias-caja', textoNombre],
-    queryFn: () => sugerenciasCaja(db, textoNombre),
+    queryKey: ['sugerencias-caja', actor.sedeId, textoNombre],
+    queryFn: () => sugerenciasCaja(db, actor.sedeId, textoNombre),
     enabled: buscaNombre,
   })
   const lista = buscaNombre ? (sugerencias.data ?? []) : []
@@ -163,7 +163,7 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
     const unidades = mult?.cantidad ?? 1
     const resto = mult?.resto ?? valor
     if (/^\d+$/.test(resto)) {
-      const r = await buscarParaVenta(db, resto, cfg.balanza)
+      const r = await buscarParaVenta(db, actor.sedeId, resto, cfg.balanza)
       if (r.tipo === 'producto') return elegir(r.producto, unidades, r.cantidad)
       toast.error(
         r.tipo === 'inactivo'
@@ -217,10 +217,10 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
     })
   }
 
-  /** F10: reprint the last sale of this terminal (audited). */
+  /** F10: reprint the last sale of this caja (audited). */
   const reimprimir = async () => {
     try {
-      const v = await ultimaVenta(db, actor.terminalId)
+      const v = await ultimaVenta(db, actor.cajaId)
       if (!v) return toast.info('Todavía no hay ventas para reimprimir')
       await registrarReimpresion(db, actor, v)
       imprimirTicket(v.id, false, true)

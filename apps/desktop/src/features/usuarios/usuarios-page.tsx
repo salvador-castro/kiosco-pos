@@ -5,6 +5,7 @@ import {
   pinResetSchema,
   ROL_LABEL,
   ROLES,
+  ROLES_TODAS_LAS_SEDES,
   usuarioAltaSchema,
   usuarioEdicionSchema,
   type Rol,
@@ -12,7 +13,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { KeyRound, Pencil, Plus, UserCheck, UserX } from 'lucide-react'
 import { useState } from 'react'
-import { Controller, useForm, useWatch } from 'react-hook-form'
+import { Controller, useForm, useWatch, type Resolver } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { Campo } from '@/components/campo'
@@ -45,6 +46,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { db } from '@/db/client'
+import { listarSedes } from '@/db/repos/sedes'
 import {
   actualizarUsuario,
   crearUsuario,
@@ -70,6 +72,9 @@ export function UsuariosPage() {
   const [dialogo, setDialogo] = useState<Dialogo>(null)
   const queryClient = useQueryClient()
   const usuarios = useQuery({ queryKey: ['usuarios'], queryFn: () => listarUsuarios(db) })
+  const sedes = useQuery({ queryKey: ['sedes'], queryFn: () => listarSedes(db) })
+  const nombreSede = (id: string) => sedes.data?.find((s) => s.id === id)?.nombre ?? '¿?'
+  const soyAdmin = useSesion((s) => s.perfil?.rol) === 'admin'
 
   const refrescar = () => {
     void queryClient.invalidateQueries({ queryKey: ['usuarios'] })
@@ -106,6 +111,7 @@ export function UsuariosPage() {
               <TableRow>
                 <TableHead>Nombre</TableHead>
                 <TableHead>Rol</TableHead>
+                <TableHead>Sedes</TableHead>
                 <TableHead>Estado</TableHead>
                 <TableHead className="text-right">Acciones</TableHead>
               </TableRow>
@@ -120,33 +126,44 @@ export function UsuariosPage() {
                     )}
                   </TableCell>
                   <TableCell>{ROL_LABEL[u.rol]}</TableCell>
+                  <TableCell className="text-sm text-muted-foreground">
+                    {ROLES_TODAS_LAS_SEDES.includes(u.rol)
+                      ? 'Todas'
+                      : u.sedes.map(nombreSede).join(', ') || '—'}
+                  </TableCell>
                   <TableCell>
                     {u.activo ? <Badge>Activo</Badge> : <Badge variant="secondary">Inactivo</Badge>}
                   </TableCell>
                   <TableCell className="space-x-1 text-right">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setDialogo({ tipo: 'editar', usuario: u })}
-                    >
-                      <Pencil /> Editar
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setDialogo({ tipo: 'pin', usuario: u })}
-                    >
-                      <KeyRound /> PIN
-                    </Button>
-                    {u.id !== actor.perfilId && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setDialogo({ tipo: 'activo', usuario: u })}
-                      >
-                        {u.activo ? <UserX /> : <UserCheck />}
-                        {u.activo ? 'Desactivar' : 'Reactivar'}
-                      </Button>
+                    {u.rol === 'admin' && !soyAdmin ? (
+                      <span className="text-xs text-muted-foreground">Solo un admin</span>
+                    ) : (
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setDialogo({ tipo: 'editar', usuario: u })}
+                        >
+                          <Pencil /> Editar
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setDialogo({ tipo: 'pin', usuario: u })}
+                        >
+                          <KeyRound /> PIN
+                        </Button>
+                        {u.id !== actor.perfilId && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setDialogo({ tipo: 'activo', usuario: u })}
+                          >
+                            {u.activo ? <UserX /> : <UserCheck />}
+                            {u.activo ? 'Desactivar' : 'Reactivar'}
+                          </Button>
+                        )}
+                      </>
                     )}
                   </TableCell>
                 </TableRow>
@@ -194,6 +211,14 @@ export function UsuariosPage() {
 
 const PIN_VACIO = { pin: '', pinConfirmacion: '' }
 
+interface FormUsuario {
+  nombre: string
+  rol: Rol
+  sedes: string[]
+  pin: string
+  pinConfirmacion: string
+}
+
 /** Alta (with PIN) or edición (PIN only when the new role needs a longer one). */
 function UsuarioDialog({
   usuario,
@@ -207,6 +232,9 @@ function UsuarioDialog({
   const actor = useActor()
   const sesion = useSesion()
   const esAlta = !usuario
+  const sedes = useQuery({ queryKey: ['sedes'], queryFn: () => listarSedes(db) })
+  // Only an admin gives (or keeps editing) the admin role.
+  const rolesPosibles = ROLES.filter((r) => r !== 'admin' || sesion.perfil?.rol === 'admin')
   const schema = esAlta
     ? usuarioAltaSchema
     : usuarioEdicionSchema
@@ -224,9 +252,17 @@ function UsuarioDialog({
     control,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<{ nombre: string; rol: Rol; pin: string; pinConfirmacion: string }>({
-    resolver: zodResolver(schema as typeof usuarioAltaSchema),
-    defaultValues: { nombre: usuario?.nombre ?? '', rol: usuario?.rol ?? 'cajero', ...PIN_VACIO },
+  } = useForm<FormUsuario>({
+    // Alta and edición schemas validate the same fields (sedes has a default in the schema,
+    // so its input type is optional: the form always sends it).
+    resolver: zodResolver(schema as typeof usuarioAltaSchema) as unknown as Resolver<FormUsuario>,
+    defaultValues: {
+      nombre: usuario?.nombre ?? '',
+      rol: usuario?.rol ?? 'cajero',
+      // A new user starts assigned to this caja's sede.
+      sedes: usuario ? usuario.sedes : [actor.sedeId],
+      ...PIN_VACIO,
+    },
   })
   const rol = useWatch({ control, name: 'rol' })
   const pidePin = esAlta || cambioRolRequierePin(usuario.rol, rol)
@@ -240,6 +276,7 @@ function UsuarioDialog({
         await actualizarUsuario(db, tauriPins, actor, usuario.id, {
           nombre: v.nombre,
           rol: v.rol,
+          sedes: v.sedes,
           ...(pidePin ? { pin: { pin: v.pin, pinConfirmacion: v.pinConfirmacion } } : {}),
         })
         if (usuario.id === sesion.perfil?.id) {
@@ -260,8 +297,8 @@ function UsuarioDialog({
         <DialogHeader>
           <DialogTitle>{esAlta ? 'Nuevo usuario' : `Editar a ${usuario.nombre}`}</DialogTitle>
           <DialogDescription>
-            Admin y encargado usan un PIN de 6 a 8 números; cajero, de 4 a 6. Sin repetidos ni
-            secuencias.
+            Admin, dueño y encargado usan un PIN de 6 a 8 números; cajero, de 4 a 6. Sin repetidos
+            ni secuencias. Admin y dueño entran en todas las sedes.
           </DialogDescription>
         </DialogHeader>
         <form id="usuario" noValidate onSubmit={(e) => void guardar(e)} className="space-y-4">
@@ -278,7 +315,7 @@ function UsuarioDialog({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {ROLES.map((r) => (
+                    {rolesPosibles.map((r) => (
                       <SelectItem key={r} value={r}>
                         {ROL_LABEL[r]}
                       </SelectItem>
@@ -288,6 +325,41 @@ function UsuarioDialog({
               )}
             />
           </Campo>
+          {!ROLES_TODAS_LAS_SEDES.includes(rol) && (
+            <Campo id="sedes" label="Sedes donde puede entrar" error={errors.sedes?.message}>
+              <Controller
+                control={control}
+                name="sedes"
+                render={({ field }) => (
+                  <div id="sedes" className="flex flex-wrap gap-1.5">
+                    {sedes.data
+                      ?.filter((s) => s.activa)
+                      .map((s) => {
+                        const marcada = field.value.includes(s.id)
+                        return (
+                          <Button
+                            key={s.id}
+                            type="button"
+                            size="sm"
+                            variant={marcada ? 'default' : 'outline'}
+                            aria-pressed={marcada}
+                            onClick={() =>
+                              field.onChange(
+                                marcada
+                                  ? field.value.filter((x) => x !== s.id)
+                                  : [...field.value, s.id],
+                              )
+                            }
+                          >
+                            {s.nombre}
+                          </Button>
+                        )
+                      })}
+                  </div>
+                )}
+              />
+            </Campo>
+          )}
           {pidePin && (
             <>
               {!esAlta && (

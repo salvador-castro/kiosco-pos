@@ -24,8 +24,8 @@ import { PantallaVenta } from './pantalla-venta'
 export function CajaPage() {
   const actor = useActor()
   const turno = useQuery({
-    queryKey: ['turno', actor.terminalId],
-    queryFn: () => turnoAbierto(db, actor.terminalId),
+    queryKey: ['turno', actor.cajaId],
+    queryFn: () => turnoAbierto(db, actor.cajaId),
   })
 
   if (turno.isPending) return null
@@ -143,7 +143,7 @@ function RecuperarCarrito() {
       }}
       onCerrar={() => {
         cerrar()
-        descartarCarritoRecuperable(db, actor.terminalId).catch((e: unknown) =>
+        descartarCarritoRecuperable(db, actor.cajaId).catch((e: unknown) =>
           toast.error(mensajeError(e)),
         )
       }}

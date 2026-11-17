@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { TriangleAlert } from 'lucide-react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { dbInfo, db } from '@/db/client'
-import { terminalLocal } from '@/db/repos/comercio'
+import { cajaLocal } from '@/db/repos/comercio'
 import { auditarCarritoHuerfano } from '@/db/repos/ventas'
 import { useCarrito } from '@/stores/carrito'
 import { useSesion } from '@/stores/sesion'
@@ -10,11 +10,11 @@ import { useSesion } from '@/stores/sesion'
 const isTauri = '__TAURI_INTERNALS__' in window
 
 /**
- * Root gate: the DB must be open and migrated; with no terminal row the app goes to the
+ * Root gate: the DB must be open and migrated; with no linked caja the app goes to the
  * first-run wizard, otherwise to the login.
  */
 export function Arranque() {
-  const terminal = useSesion((s) => s.terminal)
+  const caja = useSesion((s) => s.caja)
   const { pathname } = useLocation()
   const arranque = useQuery({
     queryKey: ['arranque'],
@@ -23,11 +23,13 @@ export function Arranque() {
         throw new Error('La app tiene que ejecutarse dentro de Tauri (pnpm dev:desktop).')
       await dbInfo()
       // Set before resolving, so the first successful render already sees it.
-      const terminal = await terminalLocal(db)
-      useSesion.getState().setTerminal(terminal)
+      const caja = await cajaLocal(db)
+      useSesion.getState().setCaja(caja)
       // A cart snapshot left by a crash / killed app is audited now, before anyone logs in.
-      if (terminal) {
-        useCarrito.setState({ recuperable: await auditarCarritoHuerfano(db, terminal.id) })
+      if (caja) {
+        useCarrito.setState({
+          recuperable: await auditarCarritoHuerfano(db, { cajaId: caja.id, sedeId: caja.sede.id }),
+        })
       }
       return true
     },
@@ -38,8 +40,8 @@ export function Arranque() {
   if (arranque.isPending) return null
   if (arranque.isError) return <ErrorArranque error={String(arranque.error)} />
 
-  if (!terminal && pathname !== '/setup') return <Navigate to="/setup" replace />
-  if (terminal && (pathname === '/' || pathname === '/setup')) {
+  if (!caja && pathname !== '/setup') return <Navigate to="/setup" replace />
+  if (caja && (pathname === '/' || pathname === '/setup')) {
     return <Navigate to="/login" replace />
   }
   return <Outlet />

@@ -98,6 +98,10 @@ describe('aFormulario', () => {
       updatedAt: '',
       deletedAt: null,
       version: 1,
+      creadoPor: null,
+      revisionPendiente: false,
+      porSede: [],
+      creadoPorNombre: null,
     } satisfies ProductoDetalle
     const f = aFormulario(detalle)
     expect(f).toMatchObject({

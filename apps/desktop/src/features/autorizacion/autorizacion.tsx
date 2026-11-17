@@ -17,11 +17,12 @@ import { useSolicitud } from './solicitud'
 /** Mount once, inside the logged-in layout. */
 export function AutorizacionEncargadoDialog() {
   const solicitud = useSolicitud((s) => s.solicitud)
-  const terminal = useSesion((s) => s.terminal)
+  const caja = useSesion((s) => s.caja)
+  const sedeId = caja?.sede.id ?? ''
   const encargados = useQuery({
-    queryKey: ['perfiles', 'autorizan'],
-    queryFn: () => perfilesActivos(db, ROLES_AUTORIZAN),
-    enabled: !!solicitud,
+    queryKey: ['perfiles', 'autorizan', sedeId],
+    queryFn: () => perfilesActivos(db, sedeId, ROLES_AUTORIZAN),
+    enabled: !!solicitud && !!caja,
   })
 
   return (
@@ -33,13 +34,13 @@ export function AutorizacionEncargadoDialog() {
           </DialogTitle>
           <DialogDescription>{solicitud?.motivo}</DialogDescription>
         </DialogHeader>
-        {solicitud && terminal && encargados.data && (
+        {solicitud && caja && encargados.data && (
           <SelectorPerfil
             key={solicitud.motivo}
-            terminalId={terminal.id}
+            cajaId={caja.id}
             perfiles={encargados.data}
             intentar={(perfilId, pin) =>
-              autorizarEncargado(db, tauriPins, { terminalId: terminal.id, perfilId, pin })
+              autorizarEncargado(db, tauriPins, { cajaId: caja.id, sedeId, perfilId, pin })
             }
             onOk={(perfil) => solicitud.resolver(perfil)}
             onCancelar={() => solicitud.resolver(null)}

@@ -1,6 +1,6 @@
 import { formatARS, formatCantidad } from '@kiosco/shared'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ClipboardCheck, Plus, Search } from 'lucide-react'
 import { useDeferredValue, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -30,11 +30,12 @@ import { listarCategorias } from '@/db/repos/catalogo'
 import {
   buscarPorCodigo,
   listarProductos,
+  listarPendientesRevision,
   setProductoActivo,
   type FiltroProductos,
   type ProductoFila,
 } from '@/db/repos/productos'
-import { useActor } from '@/hooks/use-actor'
+import { useActor, usePuede } from '@/hooks/use-actor'
 import { mensajeError } from '@/lib/errores'
 import { cn } from '@/lib/utils'
 import { NINGUNO } from './producto-form'
@@ -61,11 +62,19 @@ export function ProductosPage() {
     desde: pagina * POR_PAGINA,
   }
   const productos = useQuery({
-    queryKey: ['productos', filtro],
-    queryFn: () => listarProductos(db, filtro),
+    queryKey: ['productos', actor.sedeId, filtro],
+    queryFn: () => listarProductos(db, actor.sedeId, filtro),
     placeholderData: keepPreviousData,
   })
   const categorias = useQuery({ queryKey: ['categorias'], queryFn: () => listarCategorias(db) })
+
+  const puedeGeneral = usePuede('productos.precio_general')
+  const puedeRevisar = usePuede('productos.revisar')
+  const pendientes = useQuery({
+    queryKey: ['productos', 'pendientes'],
+    queryFn: () => listarPendientesRevision(db),
+    enabled: puedeRevisar,
+  })
 
   const activo = useMutation({
     mutationFn: (p: ProductoFila) => setProductoActivo(db, actor, p.id, !p.activo),
@@ -90,9 +99,17 @@ export function ProductosPage() {
       titulo="Productos"
       descripcion={`${total} producto${total === 1 ? '' : 's'}`}
       acciones={
-        <Button onClick={() => void navigate('/productos/nuevo')}>
-          <Plus /> Nuevo producto
-        </Button>
+        <>
+          {puedeRevisar && !!pendientes.data?.length && (
+            <Button variant="outline" onClick={() => void navigate('/productos/pendientes')}>
+              <ClipboardCheck /> Pendientes de revisión
+              <Badge variant="destructive">{pendientes.data.length}</Badge>
+            </Button>
+          )}
+          <Button onClick={() => void navigate('/productos/nuevo')}>
+            <Plus /> Nuevo producto
+          </Button>
+        </>
       }
     >
       <div className="flex flex-wrap gap-2">
@@ -165,7 +182,7 @@ export function ProductosPage() {
                 <TableHead>Categoría</TableHead>
                 <TableHead className="text-right">Precio</TableHead>
                 <TableHead className="text-right">Stock</TableHead>
-                <TableHead className="w-20 text-center">Activo</TableHead>
+                <TableHead className="w-24 text-center">Activo (todas)</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -174,11 +191,22 @@ export function ProductosPage() {
                 return (
                   <TableRow
                     key={p.id}
-                    className={cn('cursor-pointer', !p.activo && 'text-muted-foreground')}
+                    className={cn(
+                      'cursor-pointer',
+                      !(p.activo && p.habilitado) && 'text-muted-foreground',
+                    )}
                     onClick={() => void navigate(`/productos/${p.id}`)}
                   >
                     <TableCell>
-                      <div className="font-medium">{p.nombre}</div>
+                      <div className="flex items-center gap-2 font-medium">
+                        {p.nombre}
+                        {p.revisionPendiente && (
+                          <Badge variant="outline">Pendiente de revisión</Badge>
+                        )}
+                        {!p.habilitado && (
+                          <Badge variant="secondary">No se vende en esta sede</Badge>
+                        )}
+                      </div>
                       {p.codigos && (
                         <div className="font-mono text-xs text-muted-foreground">{p.codigos}</div>
                       )}
@@ -188,6 +216,11 @@ export function ProductosPage() {
                       {formatARS(p.precioVenta)}
                       {p.unidadVenta === 'kg' && (
                         <span className="text-xs text-muted-foreground"> /kg</span>
+                      )}
+                      {p.precioPropio && (
+                        <div className="text-xs text-muted-foreground">
+                          propio de la sede · general {formatARS(p.precioGeneral)}
+                        </div>
                       )}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
@@ -202,7 +235,13 @@ export function ProductosPage() {
                     <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
                       <Switch
                         checked={p.activo}
-                        aria-label={p.activo ? 'Desactivar' : 'Activar'}
+                        disabled={!puedeGeneral}
+                        title={
+                          puedeGeneral
+                            ? undefined
+                            : 'Activa o desactiva en todas las sedes: lo hace el dueño o el admin. Tu sede se maneja en "Por sede".'
+                        }
+                        aria-label={p.activo ? 'Desactivar en todas las sedes' : 'Activar'}
                         onCheckedChange={() => activo.mutate(p)}
                       />
                     </TableCell>

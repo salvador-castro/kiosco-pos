@@ -28,8 +28,13 @@ import { Switch } from '@/components/ui/switch'
 import { db } from '@/db/client'
 import { listarCategorias, listarProveedores } from '@/db/repos/catalogo'
 import { leerConfig } from '@/db/repos/config'
-import { actualizarProducto, crearProducto, obtenerProducto } from '@/db/repos/productos'
-import { useActor } from '@/hooks/use-actor'
+import {
+  actualizarProducto,
+  crearProducto,
+  obtenerProducto,
+  type ProductoDetalle,
+} from '@/db/repos/productos'
+import { useActor, usePuede } from '@/hooks/use-actor'
 import { mensajeError } from '@/lib/errores'
 import {
   aFormulario,
@@ -41,6 +46,7 @@ import {
   type ErroresForm,
   type ProductoForm,
 } from './producto-form'
+import { AvisoRevision, ValoresPorSede } from './por-sede'
 
 const UNIDAD_LABEL = { unidad: 'Por unidad', kg: 'Por kilo (pesable)' } as const
 const alicuotaLabel = (bps: number) => `${(bps / 100).toLocaleString('es-AR')}%`
@@ -50,9 +56,10 @@ export function ProductoPage() {
   const { id } = useParams()
   const [params] = useSearchParams()
   const esNuevo = !id
+  const actor = useActor()
   const detalle = useQuery({
-    queryKey: ['producto', id],
-    queryFn: () => obtenerProducto(db, id ?? ''),
+    queryKey: ['producto', id, actor.sedeId],
+    queryFn: () => obtenerProducto(db, id ?? '', actor.sedeId),
     enabled: !esNuevo,
   })
 
@@ -73,6 +80,7 @@ export function ProductoPage() {
       key={id ?? 'nuevo'}
       id={id}
       inicial={inicial}
+      detalle={detalle.data ?? null}
       stock={detalle.data ? formatCantidad(detalle.data.stock, detalle.data.unidadVenta) : null}
     />
   )
@@ -81,13 +89,21 @@ export function ProductoPage() {
 function FormularioProducto({
   id,
   inicial,
+  detalle,
   stock,
 }: {
   id: string | undefined
   inicial: ProductoForm
+  detalle: ProductoDetalle | null
   stock: string | null
 }) {
   const actor = useActor()
+  // Encargado: general values (price, cost, IVA, min stock, stock control, active) are
+  // read-only on existing products; their sede's values go in "Por sede". On a new
+  // product they set the price (it also becomes their sede's own price) but no cost.
+  const puedeGeneral = usePuede('productos.precio_general')
+  const bloqueaGenerales = !!id && !puedeGeneral
+  const ayudaGeneral = 'Lo cambian el dueño o el admin. El precio de tu sede está en «Por sede».'
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [f, setF] = useState(inicial)
@@ -167,7 +183,7 @@ function FormularioProducto({
   return (
     <Pagina
       titulo={id ? 'Editar producto' : 'Nuevo producto'}
-      descripcion={stock !== null ? `Stock actual: ${stock}` : undefined}
+      descripcion={stock !== null ? `Stock en esta sede: ${stock}` : undefined}
       acciones={
         <Button variant="ghost" onClick={() => void navigate('/productos')}>
           <ArrowLeft /> Volver
@@ -182,6 +198,11 @@ function FormularioProducto({
         }}
         className="grid gap-4 lg:grid-cols-[1fr_20rem]"
       >
+        {detalle && (
+          <div className="lg:col-span-2">
+            <AvisoRevision producto={detalle} />
+          </div>
+        )}
         <div className="space-y-4">
           <Card>
             <CardHeader>
@@ -250,7 +271,7 @@ function FormularioProducto({
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Precio</CardTitle>
+              <CardTitle className="text-base">Precio general</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-3">
@@ -258,11 +279,13 @@ function FormularioProducto({
                   id="costo"
                   label={`Costo${f.unidadVenta === 'kg' ? ' por kg' : ''}`}
                   error={errores.costo}
+                  ayuda={puedeGeneral ? undefined : 'Lo carga el dueño o el admin'}
                 >
                   <Input
                     id="costo"
                     inputMode="decimal"
                     placeholder="0"
+                    disabled={!puedeGeneral}
                     value={f.costo}
                     onChange={(e) => setCosto(e.target.value)}
                   />
@@ -277,7 +300,7 @@ function FormularioProducto({
                     id="margen"
                     inputMode="decimal"
                     value={f.margen}
-                    disabled={!f.costo.trim()}
+                    disabled={!f.costo.trim() || !puedeGeneral}
                     onChange={(e) => setMargen(e.target.value)}
                   />
                 </Campo>
@@ -285,19 +308,30 @@ function FormularioProducto({
                   id="precio"
                   label={`Precio de venta${f.unidadVenta === 'kg' ? ' por kg' : ''}`}
                   error={errores.precio}
-                  ayuda={redondeo.paso ? `Redondeo a $${redondeo.paso / 100}` : 'IVA incluido'}
+                  ayuda={
+                    bloqueaGenerales
+                      ? ayudaGeneral
+                      : redondeo.paso
+                        ? `Redondeo a $${redondeo.paso / 100}`
+                        : 'IVA incluido'
+                  }
                 >
                   <Input
                     id="precio"
                     inputMode="decimal"
                     className="font-semibold"
+                    disabled={bloqueaGenerales}
                     value={f.precio}
                     onChange={(e) => setPrecio(e.target.value)}
                   />
                 </Campo>
               </div>
               <Campo id="iva" label="Alícuota de IVA" className="sm:w-48">
-                <Select value={f.alicuotaIvaBps} onValueChange={(v) => set('alicuotaIvaBps', v)}>
+                <Select
+                  value={f.alicuotaIvaBps}
+                  disabled={bloqueaGenerales}
+                  onValueChange={(v) => set('alicuotaIvaBps', v)}
+                >
                   <SelectTrigger id="iva" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
@@ -385,6 +419,7 @@ function FormularioProducto({
                 <Switch
                   id="controla"
                   checked={f.controlaStock}
+                  disabled={bloqueaGenerales}
                   onCheckedChange={(v) => set('controlaStock', v)}
                 />
               </div>
@@ -392,13 +427,18 @@ function FormularioProducto({
                 <>
                   <Campo
                     id="minimo"
-                    label={`Stock mínimo${f.unidadVenta === 'kg' ? ' (kg)' : ''}`}
+                    label={`Stock mínimo general${f.unidadVenta === 'kg' ? ' (kg)' : ''}`}
                     error={errores.stockMinimo}
-                    ayuda="Aparece en faltantes por debajo de este valor."
+                    ayuda={
+                      bloqueaGenerales
+                        ? ayudaGeneral
+                        : 'Aparece en faltantes por debajo de este valor.'
+                    }
                   >
                     <Input
                       id="minimo"
                       inputMode="decimal"
+                      disabled={bloqueaGenerales}
                       value={f.stockMinimo}
                       onChange={(e) => set('stockMinimo', e.target.value)}
                     />
@@ -408,7 +448,7 @@ function FormularioProducto({
                       id="inicial"
                       label={`Stock inicial${f.unidadVenta === 'kg' ? ' (kg)' : ''}`}
                       error={errores.stockInicial}
-                      ayuda="Opcional. Queda como ajuste con motivo «stock inicial»."
+                      ayuda="Opcional, en esta sede. Queda como ajuste con motivo «stock inicial»."
                     >
                       <Input
                         id="inicial"
@@ -421,11 +461,18 @@ function FormularioProducto({
                 </>
               )}
               <div className="flex items-center justify-between gap-3 border-t pt-4">
-                <Label htmlFor="activo">Activo (se puede vender)</Label>
-                <Switch id="activo" checked={f.activo} onCheckedChange={(v) => set('activo', v)} />
+                <Label htmlFor="activo">Activo en todas las sedes</Label>
+                <Switch
+                  id="activo"
+                  checked={f.activo}
+                  disabled={bloqueaGenerales}
+                  onCheckedChange={(v) => set('activo', v)}
+                />
               </div>
             </CardContent>
           </Card>
+
+          {detalle && <ValoresPorSede producto={detalle} />}
 
           <Button type="submit" className="w-full" size="lg" disabled={guardando}>
             {guardando ? 'Guardando…' : 'Guardar'}

@@ -9,9 +9,11 @@ import { CierreVentana } from '@/features/caja/cierre-ventana'
 import { LoginPage } from '@/features/login/login-page'
 import { CategoriasPage } from '@/features/catalogo/categorias-page'
 import { ProveedoresPage } from '@/features/catalogo/proveedores-page'
+import { PendientesRevisionPage } from '@/features/productos/pendientes-page'
 import { ProductoPage } from '@/features/productos/producto-page'
 import { ProductosPage } from '@/features/productos/productos-page'
 import { ConPermiso } from '@/features/sesion/con-permiso'
+import { SedesPage } from '@/features/sedes/sedes-page'
 import { SesionLayout } from '@/features/sesion/sesion-layout'
 import { UsuariosPage } from '@/features/usuarios/usuarios-page'
 import { SetupPage } from '@/features/setup/setup-page'
@@ -43,9 +45,25 @@ const router = createHashRouter([
             element: <ConPermiso permiso="catalogo.abm">{r.element}</ConPermiso>,
           })),
           {
+            path: 'productos/pendientes',
+            element: (
+              <ConPermiso permiso="productos.revisar">
+                <PendientesRevisionPage />
+              </ConPermiso>
+            ),
+          },
+          {
+            path: 'sedes',
+            element: (
+              <ConPermiso permiso="sedes.gestionar">
+                <SedesPage />
+              </ConPermiso>
+            ),
+          },
+          {
             path: 'ajustes',
             element: (
-              <ConPermiso permiso="ajustes.caja">
+              <ConPermiso permiso="ajustes.impresora">
                 <AjustesPage />
               </ConPermiso>
             ),

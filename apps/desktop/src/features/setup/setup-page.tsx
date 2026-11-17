@@ -35,12 +35,19 @@ const PASOS: { titulo: string; descripcion: string; campos: CampoSetup[] }[] = [
     titulo: 'Comercio',
     descripcion:
       'El nombre que aparece en los tickets. Los datos fiscales (CUIT, condición frente al IVA, punto de venta) los configura el administrador más adelante, junto con ARCA.',
-    campos: ['comercio.nombre', 'comercio.domicilio'],
+    campos: ['comercio.nombre'],
+  },
+  {
+    titulo: 'Sede',
+    descripcion:
+      'El local donde está esta computadora. Después se pueden agregar más sedes. El código corto identifica los tickets de la sede (CAM-C03-000123).',
+    campos: ['sede.nombre', 'sede.codigo', 'sede.domicilio'],
   },
   {
     titulo: 'Caja',
-    descripcion: 'Identifica esta computadora. El número aparece en los tickets (T01-000123).',
-    campos: ['terminal.nombre', 'terminal.numero'],
+    descripcion:
+      'Esta computadora es una caja de la sede. El número aparece en los tickets (CAM-C03-000123).',
+    campos: ['caja.nombre', 'caja.numero'],
   },
   {
     titulo: 'Administrador',
@@ -53,14 +60,15 @@ export function SetupPage() {
   const [paso, setPaso] = useState(0)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const setTerminal = useSesion((s) => s.setTerminal)
+  const setCaja = useSesion((s) => s.setCaja)
 
   const form = useForm<DatosSetupInput, unknown, DatosSetup>({
     resolver: zodResolver(datosSetupSchema),
     mode: 'onTouched',
     defaultValues: {
-      comercio: { nombre: '', domicilio: '' },
-      terminal: { nombre: 'Caja 1', numero: 1 },
+      comercio: { nombre: '' },
+      sede: { nombre: '', codigo: '', domicilio: '' },
+      caja: { nombre: 'Caja 1', numero: 1 },
       admin: { nombre: '', pin: '', pinConfirmacion: '' },
     },
   })
@@ -83,7 +91,7 @@ export function SetupPage() {
     try {
       // The repository re-validates the raw input (it's the source of truth).
       const r = await crearComercioInicial(db, tauriPins, getValues())
-      setTerminal(r.terminal)
+      setCaja(r.caja)
       await queryClient.invalidateQueries()
       toast.success('Listo: ya podés ingresar con tu PIN')
       void navigate('/login', { replace: true })
@@ -144,39 +152,59 @@ export function SetupPage() {
                 >
                   <Input id="comercioNombre" autoFocus {...register('comercio.nombre')} />
                 </Campo>
-                <Campo
-                  id="domicilio"
-                  label="Domicilio (opcional)"
-                  error={error('comercio.domicilio')}
-                >
-                  <Input id="domicilio" {...register('comercio.domicilio')} />
-                </Campo>
               </>
             )}
 
             {paso === 1 && (
               <>
+                <div className="grid grid-cols-[1fr_8rem] gap-4">
+                  <Campo id="sedeNombre" label="Nombre de la sede" error={error('sede.nombre')}>
+                    <Input
+                      id="sedeNombre"
+                      autoFocus
+                      placeholder="Campus"
+                      {...register('sede.nombre')}
+                    />
+                  </Campo>
+                  <Campo id="sedeCodigo" label="Código" error={error('sede.codigo')}>
+                    <Input
+                      id="sedeCodigo"
+                      placeholder="CAM"
+                      maxLength={4}
+                      className="uppercase"
+                      {...register('sede.codigo')}
+                    />
+                  </Campo>
+                </div>
                 <Campo
-                  id="terminalNombre"
-                  label="Nombre de la caja"
-                  error={error('terminal.nombre')}
+                  id="sedeDomicilio"
+                  label="Domicilio (opcional)"
+                  error={error('sede.domicilio')}
                 >
-                  <Input id="terminalNombre" autoFocus {...register('terminal.nombre')} />
-                </Campo>
-                <Campo id="terminalNumero" label="Número" error={error('terminal.numero')}>
-                  <Input
-                    id="terminalNumero"
-                    type="number"
-                    min={1}
-                    max={99}
-                    className="w-24"
-                    {...register('terminal.numero')}
-                  />
+                  <Input id="sedeDomicilio" {...register('sede.domicilio')} />
                 </Campo>
               </>
             )}
 
             {paso === 2 && (
+              <>
+                <Campo id="cajaNombre" label="Nombre de la caja" error={error('caja.nombre')}>
+                  <Input id="cajaNombre" autoFocus {...register('caja.nombre')} />
+                </Campo>
+                <Campo id="cajaNumero" label="Número" error={error('caja.numero')}>
+                  <Input
+                    id="cajaNumero"
+                    type="number"
+                    min={1}
+                    max={99}
+                    className="w-24"
+                    {...register('caja.numero')}
+                  />
+                </Campo>
+              </>
+            )}
+
+            {paso === 3 && (
               <>
                 <Campo id="adminNombre" label="Tu nombre" error={error('admin.nombre')}>
                   <Input id="adminNombre" autoFocus {...register('admin.nombre')} />

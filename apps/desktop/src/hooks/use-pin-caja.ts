@@ -1,25 +1,22 @@
-import { puedeIntentarPin, type EstadoPinTerminal } from '@kiosco/shared'
+import { puedeIntentarPin, type EstadoPinCaja } from '@kiosco/shared'
 import { useCallback, useEffect, useState } from 'react'
 import { db } from '@/db/client'
-import { estadoPinTerminal, type ResultadoPin } from '@/db/repos/login'
+import { estadoPinCaja, type ResultadoPin } from '@/db/repos/login'
 
 /**
  * PIN attempt state shared by the login screen and the manager authorization dialog:
- * the per-terminal lock (with a live countdown) and the message of the last attempt.
+ * the per-caja lock (with a live countdown) and the message of the last attempt.
  */
-export function usePinTerminal(
-  terminalId: string,
+export function usePinCaja(
+  cajaId: string,
   intentar: (perfilId: string, pin: string) => Promise<ResultadoPin>,
 ) {
-  const [estado, setEstado] = useState<EstadoPinTerminal | null>(null)
+  const [estado, setEstado] = useState<EstadoPinCaja | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const [mensaje, setMensaje] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
 
-  const refrescar = useCallback(
-    () => estadoPinTerminal(db, terminalId).then(setEstado),
-    [terminalId],
-  )
+  const refrescar = useCallback(() => estadoPinCaja(db, cajaId).then(setEstado), [cajaId])
 
   useEffect(() => {
     void refrescar()

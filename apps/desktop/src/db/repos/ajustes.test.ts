@@ -41,7 +41,7 @@ describe('guardarAjustes', () => {
       { clave: 'descuento_tope_bps', valor_anterior: '0', valor_nuevo: '500' },
       { clave: 'impresora', valor_anterior: 'null', valor_nuevo: '"EPSON TM-T20"' },
     ])
-    // descuento_tope_bps is comercio-wide (synced); impresora is per terminal.
+    // descuento_tope_bps is comercio-wide (synced); impresora is per caja.
     expect(contar('outbox', "tabla = 'config'")).toBe(1)
 
     // A key that wasn't stored yet (added after the wizard) is inserted.

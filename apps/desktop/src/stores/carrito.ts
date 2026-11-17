@@ -26,10 +26,11 @@ export const useCarrito = create<CarritoState>()(() => ({
   recuperable: null,
 }))
 
-function terminalId(): string {
-  const t = useSesion.getState().terminal
-  if (!t) throw new Error('Sin terminal')
-  return t.id
+/** This PC's caja and sede (the cart always belongs to it). */
+function ubicacion(): { cajaId: string; sedeId: string } {
+  const c = useSesion.getState().caja
+  if (!c) throw new Error('Sin caja vinculada')
+  return { cajaId: c.id, sedeId: c.sede.id }
 }
 
 /**
@@ -51,7 +52,7 @@ export async function actualizarCarrito(
     duenioId: carrito.items.length ? duenioId : null,
     seleccionId: seleccion,
   })
-  await guardarCarrito(db, { perfilId: duenioId, terminalId: terminalId() }, carrito)
+  await guardarCarrito(db, { perfilId: duenioId, ...ubicacion() }, carrito)
 }
 
 /** After a sale (the repository already cleared the snapshot). */
@@ -63,13 +64,7 @@ export function vaciarCarrito() {
 export async function cancelarCarrito(motivo: MotivoCancelacion, extra = {}) {
   const { carrito, duenioId } = useCarrito.getState()
   if (carrito.items.length === 0 || !duenioId) return vaciarCarrito()
-  await registrarVentaCancelada(
-    db,
-    { perfilId: duenioId, terminalId: terminalId() },
-    carrito,
-    motivo,
-    extra,
-  )
+  await registrarVentaCancelada(db, { perfilId: duenioId, ...ubicacion() }, carrito, motivo, extra)
   vaciarCarrito()
 }
 

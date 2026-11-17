@@ -56,7 +56,7 @@ export function PinPad({
   }
   const enviar = () => {
     const pin = valueRef.current
-    // Too short can't be valid: don't spend one of the terminal's attempts on it.
+    // Too short can't be valid: don't spend one of the caja's attempts on it.
     if (props.current.disabled || pin.length < props.current.minLength) return
     valueRef.current = ''
     setValue('')

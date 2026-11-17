@@ -4,11 +4,11 @@ import { useState } from 'react'
 import { PinPad } from '@/components/pin-pad'
 import { Button } from '@/components/ui/button'
 import type { PerfilSesion, ResultadoPin } from '@/db/repos/login'
-import { usePinTerminal } from '@/hooks/use-pin-terminal'
+import { usePinCaja } from '@/hooks/use-pin-caja'
 import { cn } from '@/lib/utils'
 
 interface SelectorPerfilProps {
-  terminalId: string
+  cajaId: string
   perfiles: PerfilSesion[]
   inicialId?: string | null
   intentar(perfilId: string, pin: string): Promise<ResultadoPin>
@@ -18,7 +18,7 @@ interface SelectorPerfilProps {
 
 /** User grid → PIN pad. Shared by the login screen and the authorization dialog. */
 export function SelectorPerfil({
-  terminalId,
+  cajaId,
   perfiles,
   inicialId,
   intentar,
@@ -30,10 +30,7 @@ export function SelectorPerfil({
       perfiles.find((p) => p.id === inicialId)?.id ??
       (perfiles.length === 1 ? (perfiles[0]?.id ?? null) : null),
   )
-  const { restanteMs, mensaje, enviando, enviar, limpiarMensaje } = usePinTerminal(
-    terminalId,
-    intentar,
-  )
+  const { restanteMs, mensaje, enviando, enviar, limpiarMensaje } = usePinCaja(cajaId, intentar)
   const seleccion = perfiles.find((p) => p.id === seleccionId) ?? null
 
   const elegir = (id: string | null) => {

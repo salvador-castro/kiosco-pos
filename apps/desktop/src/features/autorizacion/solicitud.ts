@@ -10,7 +10,7 @@ export const useSolicitud = create<{ solicitud: Solicitud | null }>()(() => ({ s
 
 /**
  * Asks for an encargado/admin PIN. Resolves with the authorizing perfil (its id goes to
- * `autorizado_por`) or null if cancelled. Shares the terminal PIN lock with the login.
+ * `autorizado_por`) or null if cancelled. Shares the caja's PIN lock with the login.
  */
 export function solicitarAutorizacion(motivo: string): Promise<PerfilSesion | null> {
   useSolicitud.getState().solicitud?.resolver(null)

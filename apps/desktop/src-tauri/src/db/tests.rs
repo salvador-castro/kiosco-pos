@@ -17,7 +17,7 @@ fn migrated() -> (tempfile::TempDir, Db) {
     (dir, db)
 }
 
-/// Minimal fixture: terminal + perfil + sesión abierta + producto.
+/// Minimal fixture: sede + caja + perfil + sesión abierta + producto.
 fn seed(db: &Db) {
     db.batch(&[
         stmt(
@@ -172,20 +172,22 @@ fn rejects_db_newer_than_app() {
 fn batch_is_atomic() {
     let (_dir, db) = migrated();
     seed(&db);
-    // Second statement violates the CHECK (total = subtotal - descuento): nothing persists.
-    let err = db.batch(&[
+    let venta = |id: &str, numero: i64, total: i64| {
         stmt(
-            "insert into ventas (id, terminal_id, sesion_id, perfil_id, numero, subtotal, total) values ('v1','t1','s1','p1',1,1000,1000)",
+            &format!(
+                "insert into ventas (id, sede_id, caja_id, sesion_id, perfil_id, numero, subtotal, total) values ('{id}','sd1','c1','s1','p1',{numero},1000,{total})"
+            ),
             vec![],
             Method::Run,
-        ),
-        stmt(
-            "insert into ventas (id, terminal_id, sesion_id, perfil_id, numero, subtotal, total) values ('v2','t1','s1','p1',2,1000,999)",
-            vec![],
-            Method::Run,
-        ),
-    ]);
-    assert!(err.is_err());
+        )
+    };
+    // The first statement is valid on its own (so the test fails for the right reason)...
+    db.batch(&[venta("v0", 9, 1000)]).unwrap();
+    db.query(&stmt("delete from ventas", vec![], Method::Run))
+        .unwrap();
+    // ...and the second violates the CHECK (total = subtotal - descuento): nothing persists.
+    let err = db.batch(&[venta("v1", 1, 1000), venta("v2", 2, 999)]);
+    assert!(err.unwrap_err().to_string().contains("CHECK"));
     let n = db
         .query(&stmt("select count(*) from ventas", vec![], Method::Get))
         .unwrap();

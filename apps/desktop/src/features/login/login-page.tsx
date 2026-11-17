@@ -12,14 +12,16 @@ import { alIniciarSesion } from '@/stores/carrito'
 import { useSesion } from '@/stores/sesion'
 
 export function LoginPage() {
-  const { terminal, perfil, ultimoPerfilId, iniciar } = useSesion()
+  const { caja, perfil, ultimoPerfilId, iniciar } = useSesion()
   const navigate = useNavigate()
+  const sedeId = caja?.sede.id ?? ''
   const perfiles = useQuery({
-    queryKey: ['perfiles', 'activos'],
-    queryFn: () => perfilesActivos(db),
+    queryKey: ['perfiles', 'activos', sedeId],
+    queryFn: () => perfilesActivos(db, sedeId),
+    enabled: !!caja,
   })
 
-  if (!terminal) return <Navigate to="/" replace />
+  if (!caja) return <Navigate to="/" replace />
   if (perfil) return <Navigate to="/caja" replace />
 
   return (
@@ -27,7 +29,9 @@ export function LoginPage() {
       <Card className="w-full max-w-lg">
         <CardHeader className="text-center">
           <CardTitle className="text-xl">{APP_NAME}</CardTitle>
-          <CardDescription>{terminal.nombre} · ¿Quién usa la caja?</CardDescription>
+          <CardDescription>
+            {caja.sede.nombre} · {caja.nombre} · ¿Quién usa la caja?
+          </CardDescription>
         </CardHeader>
         <CardContent>
           {perfiles.isError && (
@@ -37,11 +41,11 @@ export function LoginPage() {
           )}
           {perfiles.data && (
             <SelectorPerfil
-              terminalId={terminal.id}
+              cajaId={caja.id}
               perfiles={perfiles.data}
               inicialId={ultimoPerfilId}
               intentar={(perfilId, pin) =>
-                intentarLogin(db, tauriPins, { terminalId: terminal.id, perfilId, pin })
+                intentarLogin(db, tauriPins, { cajaId: caja.id, sedeId, perfilId, pin })
               }
               onOk={(p) => {
                 alIniciarSesion(p)
