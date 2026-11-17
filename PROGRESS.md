@@ -17,8 +17,18 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 **Próximo paso exacto:**
 
-1. **Bloque 5 (ticket ESC/POS):** el plan está presentado y espera el OK y las respuestas a sus dudas. No hay código empezado.
+1. **Bloque 5 (ticket ESC/POS):** plan aprobado el 17/11 con las decisiones de abajo. En curso, empezando por el encoder.
 2. Sigue sin confirmar el autobloqueo a los 10 min sin actividad (bloque 2).
+
+### Bloque 5: decisiones
+
+- **Impresión:** solo Windows RAW (spooler). En Linux/macOS un stub con error claro y la UI ofrece la vista previa del ticket. **Mejora futura:** CUPS en modo raw (`lp -o raw`) para probar con una térmica en Ubuntu/macOS.
+- **Cuándo imprimir:** configurable, "siempre" (default) o "preguntar".
+- **Ajustes (solo admin):** impresora, caja (tope de descuento, stock negativo, autobloqueo, redondeo) y balanza. Cada cambio queda en `eventos_seguridad` con valor anterior y nuevo.
+- **Cajón:** opción apagada por defecto; abre al cobrar con efectivo. La apertura manual sin venta pide PIN de encargado y queda como `cajon_abierto_manual`.
+- **Sin logo** en la Fase 1.
+- **Instalador:** WebView2 con `embedBootstrapper` silencioso (si falta, lo instala; necesita internet solo en ese caso). Alternativa para instalar sin conexión: `offlineInstaller` (~130 MB más en el instalador y en cada actualización). Probar el `.exe` en Windows 10.
+- **CI:** `cancel-in-progress: true` se mantiene (los builds cancelados por un push más nuevo no son fallas).
 
 ### Bloque 4: qué quedó hecho
 
