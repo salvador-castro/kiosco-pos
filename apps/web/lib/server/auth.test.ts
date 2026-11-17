@@ -91,6 +91,8 @@ describe('requirePermiso', () => {
   })
   it('admin sí', () => {
     expect(() => requirePermiso({ ...base, rol: 'admin' }, 'usuarios.gestionar')).not.toThrow()
+    expect(() => requirePermiso({ ...base, rol: 'duenio' }, 'usuarios.gestionar')).not.toThrow()
+    expect(() => requirePermiso({ ...base, rol: 'duenio' }, 'arca.configurar')).toThrow()
   })
 })
 

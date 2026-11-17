@@ -61,7 +61,7 @@ pnpm db:new <nombre>
 pnpm db:types
 ```
 
-**Limpiar el seed antes de producción:** `pnpm db:seed:clean` muestra qué se borraría del seed (comercio demo, Caja 1 y el cajero con PIN 4826) sin tocar nada. Con `pnpm db:seed:clean --confirm` lo borra en una transacción. Necesita `SUPABASE_DB_URL` en `.env.local` de la raíz (connection string de _Connect → Session pooler_). Si el comercio demo tiene otros perfiles vinculados (por ejemplo, tu admin), no lo borra y te avisa: en ese caso actualizá sus datos reales (razón social, CUIT) en vez de borrarlo.
+**Limpiar el seed antes de producción:** `pnpm db:seed:clean` muestra qué se borraría del seed (comercio demo, sede Medrano, Caja 1 y el cajero con PIN 4826) sin tocar nada. Con `pnpm db:seed:clean --confirm` lo borra en una transacción. Necesita `SUPABASE_DB_URL` en `.env.local` de la raíz (connection string de _Connect → Session pooler_). Si el comercio demo tiene otros perfiles vinculados (por ejemplo, tu admin), no lo borra y te avisa: en ese caso actualizá sus datos reales (razón social, CUIT) en vez de borrarlo.
 
 **Primer admin:** creá el usuario en _Authentication → Users_ y vinculalo a un perfil desde el SQL editor:
 

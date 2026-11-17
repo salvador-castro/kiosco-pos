@@ -5,7 +5,7 @@
 //   pnpm db:seed:clean --confirm  → deletes inside a single transaction
 //
 // Requires SUPABASE_DB_URL (root .env.local). The demo comercio is only deleted
-// when no other (non-seed) perfiles or terminales reference it.
+// when no other (non-seed) perfiles or cajas reference it.
 import postgres from 'postgres'
 import { limpiarSeed } from './limpiar-seed-core.mjs'
 

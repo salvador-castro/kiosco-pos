@@ -13,8 +13,26 @@ values (
 )
 on conflict (id) do nothing;
 
-insert into public.terminales (id, comercio_id, nombre)
-values ('0193a000-0000-7000-8000-000000000101', '0193a000-0000-7000-8000-000000000001', 'Caja 1')
+-- Sede Medrano (MED) con su Caja 1. En una base que ya tenía la caja antes de multi-sede,
+-- la migración la asignó a "Sede 1" (S01) y estos inserts no la tocan (on conflict).
+insert into public.sedes (id, comercio_id, nombre, codigo, domicilio)
+values (
+  '0193a000-0000-7000-8000-000000000301',
+  '0193a000-0000-7000-8000-000000000001',
+  'Medrano',
+  'MED',
+  'Av. Medrano 951, CABA'
+)
+on conflict (id) do nothing;
+
+insert into public.cajas (id, comercio_id, sede_id, nombre, numero)
+values (
+  '0193a000-0000-7000-8000-000000000101',
+  '0193a000-0000-7000-8000-000000000001',
+  '0193a000-0000-7000-8000-000000000301',
+  'Caja 1',
+  1
+)
 on conflict (id) do nothing;
 
 -- Cajero solo-PIN (PIN de prueba: 4826), hash bcrypt $2a$ de pgcrypto (lo valida el crate bcrypt de la app).
@@ -25,5 +43,15 @@ values (
   'Cajero Demo',
   'cajero',
   extensions.crypt('4826', extensions.gen_salt('bf', 10))
+)
+on conflict (id) do nothing;
+
+-- El cajero demo entra en la sede Medrano.
+insert into public.perfil_sedes (id, comercio_id, perfil_id, sede_id)
+values (
+  '0193a000-0000-7000-8000-000000000401',
+  '0193a000-0000-7000-8000-000000000001',
+  '0193a000-0000-7000-8000-000000000201',
+  '0193a000-0000-7000-8000-000000000301'
 )
 on conflict (id) do nothing;
