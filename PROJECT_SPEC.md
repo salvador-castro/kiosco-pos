@@ -89,8 +89,14 @@ Roles: **admin** (técnico: todo lo del dueño + ARCA, vincular/revincular PCs y
 | Cierre forzado de un turno ajeno (con PIN, auditado) | ✅ | ✅ | ✅ (sus sedes) | ❌ |
 | Anular venta / nota de crédito | ✅ | ✅ | ✅ | ❌ (PIN de encargado) |
 | Modificar precio en caja; autorizar F6 sobre el tope, F9, apertura manual del cajón y retiros | ✅ | ✅ | ✅ | ❌ (PIN de encargado) |
-| ABM productos / categorías / proveedores, `producto_sede` | ✅ | ✅ | ✅ (sus sedes) | ❌ |
-| Carga y ajuste de stock | ✅ | ✅ | ✅ (sus sedes) | ❌ |
+| Crear productos y editar datos descriptivos (nombre, códigos, categoría, proveedor, unidad); categorías y proveedores | ✅ | ✅ | ✅ | ❌ |
+| Precio, habilitación y stock mínimo **propios de una sede** (`productos.valores_sede`) | ✅ (cualquier sede) | ✅ (cualquier sede) | ✅ (solo sus sedes: siempre como valor propio) | ❌ |
+| Precio general, costo y margen (`productos.precio_general`) | ✅ | ✅ | ❌ | ❌ |
+| Revisar productos creados por encargados (`productos.revisar`) | ✅ | ✅ | ❌ | ❌ |
+| Ajustes y mermas de stock (motivo obligatorio) | ✅ | ✅ | ✅ (sus sedes) | ❌ |
+| Compras a proveedores y su reparto entre sedes (`compras.gestionar`) | ✅ | ✅ | ❌ | ❌ |
+| Envíos a sedes, desde una compra o manuales (`envios.gestionar`) | ✅ | ✅ | ❌ | ❌ |
+| Recibir envíos: confirmar cantidades (`envios.recibir`) | ✅ | ✅ | ✅ (sus sedes) | ❌ |
 | Actualización masiva de precios (precio general o sedes elegidas) | ✅ | ✅ | ❌ | ❌ |
 | Usuarios y asignación de sedes | ✅ | ✅ (no crea ni edita admins) | ❌ | ❌ |
 | Sedes y cajas | ✅ | ✅ | ❌ | ❌ |
@@ -156,14 +162,23 @@ Generá las migraciones SQL con **RLS habilitado en todas las tablas**, índices
 ### 6.2 Productos y precios
 - ABM con validación Zod. Catálogo a nivel comercio; por sede (`producto_sede`): habilitado, precio propio opcional y stock mínimo propio.
 - **Importación CSV** de productos (nombre, códigos, categoría, proveedor, costo, margen o precio, stock inicial) **en el panel web**, con previsualización y errores por fila. Exportación y Excel en la Fase 4.
+- **Costo único a nivel comercio** (no por sede); solo lo editan dueño y admin.
+- **Encargado y precios:** puede crear productos y editar los datos descriptivos. Si edita precio, habilitación o stock mínimo, se guarda **siempre como valor propio de su sede** (`producto_sede`), nunca el general.
+- **Producto creado por un encargado:** queda habilitado **solo en su sede**. El precio que carga se guarda como general (es obligatorio) y además como precio propio de su sede; en las demás sedes se crean filas "deshabilitado". Puede cargar stock inicial en su sede y venderlo en el momento (caso excepcional: lo normal es que la mercadería llegue por envío del dueño). Queda **pendiente de revisión**: dueño y admin tienen la vista "Productos pendientes de revisión" con la acción **revisar**, que lo marca como revisado y permite habilitarlo en otras sedes, ajustar el precio general y quitar el precio propio; la revisión queda como evento (`producto_revisado`).
 - Precio = costo × (1 + margen). Se puede editar cualquiera de los dos y se recalcula el otro, con redondeo configurable (a $10, $50, $100).
 - **Actualización masiva** (Admin y Dueño, desde la caja o el panel web): filtrar por categoría o proveedor → aplicar un % o un monto → elegir el **destino**: **precio general** (afecta a las sedes sin precio propio) o **sedes X e Y** (escribe el precio propio de esas sedes) → **previsualizar** antes/después → confirmar. **Nunca se pisa en silencio un precio propio de sede**: si el destino es el precio general, se muestran las sedes con precio propio y se ofrece aparte quitarlos. Se guarda en `historial_precios` con un `lote_id`; las cajas lo reciben en el próximo pull, con aviso por Realtime si están online.
 
 ### 6.3 Stock
-- Por **sede**. Ingreso de compras, ajustes con motivo obligatorio y registro de mermas.
+- Por **sede**. **No hay depósito central:** el dueño compra la mercadería y la distribuye directo a las sedes.
+- **Compras** (dueño/admin, `compras.gestionar`): proveedor, ítems, cantidades y costo; **actualizan el costo del producto** (costo único del comercio).
+- **Distribución** en la misma compra: cada ítem se reparte entre sedes (ej. 48 unidades → Medrano 20, Campus 28). La suma repartida debe igualar lo comprado, o quedar explícito un "sin asignar".
+- **Envíos** (`envios.gestionar`): al confirmar la compra se genera un envío por sede (tipo remito), con estado `pendiente` → `recibido`. También hay envíos manuales sin compra. A futuro, **transferencias entre sedes** con el mismo mecanismo.
+- **Recepción** (`envios.recibir`: encargado de la sede, dueño o admin): confirma las cantidades recibidas y **recién ahí entra el stock a la sede**. Las diferencias entre lo enviado y lo recibido quedan como evento y visibles para el dueño.
+- **Ajustes y mermas** (admin, dueño, encargado en sus sedes) con motivo obligatorio.
 - Alertas de stock mínimo (el de la sede, si está definido) y listado de faltantes para hacer el pedido.
 - **Stock negativo configurable en Ajustes:** `permitir` | `avisar` (default) | `bloquear`.
 - Historial de movimientos por producto y sede.
+- **Dónde va cada parte:** compras y envíos los hace el dueño desde cualquier lugar, así que encajan en el **panel web**; la **recepción** va en la **app de la caja**. La ubicación exacta de cada pantalla se define al planificar el bloque de stock.
 
 ### 6.4 Caja / turnos
 - **Varios turnos por día por caja, cada uno de un usuario** (por ejemplo 8–12, 12–17 y 17–22). Solo el dueño del turno vende en él.

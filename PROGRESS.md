@@ -19,9 +19,23 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 **Próximo paso exacto:**
 
-1. **Bloque 6 (multi-sede local y roles):** el plan detallado está presentado y espera el OK y las respuestas a sus dudas. No hay código empezado.
+1. **Bloque 6 (multi-sede local y roles), en curso en la rama `feat/multisede`:**
+   - ✅ `shared` (rol dueño, matriz de permisos completa con tests, reglas de sedes, `numeroTicket`) y migración local `0005_multisede` (verificada: estructura idéntica a `schema.ts` y test de Rust con datos v4 → v5).
+   - ⏳ Siguiente: repositorios (renombre a caja, sede/caja en cada operación, login por sede, usuarios con sedes, `producto_sede`, productos de encargado pendientes de revisión, Sedes y cajas, ajustes por permiso), UI y migración de Supabase. La app desktop no compila en la rama hasta terminar los repositorios.
+   - Al quedar todo en verde: merge a `main` con los commits por capa, versión 0.2.0 y prueba manual.
 2. Cada build a probar sube la versión con `pnpm version:desktop` (el último probado es 0.1.0; el bloque 6 cierra con 0.2.0).
 3. Sigue sin confirmar el autobloqueo a los 10 min sin actividad (bloque 2).
+
+### Bloque 6: decisiones (17/11)
+
+- Sin fila en `producto_sede` = habilitado con los valores generales.
+- Ticket `CAM-C03-000123`; el asistente pide el código de sede.
+- El ancho del papel va con "elegir impresora" (admin, dueño, encargado).
+- Revincular local ya, con las reglas que tendrá online (sin turno abierto, carrito vacío).
+- **Encargado y catálogo:** crea productos y edita datos descriptivos; precio, habilitación o stock mínimo que edite se guardan siempre como valores propios de su sede. Precio general, costo y margen: solo dueño y admin. El costo es único del comercio.
+- **Producto creado por un encargado:** habilitado solo en su sede (precio como general y como propio de su sede; filas "deshabilitado" en las demás), puede cargar stock inicial y venderlo; queda pendiente de revisión hasta que dueño/admin lo revise (evento `producto_revisado`).
+- **Stock (para el bloque S):** sin depósito central; compras con reparto entre sedes, envíos pendiente → recibido, recepción en la caja. Detalle en `PROJECT_SPEC.md` §6.3; permisos `compras.gestionar`, `envios.gestionar`, `envios.recibir` ya en `shared`.
+- **Rama:** el trabajo grande va en `feat/multisede`; merge a `main` cuando esté en verde.
 
 ### ⛔ Bloqueantes para producción
 
