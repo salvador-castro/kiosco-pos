@@ -1,66 +1,136 @@
 # Progreso — Kiosco POS
 
-Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo relevante entre fases). La especificación está en [`PROJECT_SPEC.md`](./PROJECT_SPEC.md).
+Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo relevante entre fases). La especificación está en [`PROJECT_SPEC.md`](./PROJECT_SPEC.md); las reglas para agentes, en [`CLAUDE.md`](./CLAUDE.md).
 
 | Fase                    | Estado                                   | Cierre     |
 | ----------------------- | ---------------------------------------- | ---------- |
 | 0 — Setup               | ✅ Completa                              | 17/11/2026 |
 | Ajustes pre-Fase 1      | ✅ Completos y verificados en maxiKiosco | 18/11/2026 |
-| 1 — MVP local (sin red) | ⏳ Plan pendiente de aprobación          | —          |
+| 1 — MVP local (sin red) | 🚧 En curso: 1 de 8 bloques              | —          |
 | 2 — Supabase + sync     | Pendiente                                | —          |
 | 3 — ARCA                | Pendiente                                | —          |
 | 4 — Extras              | Pendiente                                | —          |
 
-## Fase 0 — Setup ✅
+## ▶ Dónde quedamos (18/11/2026)
 
-- Monorepo `kiosco-pos` (pnpm + Turborepo, TS estricto, ESLint 9, Prettier). Repo privado `salvador-castro/kiosco-pos`.
-- `apps/desktop`: Tauri 2 + React 19 + Tailwind v4 + shadcn (neutral), plugin SQLite registrado, instalador NSIS en español.
-- `apps/web`: Next.js 16 (Cache Components, runtime Node por defecto) + shadcn, `GET /api/health`.
-- `packages/shared`: permisos `can()`, importes en centavos, márgenes en puntos básicos, redondeos, `toArcaImporte()`, UUID v7.
-- Supabase: migración del núcleo (`comercios`, `terminales`, `perfiles`) con RLS y seed de desarrollo.
-- CI: lint, typecheck y tests en Ubuntu; `.exe` en `windows-latest` (artefacto, y release en borrador con tag `v*`).
+**Punto limpio:** todo commiteado y pusheado en `main`, sin WIP. CI y build del `.exe` en verde (último commit verificado: `2b678c8`; después solo cambió un `if not exists` en una migración ya aplicada).
 
-## Ajustes pre-Fase 1 ✅
+**Próximo paso exacto: bloque 2 de la Fase 1, login por PIN offline y asistente de primer arranque.** No hay nada empezado de este bloque. Orden propuesto:
 
-- **Supabase CLI:** `db:push` ahora usa `--remote` (el CLI apunta al stack local por defecto). Se agregaron `db:push:seed` y `db:seed:clean`. README documentado (proyecto **maxiKiosco**, `SUPABASE_DB_PASSWORD`).
-- **Seguridad de la API:** `apps/web/lib/server/api.ts` con `apiRoute()` = `requireAuth` (JWT verificado con `getClaims` + perfil activo) + `requirePermiso` + validación Zod. `comercio_id` y `rol` salen **solo** de `perfiles`, y cualquier `comercio_id` en el body o la query se rechaza con 400. 18 tests. Endpoint de ejemplo: `GET /api/me`.
-- **Bloqueo de PIN:** política pura en `shared/pin.ts`: 5 fallos consecutivos **por terminal** → bloqueo de 5 min, que se duplica en bloqueos consecutivos (tope 60 min) y es resistente a atrasar el reloj. Eventos `pin_ok`, `pin_fallido` y `pin_bloqueo`. Migración `eventos_seguridad` (append-only; solo la leen admin y encargado). La persistencia en SQLite y la UI van en la Fase 1.
-- **Limpieza del seed:** `pnpm db:seed:clean` (modo prueba) y `--confirm` (en una transacción). Si el comercio demo tiene perfiles reales, no lo borra y avisa.
-- `PROGRESS.md` (este archivo).
-- **Keys nuevas de Supabase:** se pasó a `sb_publishable_…` / `sb_secret_…` (las legacy `anon`/`service_role` se deprecan en 2027). Variables renombradas: `SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (validada: tiene que empezar con `sb_secret_`).
-- **Grants explícitos** (`20261118100000_grants_api.sql`): maxiKiosco no daba `USAGE` sobre `public` a los roles de la API (42501). `service_role` tiene acceso total, incluidas las tablas futuras; `authenticated`, solo lo que otorga cada migración; `anon`, nada.
-- **Verificado contra maxiKiosco (18/11):** sesión real del admin (JWT ES256, verificado localmente con el JWKS) → `GET /api/me` 200 con su perfil, comercio y 12 permisos. Responden 401: sin token, con la publishable key, con la secret key, con la firma alterada y con un token mal formado. `?comercio_id=` → 400. Fix: un token mal formado hacía que `getClaims` lanzara una excepción y la API devolvía 500.
+1. **`shared`:**
+   - `validarCuit()` con dígito verificador, más tests.
+   - Funciones puras del login, que combinan `verificarBloqueo`, `registrarFallo` y `registrarExito` de `pin.ts`.
+2. **Rust (`apps/desktop/src-tauri`):** crate `bcrypt` con dos comandos:
+   - `pin_hash(pin) -> String`, con costo 10.
+   - `pin_verificar(perfil_id, pin) -> bool`: lee el hash de `perfiles`, así que el hash no viaja a la UI.
+
+   Test de compatibilidad con un hash `$2a$` generado por pgcrypto, que es el formato del seed de Supabase.
+
+3. **Repositorio TS (`apps/desktop/src/db/repos/`):**
+   - `crearComercioInicial()`: un único `db.batch` que inserta `comercio`, `terminal`, el perfil admin, `pin_estado`, la `config` por defecto y las filas de `outbox`.
+   - `intentarLogin(perfilId, pin, now)`: lee `pin_estado`, verifica el bloqueo, invoca `pin_verificar`, y en un `db.batch` actualiza `pin_estado` y registra el evento en `eventos_seguridad` y `outbox`.
+   - Tests con `createTestDb()` (`src/db/testing.ts`).
+4. **UI:**
+   - Agregar React Router (`/setup`, `/login`, `/caja` como placeholder). Va a `/setup` si la tabla `terminal` está vacía.
+   - Asistente de primer arranque: datos del comercio, terminal y admin con PIN de 6–8 dígitos más su confirmación.
+   - Login: grilla de usuarios activos, teclado numérico (también con teclado físico) y cuenta regresiva si la terminal está bloqueada.
+   - Sesión en Zustand. `Ctrl+L` bloquea, y hay autobloqueo por inactividad (`config.autobloqueo_min`, 10 por defecto).
+5. **Diálogo reutilizable "Autorización de encargado"** (PIN de un encargado o admin; devuelve `autorizado_por`). Lo van a usar F6, F9 y la anulación de ventas. Comparte el bloqueo por terminal.
+6. **Cierre del bloque:** commit `feat(desktop): login por PIN offline y asistente de primer arranque`, y actualizar esta tabla.
+
+Defaults de `config` a crear en el asistente:
+
+- `stock_negativo = 'avisar'`
+- `descuento_tope_bps = 0`
+- `autobloqueo_min = 10`
+- `redondeo_paso = 0`
+- `redondeo_modo = 'arriba'`
+- `impresora = null`
+- `ancho_ticket = 48`
+
+### Al retomar en otra máquina
+
+- [ ] `pnpm install`. Para la app desktop: Rust stable. En Ubuntu, además, las dependencias de sistema de Tauri: `libwebkit2gtk-4.1-dev`, `build-essential`, `libssl-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`.
+- [ ] Recrear los `.env.local` (no están en el repo): `apps/web/.env.local` (URL, publishable y secret key de maxiKiosco), `apps/desktop/.env.local` y, en la raíz, `.env.local` con `SUPABASE_DB_URL` si se va a usar `db:seed:clean`. Modelo: `.env.example`.
+- [ ] `pnpm exec supabase login` y `pnpm db:link --project-ref kxaygskhpuykrtysklim`. `supabase/.temp` no se versiona.
+- [ ] Verificar: `pnpm lint && pnpm typecheck && pnpm test`, y `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml`.
+- El `.exe` solo se buildea en Windows o en la CI (`Desktop (.exe)`). En macOS y Ubuntu, `pnpm dev:desktop` abre la app nativa. La base local queda en `~/Library/Application Support/ar.kiosco.pos/` (macOS) o `~/.local/share/ar.kiosco.pos/` (Linux).
 
 ### Pendientes del usuario
 
-- [x] Keys de Supabase en `apps/web/.env.local`.
-- [x] Migraciones `eventos_seguridad` y `grants_api` aplicadas en maxiKiosco.
-- [ ] Completar `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` en `apps/desktop/.env.local` (vacías; se necesitan recién en la Fase 2).
-- [ ] Aprobar el plan de la Fase 1.
+- [ ] Completar `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` en `apps/desktop/.env.local` (hacen falta recién en la Fase 2).
+- [ ] Averiguar el modelo y la conexión de la impresora del cliente (USB con driver, COM o red).
 
 ## Fase 1 — MVP local 🚧
 
-Plan aprobado el 18/11/2026 (decisiones en `PROJECT_SPEC.md`).
+Plan aprobado el 18/11/2026. Las decisiones están en `PROJECT_SPEC.md`.
 
-| Bloque                                                              | Estado       |
-| ------------------------------------------------------------------- | ------------ |
-| Capa SQLite (rusqlite + Drizzle, migraciones al iniciar con backup) | ✅           |
-| Login por PIN offline + asistente de primer arranque                | ⏳ siguiente |
-| ABM productos / categorías / proveedores                            | Pendiente    |
-| Pantalla de caja + cobro                                            | Pendiente    |
-| Ticket ESC/POS (Windows RAW)                                        | Pendiente    |
-| Stock (compras, ajustes, mermas, faltantes)                         | Pendiente    |
-| Turnos de caja + cierre Z                                           | Pendiente    |
-| Reporte "ítems quitados y ventas canceladas por cajero"             | Pendiente    |
+| #   | Bloque                                                              | Estado       |
+| --- | ------------------------------------------------------------------- | ------------ |
+| 1   | Capa SQLite (rusqlite + Drizzle, migraciones al iniciar con backup) | ✅           |
+| 2   | Login por PIN offline + asistente de primer arranque                | ⏳ siguiente |
+| 3   | ABM productos / categorías / proveedores                            | Pendiente    |
+| 4   | Pantalla de caja + cobro (diseño aprobado en el plan)               | Pendiente    |
+| 5   | Ticket ESC/POS (Windows RAW; COM y red después)                     | Pendiente    |
+| 6   | Stock (compras, ajustes, mermas, faltantes)                         | Pendiente    |
+| 7   | Turnos de caja + cierre Z                                           | Pendiente    |
+| 8   | Reporte "ítems quitados y ventas canceladas por cajero"             | Pendiente    |
 
-**Capa SQLite:**
+**Bloque 1, capa SQLite ✅**
 
-- Esquema local con 21 tablas y la vista `stock_actual`, sin `comercio_id`: lo agrega el servidor al sincronizar.
-- Runner de migraciones en Rust: copia de seguridad con `VACUUM INTO`, transacción por migración, verificación de claves foráneas y control con `user_version`.
-- `db_query` y `db_batch` atómico. 9 tests en Rust y 7 en Vitest.
-- Probado en la app real: migró `%APPDATA%\ar.kiosco.pos\kiosco.db` de v0 a v1 al arrancar.
-- `shared` suma cantidades en milésimas (`subtotalItem`, `parseCantidad`), el largo de PIN por rol (admin y encargado 6–8, cajero 4–6) y los tipos de evento de auditoría de caja.
-- Migración de Supabase `eventos_auditoria_caja` (tipos nuevos y `autorizado_por`), aplicada en maxiKiosco.
+- **Esquema local:** `apps/desktop/src/db/schema.ts`, con 21 tablas y la vista `stock_actual`. No lleva `comercio_id`: lo agrega el servidor al sincronizar. Migración `src-tauri/migrations/0000_inicial.sql`.
+- **Runner de migraciones (Rust)** en `src-tauri/src/db/`:
+  - Las migraciones se embeben en el binario con `build.rs`.
+  - Copia de seguridad con `VACUUM INTO` (se conservan 5).
+  - Una transacción por migración, con verificación de claves foráneas y control con `user_version`.
+  - Si la base es más nueva que la app, no la toca.
+- **Comandos:** `db_query`, `db_batch` (atómico) y `db_info`. Una consulta `get` sin filas devuelve `null`, y `db.transaction()` está deshabilitado.
+- **Tests:** 9 en Rust (también en la CI de Windows) y 7 en Vitest con better-sqlite3.
+- **Probado en la app real:** migró `%APPDATA%\ar.kiosco.pos\kiosco.db` de v0 a v1.
+- **`shared`:**
+  - Cantidades en milésimas (`subtotalItem`, `parseCantidad`, `formatCantidad`).
+  - `validarFormatoPin`: admin y encargado 6–8 dígitos, cajero 4–6; sin dígitos repetidos ni secuencias.
+  - Enums de dominio en `dominio.ts` y tipos de evento de auditoría.
+- **Supabase:** migración `eventos_auditoria_caja` (tipos nuevos y `autorizado_por`), aplicada en maxiKiosco.
+
+## Fase 0 — Setup ✅
+
+- Monorepo `kiosco-pos` (pnpm + Turborepo, TS estricto, ESLint 9, Prettier). Repo privado `salvador-castro/kiosco-pos`.
+- `apps/desktop`: Tauri 2 + React 19 + Tailwind v4 + shadcn (neutral), instalador NSIS en español.
+- `apps/web`: Next.js 16 (Cache Components, runtime Node por defecto) + shadcn, `GET /api/health`.
+- `packages/shared`: permisos `can()`, importes en centavos, márgenes en puntos básicos, redondeos, `toArcaImporte()`, UUID v7.
+- Supabase: migración del núcleo (`comercios`, `terminales`, `perfiles`) con RLS y seed de desarrollo.
+- CI: lint, typecheck y tests en Ubuntu. El `.exe` se genera en `windows-latest` (como artefacto, y como release en borrador con un tag `v*`).
+
+## Ajustes pre-Fase 1 ✅
+
+- **Supabase CLI:**
+  - `db:push` usa `--remote`, porque el CLI apunta al stack local por defecto.
+  - Scripts nuevos: `db:push:seed` y `db:seed:clean`.
+  - README: proyecto **maxiKiosco** y `SUPABASE_DB_PASSWORD`.
+- **Seguridad de la API:** `apps/web/lib/server/api.ts` con `apiRoute()`, que combina `requireAuth`, `requirePermiso` y la validación Zod.
+  - `requireAuth`: verifica el JWT con `getClaims` y exige un perfil activo.
+  - `comercio_id` y `rol` salen solo de `perfiles`; un `comercio_id` en el body o la query devuelve 400.
+  - 19 tests. Endpoint de ejemplo: `GET /api/me`.
+- **Bloqueo de PIN:** reglas en `shared/pin.ts`.
+  - 5 fallos seguidos por terminal bloquean 5 min; cada bloqueo seguido duplica el tiempo, hasta 60 min.
+  - Atrasar el reloj no desbloquea.
+  - Migración `eventos_seguridad`: no se edita y solo la leen admin y encargado.
+- **Limpieza del seed:** `pnpm db:seed:clean` muestra qué borraría; con `--confirm` lo borra en una sola transacción.
+- **Keys nuevas de Supabase:** `sb_publishable_…` / `sb_secret_…`. Variables: `SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` y `SUPABASE_SECRET_KEY` (tiene que empezar con `sb_secret_`).
+- **Grants explícitos** (`20261118100000_grants_api.sql`): maxiKiosco no daba `USAGE` sobre `public` a los roles de la API.
+- **Verificado contra maxiKiosco:** con una sesión real del admin, `GET /api/me` devuelve 200.
+  - Responden 401: sin token, con la publishable key, con la secret key, con la firma alterada y con un token mal formado.
+  - `?comercio_id=` devuelve 400.
+
+## Migraciones de Supabase aplicadas en maxiKiosco
+
+| Migración                                   | Contenido                                         |
+| ------------------------------------------- | ------------------------------------------------- |
+| `20261117000000_nucleo.sql`                 | comercios, terminales, perfiles, helpers, RLS     |
+| `20261118000000_eventos_seguridad.sql`      | eventos de seguridad append-only                  |
+| `20261118100000_grants_api.sql`             | grants explícitos para service_role/authenticated |
+| `20261119000000_eventos_auditoria_caja.sql` | tipos de auditoría de caja + `autorizado_por`     |
 
 ## Decisiones tomadas
 
@@ -68,8 +138,15 @@ Plan aprobado el 18/11/2026 (decisiones en `PROJECT_SPEC.md`).
 | ---------------------- | -------------------------------------------------------------------------------------------------- |
 | React / Tailwind       | React 19 + Tailwind v4 en todo el monorepo                                                         |
 | Importes               | Centavos enteros en todas las capas; los decimales solo en los requests a ARCA                     |
+| Cantidades             | Milésimas enteras; `subtotal = round(cantidad × precio / 1000)`; productos por `unidad` o `kg`     |
 | Porcentajes            | Puntos básicos (1% = 100)                                                                          |
 | TypeScript / ESLint    | TS 6.0 y ESLint 9 (typescript-eslint y eslint-config-next aún no soportan TS 7 / ESLint 10)        |
+| SQLite local           | rusqlite propio (una conexión, `db_batch` transaccional) en lugar de tauri-plugin-sql              |
 | Escrituras en Supabase | `authenticated` solo lee (RLS). Las escrituras pasan por la API con la secret key vía `apiRoute()` |
 | Supabase dev           | Proyecto remoto maxiKiosco (`kxaygskhpuykrtysklim`); producción será otro proyecto                 |
+| Login Fase 1           | PIN local para todos los roles; asistente de primer arranque. Supabase Auth en Fase 2              |
+| PIN                    | Admin/encargado 6–8 dígitos, cajero 4–6; sin repetidos ni secuencias                               |
 | Bloqueo de PIN         | Por terminal, 5 intentos, backoff exponencial de 5 a 60 min                                        |
+| Caja                   | F8 libre antes de cobrar; F6 (sobre el tope) y F9 piden PIN de encargado; todo queda auditado      |
+| Stock negativo         | Configurable: permitir / avisar (default) / bloquear                                               |
+| Impresora              | Windows RAW en la Fase 1; COM y red cuando se confirme el modelo                                   |
