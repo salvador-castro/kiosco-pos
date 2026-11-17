@@ -28,6 +28,9 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 ### Bloque 2: qué quedó hecho
 
+- **Fix (17/11):** el teclado físico del `PinPad` perdía dígitos al tipear rápido (listener con el valor de un render anterior), así que un PIN correcto daba "incorrecto". Ahora el valor vive en un ref y `onSubmit(pin)` lo recibe directo.
+- **Reset de PIN en dev:** `pnpm --filter @kiosco/desktop pin:reset` lista los perfiles sin cambiar nada; con `--confirm` pide el PIN nuevo sin eco, lo valida por rol, hace backup en `backups/`, y en una transacción guarda el hash (bcryptjs, verificado por Rust), agrega la fila de outbox y desbloquea la terminal. `--perfil <id|nombre>` y `--db <ruta>` opcionales.
+
 - **`shared`:** `validarCuit()` (prefijo + dígito verificador), `resolverIntentoPin()` / `puedeIntentarPin()` sobre las reglas de bloqueo, `formatRestante()` y `ROL_LABEL`.
 - **Rust (`src-tauri/src/pin.rs`):** crate `bcrypt`, comandos `pin_hash` (costo 10) y `pin_verificar(perfil_id, pin)`, que lee el hash de `perfiles` (solo activos y no borrados) y devuelve un booleano. Test con un vector `$2a$` de crypt_blowfish, la implementación que usa pgcrypto.
 - **Repositorios (`apps/desktop/src/db/repos/`):**
