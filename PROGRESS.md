@@ -54,16 +54,16 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 Plan aprobado el 18/11/2026. Las decisiones están en `PROJECT_SPEC.md`.
 
-| #   | Bloque                                                              | Estado    |
-| --- | ------------------------------------------------------------------- | --------- |
-| 1   | Capa SQLite (rusqlite + Drizzle, migraciones al iniciar con backup) | ✅        |
-| 2   | Login por PIN offline + asistente de primer arranque                | ✅        |
-| 3   | ABM productos / categorías / proveedores                            | Pendiente |
-| 4   | Pantalla de caja + cobro (diseño aprobado en el plan)               | Pendiente |
-| 5   | Ticket ESC/POS (Windows RAW; COM y red después)                     | Pendiente |
-| 6   | Stock (compras, ajustes, mermas, faltantes)                         | Pendiente |
-| 7   | Turnos de caja + cierre Z                                           | Pendiente |
-| 8   | Reporte "ítems quitados y ventas canceladas por cajero"             | Pendiente |
+| #   | Bloque                                                              | Estado       |
+| --- | ------------------------------------------------------------------- | ------------ |
+| 1   | Capa SQLite (rusqlite + Drizzle, migraciones al iniciar con backup) | ✅           |
+| 2   | Login por PIN offline + asistente de primer arranque                | ✅           |
+| 3   | ABM productos / categorías / proveedores                            | ⏳ siguiente |
+| 4   | Pantalla de caja + cobro (diseño aprobado en el plan)               | Pendiente    |
+| 5   | Ticket ESC/POS (Windows RAW; COM y red después)                     | Pendiente    |
+| 6   | Stock (compras, ajustes, mermas, faltantes)                         | Pendiente    |
+| 7   | Turnos de caja + cierre Z                                           | Pendiente    |
+| 8   | Reporte "ítems quitados y ventas canceladas por cajero"             | Pendiente    |
 
 **Bloque 1, capa SQLite ✅**
 
