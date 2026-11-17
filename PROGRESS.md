@@ -6,47 +6,36 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 | ----------------------- | ---------------------------------------- | ---------- |
 | 0 — Setup               | ✅ Completa                              | 17/11/2026 |
 | Ajustes pre-Fase 1      | ✅ Completos y verificados en maxiKiosco | 18/11/2026 |
-| 1 — MVP local (sin red) | 🚧 En curso: 1 de 8 bloques              | —          |
+| 1 — MVP local (sin red) | 🚧 En curso: bloque 2 sin prueba manual  | —          |
 | 2 — Supabase + sync     | Pendiente                                | —          |
 | 3 — ARCA                | Pendiente                                | —          |
 | 4 — Extras              | Pendiente                                | —          |
 
-## ▶ Dónde quedamos (18/11/2026)
+## ▶ Dónde quedamos (17/11/2026, Ubuntu)
 
-**Punto limpio:** todo commiteado y pusheado en `main`, sin WIP. CI y build del `.exe` en verde (último commit verificado: `2b678c8`; después solo cambió un `if not exists` en una migración ya aplicada).
+**Bloque 2 de la Fase 1 implementado y con tests; falta la prueba manual en la app** (`pnpm dev:desktop`). Todo commiteado y pusheado en `main`.
 
-**Próximo paso exacto: bloque 2 de la Fase 1, login por PIN offline y asistente de primer arranque.** No hay nada empezado de este bloque. Orden propuesto:
+**Próximo paso exacto:**
 
-1. **`shared`:**
-   - `validarCuit()` con dígito verificador, más tests.
-   - Funciones puras del login, que combinan `verificarBloqueo`, `registrarFallo` y `registrarExito` de `pin.ts`.
-2. **Rust (`apps/desktop/src-tauri`):** crate `bcrypt` con dos comandos:
-   - `pin_hash(pin) -> String`, con costo 10.
-   - `pin_verificar(perfil_id, pin) -> bool`: lee el hash de `perfiles`, así que el hash no viaja a la UI.
+1. **Probar el bloque 2 en la app real** (no se pudo hacer desde el agente) y corregir lo que aparezca:
+   - Base vacía → asistente (comercio con CUIT válido, caja, admin con PIN de 6–8 dígitos) → login.
+   - Login con el PIN correcto; 5 PIN incorrectos → cuenta regresiva de 5 min (cambiar de usuario no la resetea).
+   - `Ctrl+L` y el botón "Bloquear" vuelven al login con el último usuario preseleccionado. Autobloqueo a los 10 min sin actividad.
+   - En `/caja`, "Probar autorización de encargado": acepta el PIN de admin/encargado y comparte el bloqueo con el login.
+   - Verificar en la CI que el `.exe` siga buildeando (crate `bcrypt` nuevo).
+2. Marcar el bloque 2 como ✅ y presentar el plan del **bloque 3: ABM de productos, categorías y proveedores**. Va a necesitar el ABM de usuarios (alta de encargados y cajeros con PIN) o dejarlo para un bloque aparte: decidirlo en el plan.
 
-   Test de compatibilidad con un hash `$2a$` generado por pgcrypto, que es el formato del seed de Supabase.
+### Bloque 2: qué quedó hecho
 
-3. **Repositorio TS (`apps/desktop/src/db/repos/`):**
-   - `crearComercioInicial()`: un único `db.batch` que inserta `comercio`, `terminal`, el perfil admin, `pin_estado`, la `config` por defecto y las filas de `outbox`.
-   - `intentarLogin(perfilId, pin, now)`: lee `pin_estado`, verifica el bloqueo, invoca `pin_verificar`, y en un `db.batch` actualiza `pin_estado` y registra el evento en `eventos_seguridad` y `outbox`.
-   - Tests con `createTestDb()` (`src/db/testing.ts`).
-4. **UI:**
-   - Agregar React Router (`/setup`, `/login`, `/caja` como placeholder). Va a `/setup` si la tabla `terminal` está vacía.
-   - Asistente de primer arranque: datos del comercio, terminal y admin con PIN de 6–8 dígitos más su confirmación.
-   - Login: grilla de usuarios activos, teclado numérico (también con teclado físico) y cuenta regresiva si la terminal está bloqueada.
-   - Sesión en Zustand. `Ctrl+L` bloquea, y hay autobloqueo por inactividad (`config.autobloqueo_min`, 10 por defecto).
-5. **Diálogo reutilizable "Autorización de encargado"** (PIN de un encargado o admin; devuelve `autorizado_por`). Lo van a usar F6, F9 y la anulación de ventas. Comparte el bloqueo por terminal.
-6. **Cierre del bloque:** commit `feat(desktop): login por PIN offline y asistente de primer arranque`, y actualizar esta tabla.
-
-Defaults de `config` a crear en el asistente:
-
-- `stock_negativo = 'avisar'`
-- `descuento_tope_bps = 0`
-- `autobloqueo_min = 10`
-- `redondeo_paso = 0`
-- `redondeo_modo = 'arriba'`
-- `impresora = null`
-- `ancho_ticket = 48`
+- **`shared`:** `validarCuit()` (prefijo + dígito verificador), `resolverIntentoPin()` / `puedeIntentarPin()` sobre las reglas de bloqueo, `formatRestante()` y `ROL_LABEL`.
+- **Rust (`src-tauri/src/pin.rs`):** crate `bcrypt`, comandos `pin_hash` (costo 10) y `pin_verificar(perfil_id, pin)`, que lee el hash de `perfiles` (solo activos y no borrados) y devuelve un booleano. Test con un vector `$2a$` de crypt_blowfish, la implementación que usa pgcrypto.
+- **Repositorios (`apps/desktop/src/db/repos/`):**
+  - `crearComercioInicial()`: un `db.batch` con comercio, terminal, admin, `pin_estado`, `config` por defecto y outbox (payload con nombres de columna SQL). Un doble envío falla por la PK de `config`.
+  - `intentarLogin()` y `autorizarEncargado()`: mismo contador por terminal, serializados (`enSerie`), con `eventos_seguridad` + outbox en el mismo batch. `detalle.motivo` = `login` | `autorizacion`.
+  - `config.valor` es JSON NOT NULL: un `null` se guarda como `'null'` (`valorConfigSql`).
+  - El hashing se inyecta (`PinService`); en los tests, `fakePins()`.
+- **UI:** React Router (hash) con `/setup`, `/login` y `/caja` (placeholder con el diagnóstico), TanStack Query, sesión en Zustand (solo en memoria), `PinPad` con teclado físico, asistente de 3 pasos con React Hook Form + Zod (`datosSetupSchema`, compartido con el repositorio) y el diálogo `solicitarAutorizacion(motivo)` → perfil o `null`.
+- **Seed de Supabase:** el cajero demo pasó de PIN 1234 (secuencia, inválido) a **4826**, con un test en `shared` que valida los PINs del seed. En maxiKiosco la fila ya existente conserva el hash de 1234 (el seed usa `on conflict do nothing`): se corrige con `db:seed:clean --confirm` + `db:push:seed`, o recién al sincronizar en la Fase 2.
 
 ### Al retomar en otra máquina
 
@@ -65,16 +54,16 @@ Defaults de `config` a crear en el asistente:
 
 Plan aprobado el 18/11/2026. Las decisiones están en `PROJECT_SPEC.md`.
 
-| #   | Bloque                                                              | Estado       |
-| --- | ------------------------------------------------------------------- | ------------ |
-| 1   | Capa SQLite (rusqlite + Drizzle, migraciones al iniciar con backup) | ✅           |
-| 2   | Login por PIN offline + asistente de primer arranque                | ⏳ siguiente |
-| 3   | ABM productos / categorías / proveedores                            | Pendiente    |
-| 4   | Pantalla de caja + cobro (diseño aprobado en el plan)               | Pendiente    |
-| 5   | Ticket ESC/POS (Windows RAW; COM y red después)                     | Pendiente    |
-| 6   | Stock (compras, ajustes, mermas, faltantes)                         | Pendiente    |
-| 7   | Turnos de caja + cierre Z                                           | Pendiente    |
-| 8   | Reporte "ítems quitados y ventas canceladas por cajero"             | Pendiente    |
+| #   | Bloque                                                              | Estado      |
+| --- | ------------------------------------------------------------------- | ----------- |
+| 1   | Capa SQLite (rusqlite + Drizzle, migraciones al iniciar con backup) | ✅          |
+| 2   | Login por PIN offline + asistente de primer arranque                | 🧪 a probar |
+| 3   | ABM productos / categorías / proveedores                            | Pendiente   |
+| 4   | Pantalla de caja + cobro (diseño aprobado en el plan)               | Pendiente   |
+| 5   | Ticket ESC/POS (Windows RAW; COM y red después)                     | Pendiente   |
+| 6   | Stock (compras, ajustes, mermas, faltantes)                         | Pendiente   |
+| 7   | Turnos de caja + cierre Z                                           | Pendiente   |
+| 8   | Reporte "ítems quitados y ventas canceladas por cajero"             | Pendiente   |
 
 **Bloque 1, capa SQLite ✅**
 
