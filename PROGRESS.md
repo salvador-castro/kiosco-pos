@@ -13,12 +13,21 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 ## ▶ Dónde quedamos (17/11/2026, Ubuntu)
 
-**Bloque 3 de la Fase 1 cerrado ✅:** el usuario probó usuarios, autorización de encargado, vista de cajero y carga de productos, y aplicó en maxiKiosco las migraciones `20261120000000` y `20261121000000`. Todo commiteado y pusheado en `main`.
+**Bloque 3 de la Fase 1 cerrado ✅:** el usuario probó usuarios, autorización de encargado, vista de cajero y carga de productos, y aplicó en maxiKiosco las migraciones `20261120000000` y `20261121000000` (`db push --password`). Todo commiteado y pusheado en `main`.
 
 **Próximo paso exacto:**
 
-1. **Bloque 4 (pantalla de caja + cobro):** el plan está presentado y espera el OK y las respuestas a sus dudas. No hay código empezado.
+1. **Bloque 4 (pantalla de caja + cobro):** plan aprobado el 17/11 con las decisiones de abajo. En curso, empezando por `shared`.
 2. Sigue sin confirmar el autobloqueo a los 10 min sin actividad (bloque 2).
+
+### Bloque 4: decisiones
+
+- **Turno:** apertura mínima en este bloque (cualquier rol), con usuario y monto inicial. Retiros y cierre Z en el bloque 7.
+- **Mismo producto escaneado otra vez:** suma a la línea existente; los productos por kg van siempre en línea nueva.
+- **Descuento (`F6`):** solo sobre el total, en % o $, con tope en % (`config.descuento_tope_bps`).
+- **Carrito al bloquear:** se conserva si vuelve el mismo usuario; si entra otro, `venta_cancelada` con motivo "cambio de usuario".
+- **Cierre de la app con carrito (antifraude):** snapshot JSON del carrito en SQLite en cada cambio; al iniciar, si hay snapshot, `venta_cancelada` con motivo "cierre inesperado" (usuario, ítems, total) y se ofrece recuperarlo; confirmación al cerrar la ventana (`onCloseRequested`) si hay ítems.
+- **Balanza:** EAN-13 con prefijos 20–29, formato configurable, desactivado por defecto.
 
 ### Bloque 3: qué quedó hecho
 
