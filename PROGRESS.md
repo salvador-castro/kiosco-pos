@@ -6,27 +6,19 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 | ----------------------- | ---------------------------------------- | ---------- |
 | 0 — Setup               | ✅ Completa                              | 17/11/2026 |
 | Ajustes pre-Fase 1      | ✅ Completos y verificados en maxiKiosco | 18/11/2026 |
-| 1 — MVP local (sin red) | 🚧 En curso: bloque 4 sin prueba manual  | —          |
+| 1 — MVP local (sin red) | 🚧 En curso: 4 de 9 bloques              | —          |
 | 2 — Supabase + sync     | Pendiente                                | —          |
 | 3 — ARCA                | Pendiente                                | —          |
 | 4 — Extras              | Pendiente                                | —          |
 
 ## ▶ Dónde quedamos (17/11/2026, Ubuntu)
 
-**Bloque 4 de la Fase 1 implementado y con tests; falta la prueba manual en la app** (Ubuntu, con lector). Todo commiteado y pusheado en `main`. El bloque 3 quedó cerrado ✅ (probado por el usuario; migraciones `20261120000000` y `20261121000000` aplicadas por el usuario con `db push --password`).
+**Bloque 4 de la Fase 1 cerrado ✅:** el usuario probó en Ubuntu con lector: turno, ventas, línea repetida, `3*código`, pago combinado, F6/F9 con PIN de encargado, F8, Esc, cierre con la X y `kill -9` con recuperación. Todo commiteado y pusheado en `main`.
 
 **Próximo paso exacto:**
 
-1. **Probar el bloque 4 en la app** (`pnpm dev:desktop`; al abrir aplica la migración local `0003_carrito_actual` con backup):
-   - Sin turno: pide el efectivo inicial. Con turno: pantalla de venta.
-   - Escanear el mismo producto 2 veces (suma en la línea), un producto por kg (pide el peso), `3*código`, buscar por nombre con ↑/↓ y Enter, y escaneos rápidos seguidos.
-   - `+`/`-`, `F4`, `F8` (queda `item_quitado`), `F9` como cajero (pide PIN de encargado) y como encargado (directo), `F6` por debajo y por encima del tope (con el tope por defecto 0%, todo descuento de un cajero pide PIN).
-   - `F2`: efectivo justo (F2, Enter, Enter), con vuelto, y pago combinado (por ejemplo, D + monto, después E). Revisar el número de venta y que el stock baje.
-   - Stock negativo con la política por defecto `avisar` (muestra aviso y deja vender).
-   - `Esc` con ítems (confirma y queda `venta_cancelada`).
-   - `Ctrl+L` con carrito: el mismo usuario lo conserva; otro usuario lo cancela ("cambio de usuario").
-   - Cerrar la ventana con ítems: pide confirmación ("cierre de la app"). Matar el proceso con ítems (`kill`): al volver a abrir se audita "cierre inesperado" y ofrece recuperar.
-2. Cerrar el bloque 4 (✅) y presentar el plan del **bloque 5: ticket ESC/POS**.
+1. **Bloque 5 (ticket ESC/POS):** el plan está presentado y espera el OK y las respuestas a sus dudas. No hay código empezado.
+2. Sigue sin confirmar el autobloqueo a los 10 min sin actividad (bloque 2).
 
 ### Bloque 4: qué quedó hecho
 
@@ -88,17 +80,17 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 Plan aprobado el 18/11/2026. Las decisiones están en `PROJECT_SPEC.md`.
 
-| #   | Bloque                                                              | Estado      |
-| --- | ------------------------------------------------------------------- | ----------- |
-| 1   | Capa SQLite (rusqlite + Drizzle, migraciones al iniciar con backup) | ✅          |
-| 2   | Login por PIN offline + asistente de primer arranque                | ✅          |
-| 3   | ABM productos / categorías / proveedores + usuarios                 | ✅          |
-| 4   | Pantalla de caja + cobro (+ EAN-13 de balanza, opcional y apagado)  | 🧪 a probar |
-| 5   | Ticket ESC/POS (Windows RAW; COM y red después)                     | Pendiente   |
-| 6   | Stock (compras, ajustes, mermas, faltantes)                         | Pendiente   |
-| 7   | Turnos de caja + cierre Z                                           | Pendiente   |
-| 8   | Reporte "ítems quitados y ventas canceladas por cajero"             | Pendiente   |
-| 9   | Importación CSV de productos (previsualización + errores por fila)  | Pendiente   |
+| #   | Bloque                                                              | Estado       |
+| --- | ------------------------------------------------------------------- | ------------ |
+| 1   | Capa SQLite (rusqlite + Drizzle, migraciones al iniciar con backup) | ✅           |
+| 2   | Login por PIN offline + asistente de primer arranque                | ✅           |
+| 3   | ABM productos / categorías / proveedores + usuarios                 | ✅           |
+| 4   | Pantalla de caja + cobro (+ EAN-13 de balanza, opcional y apagado)  | ✅           |
+| 5   | Ticket ESC/POS (Windows RAW; COM y red después)                     | ⏳ siguiente |
+| 6   | Stock (compras, ajustes, mermas, faltantes)                         | Pendiente    |
+| 7   | Turnos de caja + cierre Z                                           | Pendiente    |
+| 8   | Reporte "ítems quitados y ventas canceladas por cajero"             | Pendiente    |
+| 9   | Importación CSV de productos (previsualización + errores por fila)  | Pendiente    |
 
 **Bloque 1, capa SQLite ✅**
 
