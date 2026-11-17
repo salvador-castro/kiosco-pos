@@ -13,7 +13,7 @@ alter type public.tipo_evento_seguridad add value if not exists 'descuento_aplic
 
 -- Encargado/admin que autorizó con su PIN (null si no requirió autorización).
 alter table public.eventos_seguridad
-  add column autorizado_por uuid references public.perfiles (id) on delete set null;
+  add column if not exists autorizado_por uuid references public.perfiles (id) on delete set null;
 
-create index eventos_seguridad_perfil_idx
+create index if not exists eventos_seguridad_perfil_idx
   on public.eventos_seguridad (comercio_id, perfil_id, ocurrido_en desc);
