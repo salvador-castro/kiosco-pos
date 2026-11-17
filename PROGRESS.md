@@ -18,12 +18,13 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 **Próximo paso exacto:**
 
 1. **Probar el bloque 2 en la app real** (no se pudo hacer desde el agente) y corregir lo que aparezca:
-   - Base vacía → asistente (comercio con CUIT válido, caja, admin con PIN de 6–8 dígitos) → login.
+   - Base vacía → asistente (nombre del comercio, caja, admin con PIN de 6–8 dígitos) → login. Ya no pide CUIT ni condición frente al IVA.
    - Login con el PIN correcto; 5 PIN incorrectos → cuenta regresiva de 5 min (cambiar de usuario no la resetea).
    - `Ctrl+L` y el botón "Bloquear" vuelven al login con el último usuario preseleccionado. Autobloqueo a los 10 min sin actividad.
    - En `/caja`, "Probar autorización de encargado": acepta el PIN de admin/encargado y comparte el bloqueo con el login.
    - Verificar en la CI que el `.exe` siga buildeando (crate `bcrypt` nuevo).
-2. Marcar el bloque 2 como ✅ y presentar el plan del **bloque 3: ABM de productos, categorías y proveedores**. Va a necesitar el ABM de usuarios (alta de encargados y cajeros con PIN) o dejarlo para un bloque aparte: decidirlo en el plan.
+2. Aplicar en maxiKiosco la migración `20261120000000_comercio_fiscal_opcional.sql` con `pnpm db:push` (pendiente de OK del usuario).
+3. Marcar el bloque 2 como ✅ y presentar el plan del **bloque 3: ABM de productos, categorías y proveedores**. Va a necesitar el ABM de usuarios (alta de encargados y cajeros con PIN) o dejarlo para un bloque aparte: decidirlo en el plan.
 
 ### Bloque 2: qué quedó hecho
 
@@ -35,6 +36,7 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
   - `config.valor` es JSON NOT NULL: un `null` se guarda como `'null'` (`valorConfigSql`).
   - El hashing se inyecta (`PinService`); en los tests, `fakePins()`.
 - **UI:** React Router (hash) con `/setup`, `/login` y `/caja` (placeholder con el diagnóstico), TanStack Query, sesión en Zustand (solo en memoria), `PinPad` con teclado físico, asistente de 3 pasos con React Hook Form + Zod (`datosSetupSchema`, compartido con el repositorio) y el diálogo `solicitarAutorizacion(motivo)` → perfil o `null`.
+- **Datos fiscales fuera del asistente:** `comercio.cuit` y `condicion_iva` pasan a ser opcionales (migración local `0001_comercio_fiscal_opcional` y la de Supabase). `validarCuit()` queda en `shared` para la configuración fiscal.
 - **Seed de Supabase:** el cajero demo pasó de PIN 1234 (secuencia, inválido) a **4826**, con un test en `shared` que valida los PINs del seed. En maxiKiosco la fila ya existente conserva el hash de 1234 (el seed usa `on conflict do nothing`): se corrige con `db:seed:clean --confirm` + `db:push:seed`, o recién al sincronizar en la Fase 2.
 
 ### Al retomar en otra máquina
@@ -114,28 +116,30 @@ Plan aprobado el 18/11/2026. Las decisiones están en `PROJECT_SPEC.md`.
 
 ## Migraciones de Supabase aplicadas en maxiKiosco
 
-| Migración                                   | Contenido                                         |
-| ------------------------------------------- | ------------------------------------------------- |
-| `20261117000000_nucleo.sql`                 | comercios, terminales, perfiles, helpers, RLS     |
-| `20261118000000_eventos_seguridad.sql`      | eventos de seguridad append-only                  |
-| `20261118100000_grants_api.sql`             | grants explícitos para service_role/authenticated |
-| `20261119000000_eventos_auditoria_caja.sql` | tipos de auditoría de caja + `autorizado_por`     |
+| Migración                                     | Contenido                                         |
+| --------------------------------------------- | ------------------------------------------------- |
+| `20261117000000_nucleo.sql`                   | comercios, terminales, perfiles, helpers, RLS     |
+| `20261118000000_eventos_seguridad.sql`        | eventos de seguridad append-only                  |
+| `20261118100000_grants_api.sql`               | grants explícitos para service_role/authenticated |
+| `20261119000000_eventos_auditoria_caja.sql`   | tipos de auditoría de caja + `autorizado_por`     |
+| `20261120000000_comercio_fiscal_opcional.sql` | ⏳ sin aplicar: CUIT y condición IVA opcionales   |
 
 ## Decisiones tomadas
 
-| Tema                   | Decisión                                                                                           |
-| ---------------------- | -------------------------------------------------------------------------------------------------- |
-| React / Tailwind       | React 19 + Tailwind v4 en todo el monorepo                                                         |
-| Importes               | Centavos enteros en todas las capas; los decimales solo en los requests a ARCA                     |
-| Cantidades             | Milésimas enteras; `subtotal = round(cantidad × precio / 1000)`; productos por `unidad` o `kg`     |
-| Porcentajes            | Puntos básicos (1% = 100)                                                                          |
-| TypeScript / ESLint    | TS 6.0 y ESLint 9 (typescript-eslint y eslint-config-next aún no soportan TS 7 / ESLint 10)        |
-| SQLite local           | rusqlite propio (una conexión, `db_batch` transaccional) en lugar de tauri-plugin-sql              |
-| Escrituras en Supabase | `authenticated` solo lee (RLS). Las escrituras pasan por la API con la secret key vía `apiRoute()` |
-| Supabase dev           | Proyecto remoto maxiKiosco (`kxaygskhpuykrtysklim`); producción será otro proyecto                 |
-| Login Fase 1           | PIN local para todos los roles; asistente de primer arranque. Supabase Auth en Fase 2              |
-| PIN                    | Admin/encargado 6–8 dígitos, cajero 4–6; sin repetidos ni secuencias                               |
-| Bloqueo de PIN         | Por terminal, 5 intentos, backoff exponencial de 5 a 60 min                                        |
-| Caja                   | F8 libre antes de cobrar; F6 (sobre el tope) y F9 piden PIN de encargado; todo queda auditado      |
-| Stock negativo         | Configurable: permitir / avisar (default) / bloquear                                               |
-| Impresora              | Windows RAW en la Fase 1; COM y red cuando se confirme el modelo                                   |
+| Tema                   | Decisión                                                                                                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| React / Tailwind       | React 19 + Tailwind v4 en todo el monorepo                                                                                                                                            |
+| Importes               | Centavos enteros en todas las capas; los decimales solo en los requests a ARCA                                                                                                        |
+| Cantidades             | Milésimas enteras; `subtotal = round(cantidad × precio / 1000)`; productos por `unidad` o `kg`                                                                                        |
+| Porcentajes            | Puntos básicos (1% = 100)                                                                                                                                                             |
+| TypeScript / ESLint    | TS 6.0 y ESLint 9 (typescript-eslint y eslint-config-next aún no soportan TS 7 / ESLint 10)                                                                                           |
+| SQLite local           | rusqlite propio (una conexión, `db_batch` transaccional) en lugar de tauri-plugin-sql                                                                                                 |
+| Escrituras en Supabase | `authenticated` solo lee (RLS). Las escrituras pasan por la API con la secret key vía `apiRoute()`                                                                                    |
+| Supabase dev           | Proyecto remoto maxiKiosco (`kxaygskhpuykrtysklim`); producción será otro proyecto                                                                                                    |
+| Login Fase 1           | PIN local para todos los roles; asistente de primer arranque. Supabase Auth en Fase 2                                                                                                 |
+| PIN                    | Admin/encargado 6–8 dígitos, cajero 4–6; sin repetidos ni secuencias                                                                                                                  |
+| Bloqueo de PIN         | Por terminal, 5 intentos, backoff exponencial de 5 a 60 min                                                                                                                           |
+| Caja                   | F8 libre antes de cobrar; F6 (sobre el tope) y F9 piden PIN de encargado; todo queda auditado                                                                                         |
+| Stock negativo         | Configurable: permitir / avisar (default) / bloquear                                                                                                                                  |
+| Impresora              | Windows RAW en la Fase 1; COM y red cuando se confirme el modelo                                                                                                                      |
+| Datos fiscales         | El asistente no pide CUIT ni condición frente al IVA (varía según el cliente). Los configura el admin junto con ARCA en la Fase 3, que debe contemplar más condiciones (exento, etc.) |

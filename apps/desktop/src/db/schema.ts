@@ -56,15 +56,19 @@ export const comercio = sqliteTable(
   {
     id: id(),
     razonSocial: text('razon_social').notNull(),
-    cuit: text('cuit').notNull(),
-    condicionIva: text('condicion_iva', { enum: CONDICIONES_IVA }).notNull(),
+    /** Fiscal data is optional until the admin configures ARCA (varies per client). */
+    cuit: text('cuit'),
+    condicionIva: text('condicion_iva', { enum: CONDICIONES_IVA }),
     domicilio: text('domicilio'),
     inicioActividades: text('inicio_actividades'),
     puntoVenta: integer('punto_venta'),
     ...sincronizable,
   },
   (t) => [
-    check('comercio_cuit_chk', sql`length(${t.cuit}) = 11 and ${t.cuit} not glob '*[^0-9]*'`),
+    check(
+      'comercio_cuit_chk',
+      sql`${t.cuit} is null or (length(${t.cuit}) = 11 and ${t.cuit} not glob '*[^0-9]*')`,
+    ),
     enumCheck('comercio_condicion_iva_chk', 'condicion_iva', CONDICIONES_IVA),
   ],
 )

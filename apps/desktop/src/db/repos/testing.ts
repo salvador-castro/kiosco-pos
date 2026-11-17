@@ -22,12 +22,7 @@ export function fakePins(sqlite: Database.Database): PinService & { verificacion
 }
 
 export const DATOS_SETUP: DatosSetupInput = {
-  comercio: {
-    razonSocial: 'Kiosco Demo',
-    cuit: '20-11111111-2',
-    condicionIva: 'monotributo',
-    domicilio: '',
-  },
+  comercio: { nombre: 'Kiosco Demo', domicilio: '' },
   terminal: { nombre: 'Caja 1', numero: 1 },
   admin: { nombre: 'Diego', pin: '482613', pinConfirmacion: '482613' },
 }

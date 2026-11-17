@@ -1,9 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { CONDICIONES_IVA, PIN_LARGO, type CondicionIva } from '@kiosco/shared'
+import { PIN_LARGO } from '@kiosco/shared'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check } from 'lucide-react'
 import { useState } from 'react'
-import { Controller, useForm, type FieldPath } from 'react-hook-form'
+import { useForm, type FieldPath } from 'react-hook-form'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -17,13 +17,6 @@ import {
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { db } from '@/db/client'
 import {
   crearComercioInicial,
@@ -35,23 +28,14 @@ import { tauriPins } from '@/lib/pins'
 import { cn } from '@/lib/utils'
 import { useSesion } from '@/stores/sesion'
 
-const CONDICION_IVA_LABEL: Record<CondicionIva, string> = {
-  monotributo: 'Monotributo',
-  responsable_inscripto: 'Responsable Inscripto',
-}
-
 type CampoSetup = FieldPath<DatosSetupInput>
 
 const PASOS: { titulo: string; descripcion: string; campos: CampoSetup[] }[] = [
   {
     titulo: 'Comercio',
-    descripcion: 'Los datos fiscales del kiosco. Se usan en los tickets y, más adelante, en ARCA.',
-    campos: [
-      'comercio.razonSocial',
-      'comercio.cuit',
-      'comercio.condicionIva',
-      'comercio.domicilio',
-    ],
+    descripcion:
+      'El nombre que aparece en los tickets. Los datos fiscales (CUIT, condición frente al IVA, punto de venta) los configura el administrador más adelante, junto con ARCA.',
+    campos: ['comercio.nombre', 'comercio.domicilio'],
   },
   {
     titulo: 'Caja',
@@ -75,14 +59,13 @@ export function SetupPage() {
     resolver: zodResolver(datosSetupSchema),
     mode: 'onTouched',
     defaultValues: {
-      comercio: { razonSocial: '', cuit: '', condicionIva: 'monotributo', domicilio: '' },
+      comercio: { nombre: '', domicilio: '' },
       terminal: { nombre: 'Caja 1', numero: 1 },
       admin: { nombre: '', pin: '', pinConfirmacion: '' },
     },
   })
   const {
     register,
-    control,
     trigger,
     getValues,
     handleSubmit,
@@ -154,36 +137,12 @@ export function SetupPage() {
           <CardContent className="space-y-4">
             {paso === 0 && (
               <>
-                <Campo id="razonSocial" label="Razón social" error={error('comercio.razonSocial')}>
-                  <Input id="razonSocial" autoFocus {...register('comercio.razonSocial')} />
-                </Campo>
-                <Campo id="cuit" label="CUIT" error={error('comercio.cuit')}>
-                  <Input
-                    id="cuit"
-                    inputMode="numeric"
-                    placeholder="20-12345678-3"
-                    {...register('comercio.cuit')}
-                  />
-                </Campo>
-                <Campo id="condicionIva" label="Condición frente al IVA">
-                  <Controller
-                    control={control}
-                    name="comercio.condicionIva"
-                    render={({ field }) => (
-                      <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger id="condicionIva" className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {CONDICIONES_IVA.map((c) => (
-                            <SelectItem key={c} value={c}>
-                              {CONDICION_IVA_LABEL[c]}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                  />
+                <Campo
+                  id="comercioNombre"
+                  label="Nombre del comercio"
+                  error={error('comercio.nombre')}
+                >
+                  <Input id="comercioNombre" autoFocus {...register('comercio.nombre')} />
                 </Campo>
                 <Campo
                   id="domicilio"

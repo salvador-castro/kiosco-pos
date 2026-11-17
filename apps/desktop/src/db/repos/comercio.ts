@@ -1,11 +1,4 @@
-import {
-  CONDICIONES_IVA,
-  ESTADO_PIN_INICIAL,
-  newId,
-  normalizarCuit,
-  validarCuit,
-  validarFormatoPin,
-} from '@kiosco/shared'
+import { ESTADO_PIN_INICIAL, newId, validarFormatoPin } from '@kiosco/shared'
 import { isNull } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../proxy'
@@ -15,19 +8,15 @@ import { insertOutbox, iso, type PinService } from './comun'
 
 const texto = (max: number, msg: string) => z.string().trim().min(1, msg).max(max)
 
-/** First-run wizard data. Shared by the form (React Hook Form) and the repository. */
+/**
+ * First-run wizard data. Shared by the form (React Hook Form) and the repository.
+ * Fiscal data (CUIT, condición frente al IVA, punto de venta) is NOT asked here: it varies
+ * per client and the admin configures it later with ARCA.
+ */
 export const datosSetupSchema = z
   .object({
     comercio: z.object({
-      razonSocial: texto(120, 'Ingresá la razón social'),
-      cuit: z
-        .string()
-        .transform(normalizarCuit)
-        .superRefine((v, ctx) => {
-          const error = validarCuit(v)
-          if (error) ctx.addIssue({ code: 'custom', message: error })
-        }),
-      condicionIva: z.enum(CONDICIONES_IVA, 'Elegí la condición frente al IVA'),
+      nombre: texto(120, 'Ingresá el nombre del comercio'),
       domicilio: z
         .string()
         .trim()
@@ -93,9 +82,10 @@ export async function crearComercioInicial(
   const meta = { createdAt: ts, updatedAt: ts, deletedAt: null, version: 1 }
   const c = {
     id: newId(),
-    razonSocial: datos.comercio.razonSocial,
-    cuit: datos.comercio.cuit,
-    condicionIva: datos.comercio.condicionIva,
+    // Until ARCA is configured, the name shown on tickets is also the razón social.
+    razonSocial: datos.comercio.nombre,
+    cuit: null,
+    condicionIva: null,
     domicilio: datos.comercio.domicilio,
     inicioActividades: null,
     puntoVenta: null,

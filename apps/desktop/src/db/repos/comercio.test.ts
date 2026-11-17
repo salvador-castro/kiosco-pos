@@ -28,7 +28,13 @@ describe('crearComercioInicial', () => {
     expect(r.admin).toMatchObject({ nombre: 'Diego', rol: 'admin' })
 
     const c = sqlite.prepare('select * from comercio').get() as Record<string, unknown>
-    expect(c).toMatchObject({ cuit: '20111111112', domicilio: null, created_at: NOW.toISOString() })
+    expect(c).toMatchObject({
+      razon_social: 'Kiosco Demo',
+      cuit: null,
+      condicion_iva: null,
+      domicilio: null,
+      created_at: NOW.toISOString(),
+    })
     const p = sqlite.prepare('select * from perfiles').get() as Record<string, unknown>
     expect(p).toMatchObject({ rol: 'admin', pin_hash: 'fake:482613', activo: 1 })
     expect(sqlite.prepare('select * from pin_estado').get()).toMatchObject({
@@ -94,19 +100,39 @@ describe('crearComercioInicial', () => {
   })
 })
 
+describe('comercio: datos fiscales opcionales (migración 0001)', () => {
+  const insertar = (sqlite: ReturnType<typeof createTestDb>['sqlite'], cuit: string | null) =>
+    sqlite
+      .prepare("insert into comercio (id, razon_social, cuit) values (?, 'K', ?)")
+      .run(`c-${cuit}`, cuit)
+
+  it('acepta CUIT nulo o de 11 dígitos, y rechaza otro formato', () => {
+    const { sqlite } = createTestDb()
+    expect(() => insertar(sqlite, null)).not.toThrow()
+    expect(() => insertar(sqlite, '20111111112')).not.toThrow()
+    expect(() => insertar(sqlite, '2011111111')).toThrow(/CHECK/)
+    expect(() => insertar(sqlite, '20-11111111-2')).toThrow(/CHECK/)
+  })
+
+  it('la condición frente al IVA sigue restringida cuando se carga', () => {
+    const { sqlite } = createTestDb()
+    const sql = "insert into comercio (id, razon_social, condicion_iva) values ('c', 'K', ?)"
+    expect(() => sqlite.prepare(sql).run('cualquiera')).toThrow(/CHECK/)
+  })
+})
+
 describe('datosSetupSchema', () => {
   const errores = (input: unknown) =>
     datosSetupSchema.safeParse(input).error?.issues.map((i) => [i.path.join('.'), i.message])
 
-  it('acepta los datos válidos y normaliza CUIT y domicilio', () => {
+  it('no pide datos fiscales y normaliza el domicilio vacío', () => {
     const r = datosSetupSchema.parse(DATOS_SETUP)
-    expect(r.comercio.cuit).toBe('20111111112')
-    expect(r.comercio.domicilio).toBeNull()
+    expect(r.comercio).toEqual({ nombre: 'Kiosco Demo', domicilio: null })
   })
 
-  it('CUIT con dígito verificador incorrecto', () => {
-    const input = { ...DATOS_SETUP, comercio: { ...DATOS_SETUP.comercio, cuit: '20111111113' } }
-    expect(errores(input)).toEqual([['comercio.cuit', expect.stringMatching(/verificador/)]])
+  it('nombre del comercio obligatorio', () => {
+    const input = { ...DATOS_SETUP, comercio: { nombre: '  ', domicilio: '' } }
+    expect(errores(input)).toEqual([['comercio.nombre', 'Ingresá el nombre del comercio']])
   })
 
   it('PIN de admin corto, y confirmación distinta', () => {
