@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { useForm, type FieldPath } from 'react-hook-form'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
+import { Campo } from '@/components/campo'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -16,7 +17,6 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { db } from '@/db/client'
 import {
   crearComercioInicial,
@@ -226,30 +226,6 @@ export function SetupPage() {
           </CardFooter>
         </form>
       </Card>
-    </div>
-  )
-}
-
-function Campo({
-  id,
-  label,
-  error,
-  children,
-}: {
-  id: string
-  label: string
-  error?: string | undefined
-  children: React.ReactNode
-}) {
-  return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      {children}
-      {error && (
-        <p className="text-sm text-destructive" role="alert">
-          {error}
-        </p>
-      )}
     </div>
   )
 }

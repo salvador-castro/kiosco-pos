@@ -5,7 +5,13 @@ import { Toaster } from '@/components/ui/sonner'
 import { Arranque } from '@/features/arranque/arranque'
 import { CajaPage } from '@/features/caja/caja-page'
 import { LoginPage } from '@/features/login/login-page'
+import { CategoriasPage } from '@/features/catalogo/categorias-page'
+import { ProveedoresPage } from '@/features/catalogo/proveedores-page'
+import { ProductoPage } from '@/features/productos/producto-page'
+import { ProductosPage } from '@/features/productos/productos-page'
+import { ConPermiso } from '@/features/sesion/con-permiso'
 import { SesionLayout } from '@/features/sesion/sesion-layout'
+import { UsuariosPage } from '@/features/usuarios/usuarios-page'
 import { SetupPage } from '@/features/setup/setup-page'
 
 const queryClient = new QueryClient({
@@ -22,7 +28,27 @@ const router = createHashRouter([
       { path: 'login', element: <LoginPage /> },
       {
         element: <SesionLayout />,
-        children: [{ path: 'caja', element: <CajaPage /> }],
+        children: [
+          { path: 'caja', element: <CajaPage /> },
+          ...[
+            { path: 'productos', element: <ProductosPage /> },
+            { path: 'productos/nuevo', element: <ProductoPage /> },
+            { path: 'productos/:id', element: <ProductoPage /> },
+            { path: 'categorias', element: <CategoriasPage /> },
+            { path: 'proveedores', element: <ProveedoresPage /> },
+          ].map((r) => ({
+            ...r,
+            element: <ConPermiso permiso="catalogo.abm">{r.element}</ConPermiso>,
+          })),
+          {
+            path: 'usuarios',
+            element: (
+              <ConPermiso permiso="usuarios.gestionar">
+                <UsuariosPage />
+              </ConPermiso>
+            ),
+          },
+        ],
       },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
