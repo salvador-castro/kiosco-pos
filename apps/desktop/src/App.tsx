@@ -45,7 +45,7 @@ const router = createHashRouter([
           {
             path: 'ajustes',
             element: (
-              <ConPermiso permiso="ajustes.gestionar">
+              <ConPermiso permiso="ajustes.caja">
                 <AjustesPage />
               </ConPermiso>
             ),

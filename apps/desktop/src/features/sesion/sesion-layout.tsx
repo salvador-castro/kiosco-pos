@@ -34,7 +34,7 @@ const MENU: ItemMenu[] = [
   { to: '/categorias', label: 'Categorías', icono: Tags, permiso: 'catalogo.abm' },
   { to: '/proveedores', label: 'Proveedores', icono: Building2, permiso: 'catalogo.abm' },
   { to: '/usuarios', label: 'Usuarios', icono: Users, permiso: 'usuarios.gestionar' },
-  { to: '/ajustes', label: 'Ajustes', icono: Settings, permiso: 'ajustes.gestionar' },
+  { to: '/ajustes', label: 'Ajustes', icono: Settings, permiso: 'ajustes.caja' },
 ]
 
 /** Logged-in shell: header, side menu, Ctrl+L / inactivity lock and the authorization dialog. */

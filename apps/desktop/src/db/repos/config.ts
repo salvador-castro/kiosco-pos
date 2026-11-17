@@ -124,7 +124,7 @@ export type AjustesInput = z.input<typeof ajustesSchema>
  */
 export function guardarAjustes(db: Db, actor: Actor, input: AjustesInput, now = new Date()) {
   return enSerie(db, async () => {
-    await exigirPermiso(db, actor, 'ajustes.gestionar')
+    await exigirPermiso(db, actor, 'ajustes.caja')
     const nuevos = ajustesSchema.parse(input) as Partial<ConfigValores>
     const actuales = await leerConfig(db)
     const cambios = (Object.keys(nuevos) as ClaveConfig[]).filter(

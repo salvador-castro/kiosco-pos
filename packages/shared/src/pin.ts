@@ -19,6 +19,7 @@ export const PIN_BLOQUEO_MAX_MS = 60 * 60_000
 /** Allowed PIN length per role: admin/encargado need a stronger PIN. */
 export const PIN_LARGO: Record<Rol, { min: number; max: number }> = {
   admin: { min: 6, max: 8 },
+  duenio: { min: 6, max: 8 },
   encargado: { min: 6, max: 8 },
   cajero: { min: 4, max: 6 },
 }
@@ -68,6 +69,11 @@ export const TIPOS_EVENTO_SEGURIDAD = [
   'ajuste_modificado',
   'cajon_abierto_manual',
   'ticket_reimpreso',
+  // Multi-sede (detalle: caja/sede anterior y nueva; sedes anteriores y nuevas)
+  'caja_vinculada',
+  'usuario_sedes_cambiadas',
+  // Catalog: an encargado's product reviewed by a dueño/admin
+  'producto_revisado',
 ] as const
 
 export type TipoEventoSeguridad = (typeof TIPOS_EVENTO_SEGURIDAD)[number]

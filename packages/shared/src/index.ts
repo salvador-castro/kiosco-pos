@@ -8,6 +8,7 @@ export * from './importes'
 export * from './money'
 export * from './pin'
 export * from './roles'
+export * from './sedes'
 export * from './usuarios'
 export * from './venta'
 

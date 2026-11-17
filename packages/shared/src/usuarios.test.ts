@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   cambioRolRequierePin,
+  sedesParaRol,
+  usuarioEdicionSchema,
+  validarGestionSobreUsuario,
   pinResetSchema,
   usuarioAltaSchema,
   validarCambioUsuario,
@@ -15,7 +18,13 @@ describe('usuarioAltaSchema', () => {
     usuarioAltaSchema.safeParse(input).error?.issues.map((i) => [i.path.join('.'), i.message])
 
   it('el largo del PIN depende del rol', () => {
-    const cajeroOk = { nombre: 'Ana', rol: 'cajero', pin: '4826', pinConfirmacion: '4826' }
+    const cajeroOk = {
+      nombre: 'Ana',
+      rol: 'cajero',
+      sedes: ['s1'],
+      pin: '4826',
+      pinConfirmacion: '4826',
+    }
     expect(errores(cajeroOk)).toBeUndefined()
     expect(errores({ ...cajeroOk, rol: 'encargado' })).toEqual([
       ['pin', 'El PIN debe tener entre 6 y 8 dígitos'],
@@ -23,7 +32,7 @@ describe('usuarioAltaSchema', () => {
   })
 
   it('sin secuencias, y la confirmación tiene que coincidir', () => {
-    const base = { nombre: 'Ana', rol: 'cajero' }
+    const base = { nombre: 'Ana', rol: 'cajero', sedes: ['s1'] }
     expect(errores({ ...base, pin: '1234', pinConfirmacion: '1234' })?.[0]?.[0]).toBe('pin')
     expect(errores({ ...base, pin: '4826', pinConfirmacion: '4827' })).toEqual([
       ['pinConfirmacion', 'Los PIN no coinciden'],
@@ -58,5 +67,45 @@ describe('validarCambioUsuario', () => {
     expect(cambioRolRequierePin('cajero', 'admin')).toBe(true)
     expect(cambioRolRequierePin('encargado', 'admin')).toBe(false)
     expect(cambioRolRequierePin('admin', 'cajero')).toBe(false)
+  })
+})
+
+describe('sedes y gestión por rol', () => {
+  const errores = (schema: typeof usuarioAltaSchema | typeof usuarioEdicionSchema, v: unknown) =>
+    schema.safeParse(v).error?.issues.map((i) => [i.path.join('.'), i.message])
+
+  it('encargado y cajero necesitan al menos una sede; admin y dueño no', () => {
+    const pin = { pin: '730194', pinConfirmacion: '730194' }
+    expect(errores(usuarioAltaSchema, { nombre: 'E', rol: 'encargado', ...pin })).toEqual([
+      ['sedes', 'Asigná al menos una sede'],
+    ])
+    expect(errores(usuarioAltaSchema, { nombre: 'D', rol: 'duenio', ...pin })).toBeUndefined()
+    expect(errores(usuarioEdicionSchema, { nombre: 'C', rol: 'cajero', sedes: [] })).toEqual([
+      ['sedes', 'Asigná al menos una sede'],
+    ])
+  })
+
+  it('PIN del dueño: 6 a 8', () => {
+    const r = usuarioAltaSchema.safeParse({
+      nombre: 'D',
+      rol: 'duenio',
+      pin: '4826',
+      pinConfirmacion: '4826',
+    })
+    expect(r.error?.issues[0]?.message).toMatch(/entre 6 y 8/)
+  })
+
+  it('solo un admin gestiona admins', () => {
+    expect(validarGestionSobreUsuario('admin', 'admin', 'admin')).toBeNull()
+    expect(validarGestionSobreUsuario('duenio', 'cajero', 'encargado')).toBeNull()
+    expect(validarGestionSobreUsuario('duenio', null, 'duenio')).toBeNull()
+    expect(validarGestionSobreUsuario('duenio', 'admin', 'admin')).toMatch(/administrador/)
+    expect(validarGestionSobreUsuario('duenio', 'cajero', 'admin')).toMatch(/administrador/)
+    expect(validarGestionSobreUsuario('duenio', null, 'admin')).toMatch(/administrador/)
+  })
+
+  it('sedesParaRol: admin y dueño no guardan sedes; sin repetidos', () => {
+    expect(sedesParaRol('duenio', ['s1'])).toEqual([])
+    expect(sedesParaRol('cajero', ['s2', 's1', 's2'])).toEqual(['s1', 's2'])
   })
 })

@@ -1,30 +1,76 @@
 import { describe, expect, it } from 'vitest'
-import { can, permisosDe } from './roles'
+import { accedeASede, can, PERMISOS, permisosDe, ROLES, type Permiso, type Rol } from './roles'
 
-describe('can', () => {
-  it('cajero puede vender y abrir caja, pero no anular ni cambiar precios', () => {
-    const cajero = { rol: 'cajero' as const }
-    expect(can(cajero, 'venta.cobrar')).toBe(true)
-    expect(can(cajero, 'caja.abrir_cerrar')).toBe(true)
-    expect(can(cajero, 'venta.anular')).toBe(false)
-    expect(can(cajero, 'caja.modificar_precio')).toBe(false)
+/**
+ * The whole matrix (PROJECT_SPEC §4), written out on purpose: a permission change has to
+ * be a conscious edit here too.
+ */
+const MATRIZ: Record<Permiso, Record<Rol, boolean>> = {
+  'venta.cobrar': { admin: true, duenio: true, encargado: true, cajero: true },
+  'caja.abrir_cerrar': { admin: true, duenio: true, encargado: true, cajero: true },
+  'venta.anular': { admin: true, duenio: true, encargado: true, cajero: false },
+  'caja.modificar_precio': { admin: true, duenio: true, encargado: true, cajero: false },
+  'turno.cierre_forzado': { admin: true, duenio: true, encargado: true, cajero: false },
+  'catalogo.abm': { admin: true, duenio: true, encargado: true, cajero: false },
+  'productos.valores_sede': { admin: true, duenio: true, encargado: true, cajero: false },
+  'productos.precio_general': { admin: true, duenio: true, encargado: false, cajero: false },
+  'productos.revisar': { admin: true, duenio: true, encargado: false, cajero: false },
+  'stock.gestionar': { admin: true, duenio: true, encargado: true, cajero: false },
+  'compras.gestionar': { admin: true, duenio: true, encargado: false, cajero: false },
+  'envios.gestionar': { admin: true, duenio: true, encargado: false, cajero: false },
+  'envios.recibir': { admin: true, duenio: true, encargado: true, cajero: false },
+  'precios.actualizacion_masiva': { admin: true, duenio: true, encargado: false, cajero: false },
+  'usuarios.gestionar': { admin: true, duenio: true, encargado: false, cajero: false },
+  'sedes.gestionar': { admin: true, duenio: true, encargado: false, cajero: false },
+  'caja.vincular': { admin: true, duenio: false, encargado: false, cajero: false },
+  'ajustes.caja': { admin: true, duenio: true, encargado: false, cajero: false },
+  'ajustes.impresora': { admin: true, duenio: true, encargado: true, cajero: false },
+  'ajustes.avanzados': { admin: true, duenio: false, encargado: false, cajero: false },
+  'arca.configurar': { admin: true, duenio: false, encargado: false, cajero: false },
+  'reportes.ver': { admin: true, duenio: true, encargado: true, cajero: false },
+  'reportes.ver_costos': { admin: true, duenio: true, encargado: false, cajero: false },
+  'reportes.cierre_propio': { admin: true, duenio: true, encargado: true, cajero: true },
+  'panel.acceso': { admin: true, duenio: true, encargado: false, cajero: false },
+}
+
+describe('matriz de permisos', () => {
+  it('cubre exactamente los permisos definidos', () => {
+    expect(Object.keys(MATRIZ).sort()).toEqual(Object.keys(PERMISOS).sort())
   })
 
-  it('encargado no ve costos ni gestiona usuarios', () => {
-    const encargado = { rol: 'encargado' as const }
-    expect(can(encargado, 'venta.anular')).toBe(true)
-    expect(can(encargado, 'reportes.ver')).toBe(true)
-    expect(can(encargado, 'reportes.ver_costos')).toBe(false)
-    expect(can(encargado, 'usuarios.gestionar')).toBe(false)
-    expect(can(encargado, 'precios.actualizacion_masiva')).toBe(false)
+  it.each(Object.entries(MATRIZ).flatMap(([p, roles]) => ROLES.map((r) => [p, r, roles[r]])))(
+    '%s · %s → %s',
+    (permiso, rol, esperado) => {
+      expect(can({ rol: rol as Rol }, permiso as Permiso)).toBe(esperado)
+    },
+  )
+
+  it('admin tiene todos; el dueño todo menos lo técnico', () => {
+    expect(permisosDe('admin')).toHaveLength(Object.keys(PERMISOS).length)
+    expect(
+      (Object.keys(PERMISOS) as Permiso[]).filter((p) => !can({ rol: 'duenio' }, p)).sort(),
+    ).toEqual(['ajustes.avanzados', 'arca.configurar', 'caja.vincular'])
   })
 
-  it('admin tiene todos los permisos', () => {
-    expect(permisosDe('admin')).toHaveLength(13)
+  it('el encargado edita valores de su sede pero no el precio general ni el costo', () => {
+    const enc = { rol: 'encargado' as const }
+    expect(can(enc, 'catalogo.abm')).toBe(true)
+    expect(can(enc, 'productos.valores_sede')).toBe(true)
+    expect(can(enc, 'productos.precio_general')).toBe(false)
   })
 
   it('usuario inactivo o ausente no tiene permisos', () => {
     expect(can({ rol: 'admin', activo: false }, 'venta.cobrar')).toBe(false)
     expect(can(null, 'venta.cobrar')).toBe(false)
+  })
+})
+
+describe('accedeASede', () => {
+  it('admin y dueño entran en todas; encargado y cajero solo en las asignadas', () => {
+    expect(accedeASede({ rol: 'admin' }, 's2', [])).toBe(true)
+    expect(accedeASede({ rol: 'duenio' }, 's2', [])).toBe(true)
+    expect(accedeASede({ rol: 'encargado' }, 's2', ['s1'])).toBe(false)
+    expect(accedeASede({ rol: 'cajero' }, 's1', ['s1'])).toBe(true)
+    expect(accedeASede({ rol: 'cajero', activo: false }, 's1', ['s1'])).toBe(false)
   })
 })
