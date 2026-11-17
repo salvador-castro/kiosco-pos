@@ -75,11 +75,12 @@ values ('0193a000-0000-7000-8000-000000000001', '<uuid de auth.users>', 'Admin',
 - Todo importe se guarda en **centavos enteros**: `bigint` en Postgres, `INTEGER` en SQLite y `number` en TS. Solo se pasa a decimales al armar requests a ARCA (`toArcaImporte`).
 - Los porcentajes y márgenes se guardan en **puntos básicos** (1% = 100).
 - Las tablas sincronizables tienen `id` (UUID v7 generado en el cliente), `comercio_id`, `created_at`, `updated_at`, `deleted_at` y `version`. Un trigger mantiene `updated_at` y `version`.
-- **RLS** está habilitado en todas las tablas. `authenticated` solo lee lo de su comercio. Las escrituras privilegiadas pasan por la API de Vercel con `service_role`.
+- **Grants explícitos:** el proyecto no da permisos sobre `public` a los roles de la API por defecto. Cada migración que crea una tabla otorga lo que necesita `authenticated` (por ahora solo `SELECT`); `service_role` recibe acceso automático a las tablas nuevas (`20261118100000_grants_api.sql`).
+- **RLS** está habilitado en todas las tablas. `authenticated` solo lee lo de su comercio. Las escrituras privilegiadas pasan por la API de Vercel con la secret key.
 
 ## API (`apps/web`)
 
-La API usa `service_role`, que **saltea RLS**, así que cada endpoint se arma con `apiRoute()` (`apps/web/lib/server/api.ts`):
+La API usa la **secret key** (`SUPABASE_SECRET_KEY`, `sb_secret_…`), que corre como `service_role` y **saltea RLS**, así que cada endpoint se arma con `apiRoute()` (`apps/web/lib/server/api.ts`):
 
 ```ts
 export const POST = apiRoute(

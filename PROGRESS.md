@@ -2,14 +2,14 @@
 
 Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo relevante entre fases). La especificación está en [`PROJECT_SPEC.md`](./PROJECT_SPEC.md).
 
-| Fase                    | Estado                                                  | Cierre     |
-| ----------------------- | ------------------------------------------------------- | ---------- |
-| 0 — Setup               | ✅ Completa                                             | 17/11/2026 |
-| Ajustes pre-Fase 1      | ✅ Completos (falta aplicar la migración en maxiKiosco) | 18/11/2026 |
-| 1 — MVP local (sin red) | ⏳ Plan pendiente de aprobación                         | —          |
-| 2 — Supabase + sync     | Pendiente                                               | —          |
-| 3 — ARCA                | Pendiente                                               | —          |
-| 4 — Extras              | Pendiente                                               | —          |
+| Fase                    | Estado                                   | Cierre     |
+| ----------------------- | ---------------------------------------- | ---------- |
+| 0 — Setup               | ✅ Completa                              | 17/11/2026 |
+| Ajustes pre-Fase 1      | ✅ Completos y verificados en maxiKiosco | 18/11/2026 |
+| 1 — MVP local (sin red) | ⏳ Plan pendiente de aprobación          | —          |
+| 2 — Supabase + sync     | Pendiente                                | —          |
+| 3 — ARCA                | Pendiente                                | —          |
+| 4 — Extras              | Pendiente                                | —          |
 
 ## Fase 0 — Setup ✅
 
@@ -27,21 +27,25 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 - **Bloqueo de PIN:** política pura en `shared/pin.ts`: 5 fallos consecutivos **por terminal** → bloqueo de 5 min, que se duplica en bloqueos consecutivos (tope 60 min) y es resistente a atrasar el reloj. Eventos `pin_ok`, `pin_fallido` y `pin_bloqueo`. Migración `eventos_seguridad` (append-only; solo la leen admin y encargado). La persistencia en SQLite y la UI van en la Fase 1.
 - **Limpieza del seed:** `pnpm db:seed:clean` (modo prueba) y `--confirm` (en una transacción). Si el comercio demo tiene perfiles reales, no lo borra y avisa.
 - `PROGRESS.md` (este archivo).
+- **Keys nuevas de Supabase:** se pasó a `sb_publishable_…` / `sb_secret_…` (las legacy `anon`/`service_role` se deprecan en 2027). Variables renombradas: `SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (validada: tiene que empezar con `sb_secret_`).
+- **Grants explícitos** (`20261118100000_grants_api.sql`): maxiKiosco no daba `USAGE` sobre `public` a los roles de la API (42501). `service_role` tiene acceso total, incluidas las tablas futuras; `authenticated`, solo lo que otorga cada migración; `anon`, nada.
+- **Verificado contra maxiKiosco (18/11):** sesión real del admin (JWT ES256, verificado localmente con el JWKS) → `GET /api/me` 200 con su perfil, comercio y 12 permisos. Responden 401: sin token, con la publishable key, con la secret key, con la firma alterada y con un token mal formado. `?comercio_id=` → 400. Fix: un token mal formado hacía que `getClaims` lanzara una excepción y la API devolvía 500.
 
 ### Pendientes del usuario
 
-- [ ] Completar `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY` en `apps/web/.env.local` (hoy están vacías, así que `/api/me` con un token devuelve 500).
-- [ ] `pnpm db:push` para aplicar `20261118000000_eventos_seguridad.sql` en maxiKiosco.
+- [x] Keys de Supabase en `apps/web/.env.local`.
+- [x] Migraciones `eventos_seguridad` y `grants_api` aplicadas en maxiKiosco.
+- [ ] Completar `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` en `apps/desktop/.env.local` (vacías; se necesitan recién en la Fase 2).
 - [ ] Aprobar el plan de la Fase 1.
 
 ## Decisiones tomadas
 
-| Tema                   | Decisión                                                                                            |
-| ---------------------- | --------------------------------------------------------------------------------------------------- |
-| React / Tailwind       | React 19 + Tailwind v4 en todo el monorepo                                                          |
-| Importes               | Centavos enteros en todas las capas; los decimales solo en los requests a ARCA                      |
-| Porcentajes            | Puntos básicos (1% = 100)                                                                           |
-| TypeScript / ESLint    | TS 6.0 y ESLint 9 (typescript-eslint y eslint-config-next aún no soportan TS 7 / ESLint 10)         |
-| Escrituras en Supabase | `authenticated` solo lee (RLS). Las escrituras pasan por la API con `service_role` vía `apiRoute()` |
-| Supabase dev           | Proyecto remoto maxiKiosco (`kxaygskhpuykrtysklim`); producción será otro proyecto                  |
-| Bloqueo de PIN         | Por terminal, 5 intentos, backoff exponencial de 5 a 60 min                                         |
+| Tema                   | Decisión                                                                                           |
+| ---------------------- | -------------------------------------------------------------------------------------------------- |
+| React / Tailwind       | React 19 + Tailwind v4 en todo el monorepo                                                         |
+| Importes               | Centavos enteros en todas las capas; los decimales solo en los requests a ARCA                     |
+| Porcentajes            | Puntos básicos (1% = 100)                                                                          |
+| TypeScript / ESLint    | TS 6.0 y ESLint 9 (typescript-eslint y eslint-config-next aún no soportan TS 7 / ESLint 10)        |
+| Escrituras en Supabase | `authenticated` solo lee (RLS). Las escrituras pasan por la API con la secret key vía `apiRoute()` |
+| Supabase dev           | Proyecto remoto maxiKiosco (`kxaygskhpuykrtysklim`); producción será otro proyecto                 |
+| Bloqueo de PIN         | Por terminal, 5 intentos, backoff exponencial de 5 a 60 min                                        |

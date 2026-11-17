@@ -60,7 +60,7 @@ kiosco-diego/            # carpeta; el monorepo/paquete raíz se llama kiosco-po
   - Borrado lógico (`deleted_at`) en todo lo que se sincroniza.
 - **Multi-tenant desde el inicio:** todas las tablas llevan `comercio_id`, con **RLS** en Supabase filtrando por el comercio del usuario autenticado.
 - **Seguridad:**
-  - La app desktop usa **solo** la `anon key` + el JWT del usuario. La `service_role key` vive **únicamente** en Vercel.
+  - La app desktop usa **solo** la `publishable key` (`sb_publishable_…`) + el JWT del usuario. La `secret key` (`sb_secret_…`, rol `service_role`) vive **únicamente** en Vercel. No se usan las keys legacy `anon`/`service_role` (deprecadas en 2027).
   - Los certificados ARCA nunca tocan la app desktop.
   - Toda operación sensible (facturar, cambios masivos de precio, gestión de usuarios) pasa por la API de Vercel, que valida el rol.
 - **Login:**
@@ -162,7 +162,7 @@ Generá las migraciones SQL con **RLS habilitado en todas las tablas**, índices
 - `POST /api/sync/push`: recibe lotes del outbox, valida con Zod, hace upsert idempotente por UUID y devuelve los IDs aceptados y rechazados.
 - `GET /api/sync/pull?since=`: cambios desde un timestamp (o pull directo con supabase-js + RLS; elegir y justificar).
 - `POST /api/precios/actualizacion-masiva` (Admin).
-- `POST /api/usuarios` (Admin): alta de usuarios con `service_role`.
+- `POST /api/usuarios` (Admin): alta de usuarios con la `secret key`.
 - Todas validan el JWT de Supabase y el rol.
 
 ## 9. Panel web admin (`apps/web`)
@@ -174,7 +174,7 @@ Generá las migraciones SQL con **RLS habilitado en todas las tablas**, índices
 - ESLint + Prettier y `tsc --noEmit` en CI.
 - **Vitest** para `shared` (precios, IVA, redondeos, permisos), sync y la construcción de requests de ARCA (con mocks de los XML de respuesta).
 - Playwright opcional para el flujo de caja.
-- Variables de entorno documentadas en `.env.example` (`.env` y `.env.local` nunca se commitean) (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `ARCA_ENCRYPTION_KEY`, etc.).
+- Variables de entorno documentadas en `.env.example` (`.env` y `.env.local` nunca se commitean) (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `ARCA_ENCRYPTION_KEY`, etc.).
 - README con: setup local, cómo vincular el proyecto Supabase remoto de desarrollo (`maxiKiosco`) y aplicar migraciones con `supabase db push --remote` (producción será otro proyecto aparte), cómo buildear el `.exe` y cómo publicar una actualización.
 
 ## 11. Fases

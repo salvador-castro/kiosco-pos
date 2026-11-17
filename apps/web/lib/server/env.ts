@@ -3,7 +3,9 @@ import { z } from 'zod'
 
 const schema = z.object({
   SUPABASE_URL: z.url(),
-  SUPABASE_SERVICE_ROLE_KEY: z.string().min(20),
+  SUPABASE_SECRET_KEY: z
+    .string()
+    .startsWith('sb_secret_', 'SUPABASE_SECRET_KEY debe ser una secret key (sb_secret_…)'),
 })
 
 let cached: z.infer<typeof schema> | undefined
