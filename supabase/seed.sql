@@ -1,5 +1,5 @@
--- Datos de desarrollo (solo para kiosco-pos-dev; nunca en producción).
--- Aplicar con: pnpm db:push --include-seed
+-- Datos de desarrollo (solo para maxiKiosco/dev; nunca en producción).
+-- Aplicar con: pnpm db:push:seed  ·  Limpiar con: pnpm db:seed:clean --confirm
 
 insert into public.comercios (id, razon_social, cuit, condicion_iva, domicilio, punto_venta, ambiente)
 values (

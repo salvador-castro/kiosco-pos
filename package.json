@@ -18,15 +18,18 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:link": "supabase link",
-    "db:push": "supabase db push",
+    "db:push": "supabase db push --remote",
     "db:new": "supabase migration new",
-    "db:types": "supabase gen types typescript --linked --schema public > packages/shared/src/database.types.ts"
+    "db:types": "supabase gen types --lang=typescript --remote --schema public > packages/shared/src/database.types.ts",
+    "db:push:seed": "supabase db push --remote --include-seed",
+    "db:seed:clean": "node --env-file-if-exists=.env.local scripts/limpiar-seed.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.1.8",
     "globals": "^17.14.0",
+    "postgres": "^4.1.1",
     "prettier": "^3.10.1",
     "supabase": "^3.2.0",
     "turbo": "^2.11.11",

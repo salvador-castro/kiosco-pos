@@ -175,7 +175,7 @@ Generá las migraciones SQL con **RLS habilitado en todas las tablas**, índices
 - **Vitest** para `shared` (precios, IVA, redondeos, permisos), sync y la construcción de requests de ARCA (con mocks de los XML de respuesta).
 - Playwright opcional para el flujo de caja.
 - Variables de entorno documentadas en `.env.example` (`.env` y `.env.local` nunca se commitean) (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `ARCA_ENCRYPTION_KEY`, etc.).
-- README con: setup local, cómo vincular el proyecto Supabase remoto de desarrollo (`kiosco-pos-dev`) y aplicar migraciones con `supabase db push` (producción será otro proyecto aparte), cómo buildear el `.exe` y cómo publicar una actualización.
+- README con: setup local, cómo vincular el proyecto Supabase remoto de desarrollo (`maxiKiosco`) y aplicar migraciones con `supabase db push --remote` (producción será otro proyecto aparte), cómo buildear el `.exe` y cómo publicar una actualización.
 
 ## 11. Fases
 
