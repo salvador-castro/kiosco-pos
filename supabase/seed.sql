@@ -17,13 +17,13 @@ insert into public.terminales (id, comercio_id, nombre)
 values ('0193a000-0000-7000-8000-000000000101', '0193a000-0000-7000-8000-000000000001', 'Caja 1')
 on conflict (id) do nothing;
 
--- Cajero solo-PIN (PIN de prueba: 1234), hash bcrypt compatible con bcryptjs.
+-- Cajero solo-PIN (PIN de prueba: 4826), hash bcrypt $2a$ de pgcrypto (lo valida el crate bcrypt de la app).
 insert into public.perfiles (id, comercio_id, nombre, rol, pin_hash)
 values (
   '0193a000-0000-7000-8000-000000000201',
   '0193a000-0000-7000-8000-000000000001',
   'Cajero Demo',
   'cajero',
-  extensions.crypt('1234', extensions.gen_salt('bf', 10))
+  extensions.crypt('4826', extensions.gen_salt('bf', 10))
 )
 on conflict (id) do nothing;

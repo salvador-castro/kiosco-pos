@@ -45,7 +45,7 @@ export async function limpiarSeed(q, { confirm, log = console.log }) {
 
   const hayQueBorrar = Boolean(cajero || terminal || eventos || borraComercio)
   log(hayQueBorrar ? 'Se borraría:' : 'No queda nada del seed para borrar.')
-  if (cajero) log(`  - perfil   "${cajero.nombre}" (cajero PIN 1234)`)
+  if (cajero) log(`  - perfil   "${cajero.nombre}" (cajero PIN 4826)`)
   if (terminal) log(`  - terminal "${terminal.nombre}"`)
   if (eventos) log(`  - ${eventos} eventos de seguridad de la terminal/cajero demo`)
   if (borraComercio) log(`  - comercio "${comercio.razon_social}" (CUIT ${comercio.cuit})`)
