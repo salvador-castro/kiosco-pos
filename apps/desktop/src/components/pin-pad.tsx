@@ -9,6 +9,8 @@ interface PinPadProps {
   /** Called on every change (e.g. to clear the previous error message). */
   onInput?: () => void
   onCancel?: () => void
+  /** Length range of the selected perfil's role (`PIN_LARGO`). */
+  minLength?: number
   maxLength?: number
   disabled?: boolean
   /** Listen to the physical keyboard (digits, Backspace, Enter, Esc) on the window. */
@@ -28,15 +30,16 @@ export function PinPad({
   onSubmit,
   onInput,
   onCancel,
+  minLength = 4,
   maxLength = 8,
   disabled = false,
   capturarTeclado = true,
 }: PinPadProps) {
   const [value, setValue] = useState('')
   const valueRef = useRef('')
-  const props = useRef({ onSubmit, onInput, onCancel, maxLength, disabled })
+  const props = useRef({ onSubmit, onInput, onCancel, minLength, maxLength, disabled })
   useEffect(() => {
-    props.current = { onSubmit, onInput, onCancel, maxLength, disabled }
+    props.current = { onSubmit, onInput, onCancel, minLength, maxLength, disabled }
   })
 
   const set = (v: string) => {
@@ -53,7 +56,8 @@ export function PinPad({
   }
   const enviar = () => {
     const pin = valueRef.current
-    if (props.current.disabled || pin.length === 0) return
+    // Too short can't be valid: don't spend one of the terminal's attempts on it.
+    if (props.current.disabled || pin.length < props.current.minLength) return
     valueRef.current = ''
     setValue('')
     props.current.onSubmit(pin)
@@ -86,7 +90,7 @@ export function PinPad({
         role="status"
         aria-label={`${value.length} dígitos ingresados`}
       >
-        {Array.from({ length: Math.max(value.length, 4) }, (_, i) => (
+        {Array.from({ length: Math.max(value.length, minLength) }, (_, i) => (
           <span
             key={i}
             className={cn(
@@ -113,7 +117,7 @@ export function PinPad({
         <Tecla onClick={() => agregar('0')} disabled={disabled}>
           0
         </Tecla>
-        <Tecla onClick={enviar} disabled={disabled || value.length === 0} variant="default">
+        <Tecla onClick={enviar} disabled={disabled || value.length < minLength} variant="default">
           OK
         </Tecla>
       </div>

@@ -1,4 +1,4 @@
-import { formatRestante, ROL_LABEL } from '@kiosco/shared'
+import { formatRestante, PIN_LARGO, ROL_LABEL } from '@kiosco/shared'
 import { Lock, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { PinPad } from '@/components/pin-pad'
@@ -103,10 +103,14 @@ export function SelectorPerfil({
     <div className="flex flex-col items-center gap-4">
       <div className="text-center">
         <p className="text-lg font-semibold">{seleccion.nombre}</p>
-        <p className="text-sm text-muted-foreground">Ingresá tu PIN</p>
+        <p className="text-sm text-muted-foreground">
+          Ingresá tu PIN ({PIN_LARGO[seleccion.rol].min} a {PIN_LARGO[seleccion.rol].max} números)
+        </p>
       </div>
       <PinPad
         key={seleccion.id}
+        minLength={PIN_LARGO[seleccion.rol].min}
+        maxLength={PIN_LARGO[seleccion.rol].max}
         onInput={limpiarMensaje}
         onSubmit={(pin) => void confirmar(pin)}
         onCancel={() => (perfiles.length > 1 ? elegir(null) : onCancelar?.())}
