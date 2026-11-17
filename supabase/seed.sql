@@ -1,5 +1,5 @@
 -- Datos de desarrollo (solo para kiosco-pos-dev; nunca en producción).
--- Aplicar con: pnpm db:push -- --include-seed
+-- Aplicar con: pnpm db:push --include-seed
 
 insert into public.comercios (id, razon_social, cuit, condicion_iva, domicilio, punto_venta, ambiente)
 values (
