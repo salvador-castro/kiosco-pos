@@ -17,7 +17,7 @@ export function VistaPreviaDialog() {
     <Dialog open={!!vista} onOpenChange={(o) => !o && cerrar()}>
       <DialogContent className="sm:max-w-fit">
         <DialogHeader>
-          <DialogTitle>Vista previa del ticket</DialogTitle>
+          <DialogTitle>{vista?.titulo ?? 'Vista previa del ticket'}</DialogTitle>
           <DialogDescription>Así sale en la impresora ({vista?.ancho} columnas).</DialogDescription>
         </DialogHeader>
         <pre

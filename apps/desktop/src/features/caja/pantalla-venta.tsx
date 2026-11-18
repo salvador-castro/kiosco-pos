@@ -1,4 +1,5 @@
 import {
+  antiguedadTurno,
   agregarItem,
   aplicarDescuento,
   can,
@@ -23,7 +24,7 @@ import {
   type PagoIngresado,
 } from '@kiosco/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CloudOff, Inbox, ScanBarcode } from 'lucide-react'
+import { CloudOff, DoorClosed, Inbox, ScanBarcode } from 'lucide-react'
 import { useDeferredValue, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Confirmar } from '@/components/confirmar'
@@ -50,6 +51,8 @@ import { cn } from '@/lib/utils'
 import { actualizarCarrito, cancelarCarrito, useCarrito, vaciarCarrito } from '@/stores/carrito'
 import { useSesion } from '@/stores/sesion'
 import { abrirCajon, avisarErrorImpresion, imprimirVenta } from '@/impresion/servicio'
+import { CierreTurnoDialog } from '@/features/turnos/cierre-dialog'
+import { MovimientoDialog } from '@/features/turnos/movimiento-dialog'
 import { CobroDialog } from './cobro-dialog'
 import { DescuentoDialog, EntradaDialog } from './dialogos'
 import { parsePrecio } from './parse'
@@ -67,6 +70,8 @@ type Dialogo =
   | { tipo: 'cobro' }
   | { tipo: 'cancelar' }
   | { tipo: 'imprimir'; ventaId: string; cajon: boolean }
+  | { tipo: 'movimiento' }
+  | { tipo: 'cierre' }
   | null
 
 interface UltimaVenta {
@@ -79,6 +84,7 @@ const ATAJOS = [
   ['F2', 'Cobrar'],
   ['F4', 'Cantidad'],
   ['F6', 'Descuento'],
+  ['F7', 'Retiro / ingreso'],
   ['F8', 'Quitar ítem'],
   ['F9', 'Cambiar precio'],
   ['F10', 'Reimprimir'],
@@ -265,6 +271,9 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
           break
         case 'F6':
           if (hayItems) setDialogo({ tipo: 'descuento' })
+          break
+        case 'F7':
+          setDialogo({ tipo: 'movimiento' })
           break
         case 'F8':
           void quitar()
@@ -484,6 +493,20 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
           <Button variant="ghost" size="sm" onClick={() => void abrirCajonManual()}>
             <Inbox /> Abrir cajón
           </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-auto"
+            onClick={() => {
+              if (carrito.items.length > 0) {
+                toast.error('Hay una venta en curso: cobrala o cancelala antes de cerrar el turno')
+                return
+              }
+              setDialogo({ tipo: 'cierre' })
+            }}
+          >
+            <DoorClosed /> Cerrar turno
+          </Button>
           <p className="text-xs text-muted-foreground">
             ↑/↓ elegir ítem · <kbd>+</kbd>/<kbd>-</kbd> cantidad · Ctrl+L bloquear
           </p>
@@ -492,7 +515,8 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
 
       <footer className="flex items-center gap-4 border-t px-4 py-1.5 text-xs text-muted-foreground">
         <span>
-          Turno #{turno.numero} · abierto por {turno.abiertoPor}
+          Turno #{turno.numero} · {turno.abiertoPor} · abierto{' '}
+          {antiguedadTurno(new Date(turno.abiertoEn), new Date()).texto}
         </span>
         <span className="ml-auto flex items-center gap-1.5">
           <CloudOff className="size-3.5" /> Modo local
@@ -609,6 +633,14 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
           }}
           onCerrar={() => setDialogo(null)}
         />
+      )}
+
+      {dialogo?.tipo === 'movimiento' && (
+        <MovimientoDialog turno={turno} onCerrar={() => setDialogo(null)} />
+      )}
+
+      {dialogo?.tipo === 'cierre' && (
+        <CierreTurnoDialog turno={turno} onCerrar={() => setDialogo(null)} />
       )}
 
       {dialogo?.tipo === 'cobro' && (

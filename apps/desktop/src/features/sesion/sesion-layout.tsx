@@ -2,6 +2,7 @@ import { APP_NAME, can, ROL_LABEL, type Permiso } from '@kiosco/shared'
 import { useQuery } from '@tanstack/react-query'
 import {
   Building2,
+  ChartColumn,
   Lock,
   Package,
   Settings,
@@ -35,6 +36,7 @@ const MENU: ItemMenu[] = [
   { to: '/categorias', label: 'Categorías', icono: Tags, permiso: 'catalogo.abm' },
   { to: '/proveedores', label: 'Proveedores', icono: Building2, permiso: 'catalogo.abm' },
   { to: '/sedes', label: 'Sedes y cajas', icono: Store, permiso: 'sedes.gestionar' },
+  { to: '/reportes', label: 'Reportes', icono: ChartColumn, permiso: 'reportes.ver' },
   { to: '/usuarios', label: 'Usuarios', icono: Users, permiso: 'usuarios.gestionar' },
   { to: '/ajustes', label: 'Ajustes', icono: Settings, permiso: 'ajustes.impresora' },
 ]

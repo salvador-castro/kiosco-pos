@@ -30,11 +30,17 @@ export function enviarAImpresora(impresora: string, bytes: Uint8Array, documento
 export const listarImpresoras = () => invoke<string[]>('impresoras_listar')
 
 /** Preview dialog state (mounted once in the session layout). */
-export const useVistaPrevia = create<{ vista: { texto: string; ancho: number } | null }>()(() => ({
+export interface Vista {
+  texto: string
+  ancho: number
+  /** Dialog title (default: ticket). */
+  titulo?: string
+}
+
+export const useVistaPrevia = create<{ vista: Vista | null }>()(() => ({
   vista: null,
 }))
-export const mostrarVistaPrevia = (vista: { texto: string; ancho: number }) =>
-  useVistaPrevia.setState({ vista })
+export const mostrarVistaPrevia = (vista: Vista) => useVistaPrevia.setState({ vista })
 
 /** Prints a sale's ticket. `abrirCajon` kicks the drawer in the same job. */
 export async function imprimirVenta(

@@ -12,6 +12,7 @@ import { ProveedoresPage } from '@/features/catalogo/proveedores-page'
 import { PendientesRevisionPage } from '@/features/productos/pendientes-page'
 import { ProductoPage } from '@/features/productos/producto-page'
 import { ProductosPage } from '@/features/productos/productos-page'
+import { ReportesPage } from '@/features/reportes/reportes-page'
 import { ConPermiso } from '@/features/sesion/con-permiso'
 import { SedesPage } from '@/features/sedes/sedes-page'
 import { SesionLayout } from '@/features/sesion/sesion-layout'
@@ -65,6 +66,14 @@ const router = createHashRouter([
             element: (
               <ConPermiso permiso="ajustes.impresora">
                 <AjustesPage />
+              </ConPermiso>
+            ),
+          },
+          {
+            path: 'reportes',
+            element: (
+              <ConPermiso permiso="reportes.ver">
+                <ReportesPage />
               </ConPermiso>
             ),
           },
