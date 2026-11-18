@@ -66,7 +66,8 @@ export function fechaTicket(isoUtc: string, zonaHoraria?: string): string {
 }
 
 /** Money without the "$" symbol spacing quirks of Intl (NBSP), for columns. */
-const pesos = (centavos: number) => formatARS(centavos).replace(/\s/g, ' ').replace('$ ', '$')
+export const pesos = (centavos: number) =>
+  formatARS(centavos).replace(/\s/g, ' ').replace('$ ', '$')
 
 /** Word wrap; words longer than the width are cut. */
 export function envolver(texto: string, ancho: number): string[] {
@@ -100,7 +101,7 @@ export function columnas(izq: string, der: string, ancho: number): string[] {
   return [...envolver(izq, ancho), ' '.repeat(Math.max(ancho - largo(der), 0)) + der]
 }
 
-const texto = (t: string, alineacion: Alineacion = 'izq', extra = {}): Linea => ({
+export const texto = (t: string, alineacion: Alineacion = 'izq', extra = {}): Linea => ({
   tipo: 'texto',
   texto: t,
   alineacion,

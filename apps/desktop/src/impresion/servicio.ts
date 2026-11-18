@@ -8,9 +8,17 @@ import { toast } from 'sonner'
 import { create } from 'zustand'
 import { db } from '@/db/client'
 import { leerConfig } from '@/db/repos/config'
+import { cabeceraImpresion, resumenTurno, zDiario, type ResumenTurno } from '@/db/repos/turnos'
 import { ventaParaTicket } from '@/db/repos/ventas'
+import type { Actor } from '@/db/repos/comun'
 import { mensajeError } from '@/lib/errores'
 import { aEscPos, armarTicket, aTexto, bytesAbrirCajon, type Linea } from './ticket'
+import {
+  armarComprobanteMovimiento,
+  armarZDiario,
+  armarZTurno,
+  type MovimientoImpresion,
+} from './z'
 
 export type ResultadoImpresion =
   { ok: true } | { ok: false; error: string; vista: { texto: string; ancho: number } | null }
@@ -88,3 +96,88 @@ export function avisarErrorImpresion(
     ...(reintentar ? { cancel: { label: 'Reintentar', onClick: reintentar } } : {}),
   })
 }
+
+/**
+ * Prints any report built as lines. Without a configured printer (or on error) returns the
+ * preview so the caller can show it.
+ */
+export async function imprimirLineas(
+  armar: (ancho: number) => Linea[] | Promise<Linea[]>,
+  documento: string,
+  { abrirCajon = false } = {},
+): Promise<ResultadoImpresion> {
+  let lineas: Linea[] | null = null
+  let ancho = 48
+  try {
+    const cfg = await leerConfig(db)
+    ancho = cfg.ancho_ticket
+    lineas = await armar(ancho)
+    if (!cfg.impresora) {
+      return {
+        ok: false,
+        error: 'No hay una impresora configurada (Ajustes → Impresora)',
+        vista: { texto: aTexto(lineas, ancho), ancho },
+      }
+    }
+    await enviarAImpresora(
+      cfg.impresora,
+      aEscPos(lineas, { ancho, pagina: cfg.pagina_codigos, abrirCajon }),
+      documento,
+    )
+    return { ok: true }
+  } catch (e) {
+    return {
+      ok: false,
+      error: mensajeError(e),
+      vista: lineas ? { texto: aTexto(lineas, ancho), ancho } : null,
+    }
+  }
+}
+
+/** Preview text of a report (screen only). */
+export async function vistaLineas(armar: (ancho: number) => Linea[] | Promise<Linea[]>) {
+  const cfg = await leerConfig(db)
+  const lineas = await armar(cfg.ancho_ticket)
+  return { texto: aTexto(lineas, cfg.ancho_ticket), ancho: cfg.ancho_ticket }
+}
+
+export const lineasZTurno = async (cajaId: string, resumen: ResumenTurno, ancho: number) =>
+  armarZTurno(resumen, await cabeceraImpresion(db, cajaId), { ancho, impreso: new Date() })
+
+export const imprimirZTurno = (cajaId: string, turnoId: string) =>
+  imprimirLineas(
+    async (ancho) => lineasZTurno(cajaId, await resumenTurno(db, turnoId), ancho),
+    'Cierre de turno',
+  )
+
+export const lineasZDiario = async (
+  actor: Actor,
+  dia: string,
+  desde: string,
+  hasta: string,
+  ancho: number,
+) =>
+  armarZDiario(
+    await zDiario(db, actor, desde, hasta),
+    await cabeceraImpresion(db, actor.cajaId),
+    dia,
+    {
+      ancho,
+      impreso: new Date(),
+    },
+  )
+
+export const imprimirZDiario = (actor: Actor, dia: string, desde: string, hasta: string) =>
+  imprimirLineas((ancho) => lineasZDiario(actor, dia, desde, hasta, ancho), `Cierre del día ${dia}`)
+
+/** Withdrawal / deposit voucher; opens the drawer in the same job. */
+export const imprimirMovimiento = (cajaId: string, m: MovimientoImpresion) =>
+  imprimirLineas(
+    async (ancho) =>
+      armarComprobanteMovimiento(m, await cabeceraImpresion(db, cajaId), {
+        ancho,
+        impreso: new Date(),
+      }),
+    m.tipo === 'retiro' ? 'Retiro de efectivo' : 'Ingreso de efectivo',
+    { abrirCajon: true },
+  )
