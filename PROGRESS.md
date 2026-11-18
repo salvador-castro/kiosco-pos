@@ -196,7 +196,7 @@ Plan original aprobado el 18/11/2026; reordenado el 17/11 por el cambio de alcan
 | 3   | ABM productos / categorías / proveedores + usuarios                             | ✅                               |
 | 4   | Pantalla de caja + cobro (+ EAN-13 de balanza, opcional y apagado)              | ✅                               |
 | 5   | Ticket ESC/POS (Windows RAW; COM y red después)                                 | ✅ (falta probar con la térmica) |
-| 6   | Multi-sede local y roles (sedes, cajas, `perfil_sedes`, `producto_sede`, dueño) | 🧪 a probar (0.2.0)              |
+| 6   | Multi-sede local y roles (sedes, cajas, `perfil_sedes`, `producto_sede`, dueño) | 🧪 probado (0.2.1), falta tu OK  |
 | 7   | Turnos por empleado (traspaso, retiros, arqueo, cierre forzado, Z, reportes)    | Pendiente                        |
 
 **Después de la Fase 1 (orden para llegar cuanto antes a sync + panel web):**
