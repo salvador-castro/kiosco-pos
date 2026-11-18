@@ -223,7 +223,13 @@ Con `pnpm dev:desktop` o el `.exe` del workflow "Desktop (.exe)". Necesitás un 
 
 ### Al retomar en otra máquina
 
-**Estado al pasar a otra PC (18/11):** todo commiteado y pusheado en `main` (`89bdda7`, versión 0.2.0), CI y `Desktop (.exe)` en verde. La rama `feat/multisede` ya está mergeada (se puede borrar).
+**Estado al pasar a la notebook Ubuntu (18/11, tarde):** todo commiteado y pusheado en `main` (`3299706`, versión **0.3.0**), CI y `Desktop (.exe)` en verde, sin trabajo a medias. Bloque 7 implementado y probado de punta a punta en Windows; falta la prueba manual del usuario y su OK. Siguiente: plan de la F2.1.
+
+**En Ubuntu, tené en cuenta:**
+
+- La impresión RAW es solo de Windows: en Ubuntu, "Imprimir Z", el comprobante de retiro y el ticket muestran el error con "Ver ticket" (vista previa). Para la lista de prueba del bloque 7 alcanza con la vista previa.
+- La prueba E2E por CDP descripta en `CLAUDE.md` es para WebView2 (Windows). En Linux la app usa WebKitGTK, que no expone CDP: ahí la prueba es manual.
+- Si en esa notebook ya había una base de la 0.2.x, al abrir migra sola a la v7 (turnos) con copia en `~/.local/share/ar.kiosco.pos/backups/`.
 
 - [ ] Requisitos: Git, Node ≥ 22, pnpm (`corepack enable`), Rust stable (`rustup`).
   - **Windows:** Visual Studio Build Tools con "Desarrollo para el escritorio con C++" (lo necesita Rust/Tauri). WebView2 ya viene con Windows 11.
