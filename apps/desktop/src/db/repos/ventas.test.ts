@@ -93,7 +93,7 @@ describe('turno', () => {
       abiertoPor: 'Diego',
     })
     await expect(abrirTurno(db, actor, 0)).rejects.toThrow(/Ya hay un turno/)
-    expect(contar('outbox', "tabla = 'sesiones_caja'")).toBe(1)
+    expect(contar('outbox', "tabla = 'turnos'")).toBe(1)
   })
 })
 

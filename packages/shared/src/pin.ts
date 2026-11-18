@@ -74,6 +74,9 @@ export const TIPOS_EVENTO_SEGURIDAD = [
   'usuario_sedes_cambiadas',
   // Catalog: an encargado's product reviewed by a dueño/admin
   'producto_revisado',
+  // Shifts (detalle: turno owner, who closed, amounts)
+  'turno_cierre_forzado',
+  'retiro_autorizado',
 ] as const
 
 export type TipoEventoSeguridad = (typeof TIPOS_EVENTO_SEGURIDAD)[number]

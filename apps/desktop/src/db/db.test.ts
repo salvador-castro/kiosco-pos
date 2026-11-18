@@ -13,12 +13,12 @@ async function fixture() {
     db
       .insert(s.perfiles)
       .values({ id: ids.perfil, nombre: 'Ana', rol: 'cajero', pinHash: '$2b$10$x' }),
-    db.insert(s.sesionesCaja).values({
+    db.insert(s.turnos).values({
       id: ids.sesion,
       sedeId: ids.sede,
       cajaId: ids.caja,
       numero: 1,
-      perfilAperturaId: ids.perfil,
+      perfilId: ids.perfil,
     }),
     db.insert(s.productos).values({
       id: ids.producto,
@@ -57,7 +57,7 @@ describe('esquema local + proxy Drizzle', () => {
     const venta = {
       sedeId: ids.sede,
       cajaId: ids.caja,
-      sesionId: ids.sesion,
+      turnoId: ids.sesion,
       perfilId: ids.perfil,
     }
     await expect(

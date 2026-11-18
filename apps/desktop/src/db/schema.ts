@@ -309,8 +309,14 @@ export const historialPrecios = sqliteTable(
 // Operación (en la Fase 2 sube al servidor vía outbox)
 // ---------------------------------------------------------------------------
 
-export const sesionesCaja = sqliteTable(
-  'sesiones_caja',
+export const ESTADOS_TURNO = ['abierto', 'cerrado'] as const
+
+/**
+ * A cash shift of ONE user in one caja (several per day). Only its owner (`perfil_id`)
+ * sells in it. Opening amount comes suggested by the previous shift's `efectivo_dejado`.
+ */
+export const turnos = sqliteTable(
+  'turnos',
   {
     id: id(),
     sedeId: text('sede_id')
@@ -321,50 +327,78 @@ export const sesionesCaja = sqliteTable(
       .references(() => cajas.id),
     /** Sequential per caja (Turno #12). */
     numero: integer('numero').notNull(),
-    perfilAperturaId: text('perfil_apertura_id')
+    /** Owner of the shift: the only one who sells in it. */
+    perfilId: text('perfil_id')
       .notNull()
       .references(() => perfiles.id),
-    perfilCierreId: text('perfil_cierre_id').references(() => perfiles.id),
-    abiertaEn: text('abierta_en').notNull().default(nowIso),
-    cerradaEn: text('cerrada_en'),
+    abiertoEn: text('abierto_en').notNull().default(nowIso),
+    /** Cash left by the previous shift of this caja (null if there was none). */
+    montoSugerido: integer('monto_sugerido'),
+    /** Cash confirmed at opening. */
     montoInicial: integer('monto_inicial').notNull().default(0),
+    /** monto_inicial − monto_sugerido (0 without suggestion). */
+    diferenciaApertura: integer('diferencia_apertura').notNull().default(0),
+    motivoDiferenciaApertura: text('motivo_diferencia_apertura'),
+    estado: text('estado', { enum: ESTADOS_TURNO }).notNull().default('abierto'),
+    cerradoEn: text('cerrado_en'),
+    /** Who did the closing count (the owner, or another user on a forced close). */
+    perfilCierreId: text('perfil_cierre_id').references(() => perfiles.id),
+    cierreForzado: bool('cierre_forzado').notNull().default(false),
+    /** Encargado/dueño/admin whose PIN authorized a forced close made by a cajero. */
+    autorizadoCierrePor: text('autorizado_cierre_por').references(() => perfiles.id),
     /** Sum over medios of (declarado − calculado), cents. */
     diferencia: integer('diferencia'),
-    estado: text('estado', { enum: ['abierta', 'cerrada'] })
-      .notNull()
-      .default('abierta'),
+    /** Cash left in the drawer for the next shift. */
+    efectivoDejado: integer('efectivo_dejado'),
     ...sincronizable,
   },
   (t) => [
-    enumCheck('sesiones_caja_estado_chk', 'estado', ['abierta', 'cerrada']),
-    uniqueIndex('sesiones_caja_numero_uq').on(t.cajaId, t.numero),
-    // At most one open cash session per caja.
-    uniqueIndex('sesiones_caja_abierta_uq')
+    enumCheck('turnos_estado_chk', 'estado', ESTADOS_TURNO),
+    check(
+      'turnos_montos_chk',
+      sql`${t.montoInicial} >= 0 and coalesce(${t.efectivoDejado}, 0) >= 0`,
+    ),
+    uniqueIndex('turnos_numero_uq').on(t.cajaId, t.numero),
+    // At most one open shift per caja.
+    uniqueIndex('turnos_abierto_uq')
       .on(t.cajaId)
-      .where(sql`${t.estado} = 'abierta'`),
+      .where(sql`${t.estado} = 'abierto'`),
+    index('turnos_perfil_idx').on(t.perfilId, t.abiertoEn),
+    index('turnos_caja_abierto_en_idx').on(t.cajaId, t.abiertoEn),
   ],
 )
 
-/** Closing count per payment method. */
+/**
+ * Closing count per payment method (blind: declared before seeing the expected amount).
+ * Cash is always counted; other methods are optional (`contado = false` → declarado =
+ * calculado). Never edited after the shift is closed.
+ */
 export const arqueosCaja = sqliteTable(
   'arqueos_caja',
   {
     id: id(),
-    sesionId: text('sesion_id')
+    turnoId: text('turno_id')
       .notNull()
-      .references(() => sesionesCaja.id),
+      .references(() => turnos.id),
     medio: text('medio', { enum: MEDIOS_PAGO }).notNull(),
     calculado: integer('calculado').notNull(),
     declarado: integer('declarado').notNull(),
+    /** false = not declared by the user (non-cash medios): declarado copies calculado. */
+    contado: bool('contado').notNull().default(true),
     createdAt: text('created_at').notNull().default(nowIso),
   },
   (t) => [
     enumCheck('arqueos_caja_medio_chk', 'medio', MEDIOS_PAGO),
-    uniqueIndex('arqueos_caja_sesion_medio_uq').on(t.sesionId, t.medio),
+    uniqueIndex('arqueos_caja_turno_medio_uq').on(t.turnoId, t.medio),
   ],
 )
 
-/** Cash withdrawals / deposits during a session. Append-only. */
+export const TIPOS_MOVIMIENTO_CAJA = ['retiro', 'ingreso', 'retiro_cierre'] as const
+
+/**
+ * Cash withdrawals / deposits during a shift. `retiro_cierre` = cash taken at closing
+ * (counted − left for the next shift). Append-only.
+ */
 export const movimientosCaja = sqliteTable(
   'movimientos_caja',
   {
@@ -375,10 +409,10 @@ export const movimientosCaja = sqliteTable(
     cajaId: text('caja_id')
       .notNull()
       .references(() => cajas.id),
-    sesionId: text('sesion_id')
+    turnoId: text('turno_id')
       .notNull()
-      .references(() => sesionesCaja.id),
-    tipo: text('tipo', { enum: ['retiro', 'ingreso'] }).notNull(),
+      .references(() => turnos.id),
+    tipo: text('tipo', { enum: TIPOS_MOVIMIENTO_CAJA }).notNull(),
     monto: integer('monto').notNull(),
     motivo: text('motivo').notNull(),
     perfilId: text('perfil_id')
@@ -388,9 +422,9 @@ export const movimientosCaja = sqliteTable(
     createdAt: text('created_at').notNull().default(nowIso),
   },
   (t) => [
-    enumCheck('movimientos_caja_tipo_chk', 'tipo', ['retiro', 'ingreso']),
+    enumCheck('movimientos_caja_tipo_chk', 'tipo', TIPOS_MOVIMIENTO_CAJA),
     check('movimientos_caja_monto_chk', sql`${t.monto} > 0`),
-    index('movimientos_caja_sesion_idx').on(t.sesionId),
+    index('movimientos_caja_turno_idx').on(t.turnoId),
   ],
 )
 
@@ -406,9 +440,9 @@ export const ventas = sqliteTable(
     cajaId: text('caja_id')
       .notNull()
       .references(() => cajas.id),
-    sesionId: text('sesion_id')
+    turnoId: text('turno_id')
       .notNull()
-      .references(() => sesionesCaja.id),
+      .references(() => turnos.id),
     perfilId: text('perfil_id')
       .notNull()
       .references(() => perfiles.id),
@@ -440,7 +474,7 @@ export const ventas = sqliteTable(
     check('ventas_total_chk', sql`${t.total} = ${t.subtotal} - ${t.descuento}`),
     uniqueIndex('ventas_numero_uq').on(t.cajaId, t.numero),
     index('ventas_sede_fecha_idx').on(t.sedeId, t.fecha),
-    index('ventas_sesion_idx').on(t.sesionId),
+    index('ventas_turno_idx').on(t.turnoId),
     index('ventas_fecha_idx').on(t.fecha),
     index('ventas_estado_fiscal_idx').on(t.estadoFiscal),
   ],
@@ -584,8 +618,8 @@ export const eventosSeguridad = sqliteTable(
     cajaId: text('caja_id')
       .notNull()
       .references(() => cajas.id),
-    /** Cash session the event belongs to (null when there's none, e.g. login). */
-    turnoId: text('turno_id').references(() => sesionesCaja.id),
+    /** Shift the event belongs to (null when there's none, e.g. login). */
+    turnoId: text('turno_id').references(() => turnos.id),
     perfilId: text('perfil_id').references(() => perfiles.id),
     autorizadoPor: text('autorizado_por').references(() => perfiles.id),
     tipo: text('tipo', { enum: TIPOS_EVENTO_SEGURIDAD }).notNull(),

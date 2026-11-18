@@ -8,7 +8,7 @@ import {
 } from '@kiosco/shared'
 import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm'
 import type { Db } from '../proxy'
-import { cajas, carritoActual, pinEstado, sedes, sesionesCaja, vinculacion } from '../schema'
+import { cajas, carritoActual, pinEstado, sedes, turnos, vinculacion } from '../schema'
 import {
   enSerie,
   ErrorNegocio,
@@ -225,9 +225,9 @@ export function vincularEstaPC(db: Db, actor: Actor, cajaId: string, now = new D
     if (!destino) throw new ErrorNegocio('La caja no existe')
     if (!destino.activa) throw new ErrorNegocio('La sede de esa caja está desactivada')
     const turno = await db
-      .select({ id: sesionesCaja.id })
-      .from(sesionesCaja)
-      .where(and(eq(sesionesCaja.cajaId, actor.cajaId), eq(sesionesCaja.estado, 'abierta')))
+      .select({ id: turnos.id })
+      .from(turnos)
+      .where(and(eq(turnos.cajaId, actor.cajaId), eq(turnos.estado, 'abierto')))
       .get()
     if (turno) throw new ErrorNegocio('Cerrá el turno abierto antes de revincular la PC')
     const carrito = await db

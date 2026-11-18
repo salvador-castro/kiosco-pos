@@ -1,7 +1,7 @@
 import { newId } from '@kiosco/shared'
 import { and, desc, eq } from 'drizzle-orm'
 import type { Db } from '../proxy'
-import { perfiles, sesionesCaja } from '../schema'
+import { perfiles, turnos } from '../schema'
 import {
   ErrorNegocio,
   enSerie,
@@ -15,7 +15,7 @@ import {
 export interface TurnoAbierto {
   id: string
   numero: number
-  abiertaEn: string
+  abiertoEn: string
   montoInicial: number
   abiertoPor: string
 }
@@ -24,15 +24,15 @@ export interface TurnoAbierto {
 export async function turnoAbierto(db: Db, cajaId: string): Promise<TurnoAbierto | null> {
   const t = await db
     .select({
-      id: sesionesCaja.id,
-      numero: sesionesCaja.numero,
-      abiertaEn: sesionesCaja.abiertaEn,
-      montoInicial: sesionesCaja.montoInicial,
+      id: turnos.id,
+      numero: turnos.numero,
+      abiertoEn: turnos.abiertoEn,
+      montoInicial: turnos.montoInicial,
       abiertoPor: perfiles.nombre,
     })
-    .from(sesionesCaja)
-    .innerJoin(perfiles, eq(perfiles.id, sesionesCaja.perfilAperturaId))
-    .where(and(eq(sesionesCaja.cajaId, cajaId), eq(sesionesCaja.estado, 'abierta')))
+    .from(turnos)
+    .innerJoin(perfiles, eq(perfiles.id, turnos.perfilId))
+    .where(and(eq(turnos.cajaId, cajaId), eq(turnos.estado, 'abierto')))
     .get()
   return t ?? null
 }
@@ -52,28 +52,28 @@ export function abrirTurno(db: Db, actor: Actor, montoInicial: number, now = new
       throw new ErrorNegocio('Ya hay un turno abierto en esta caja')
     }
     const ultimo = await db
-      .select({ numero: sesionesCaja.numero })
-      .from(sesionesCaja)
-      .where(eq(sesionesCaja.cajaId, actor.cajaId))
-      .orderBy(desc(sesionesCaja.numero))
+      .select({ numero: turnos.numero })
+      .from(turnos)
+      .where(eq(turnos.cajaId, actor.cajaId))
+      .orderBy(desc(turnos.numero))
       .get()
     const fila = {
       id: newId(),
       sedeId: actor.sedeId,
       cajaId: actor.cajaId,
       numero: (ultimo?.numero ?? 0) + 1,
-      perfilAperturaId: actor.perfilId,
+      perfilId: actor.perfilId,
       perfilCierreId: null,
-      abiertaEn: iso(now),
-      cerradaEn: null,
+      abiertoEn: iso(now),
+      cerradoEn: null,
       montoInicial,
       diferencia: null,
-      estado: 'abierta' as const,
+      estado: 'abierto' as const,
       ...metaAlta(now),
-    } satisfies typeof sesionesCaja.$inferInsert
+    } satisfies typeof turnos.$inferInsert
     await db.batch([
-      db.insert(sesionesCaja).values(fila),
-      insertOutbox(db, 'sesiones_caja', fila.id, sesionesCaja, fila, now),
+      db.insert(turnos).values(fila),
+      insertOutbox(db, 'turnos', fila.id, turnos, fila, now),
     ])
     return fila.id
   })

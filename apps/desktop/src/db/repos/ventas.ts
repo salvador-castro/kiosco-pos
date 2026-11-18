@@ -372,7 +372,7 @@ export function registrarVenta(db: Db, actor: Actor, datos: DatosVenta, now = ne
       id: newId(),
       sedeId: actor.sedeId,
       cajaId: actor.cajaId,
-      sesionId: turno.id,
+      turnoId: turno.id,
       perfilId: actor.perfilId,
       numero: (ultima?.numero ?? 0) + 1,
       fecha: ts,

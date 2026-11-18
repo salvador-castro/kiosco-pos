@@ -36,7 +36,7 @@ fn seed(db: &Db) {
             Method::Run,
         ),
         stmt(
-            "insert into sesiones_caja (id, sede_id, caja_id, numero, perfil_apertura_id) values ('s1', 'sd1', 'c1', 1, 'p1')",
+            "insert into turnos (id, sede_id, caja_id, numero, perfil_id) values ('s1', 'sd1', 'c1', 1, 'p1')",
             vec![],
             Method::Run,
         ),
@@ -175,7 +175,7 @@ fn batch_is_atomic() {
     let venta = |id: &str, numero: i64, total: i64| {
         stmt(
             &format!(
-                "insert into ventas (id, sede_id, caja_id, sesion_id, perfil_id, numero, subtotal, total) values ('{id}','sd1','c1','s1','p1',{numero},1000,{total})"
+                "insert into ventas (id, sede_id, caja_id, turno_id, perfil_id, numero, subtotal, total) values ('{id}','sd1','c1','s1','p1',{numero},1000,{total})"
             ),
             vec![],
             Method::Run,
@@ -211,7 +211,7 @@ fn enforces_foreign_keys_and_checks() {
     ));
     assert!(motivo.is_err(), "ajuste sin motivo debe fallar");
     let segunda_sesion = db.query(&stmt(
-        "insert into sesiones_caja (id, sede_id, caja_id, numero, perfil_apertura_id) values ('s2', 'sd1', 'c1', 2, 'p1')",
+        "insert into turnos (id, sede_id, caja_id, numero, perfil_id) values ('s2', 'sd1', 'c1', 2, 'p1')",
         vec![],
         Method::Run,
     ));
@@ -296,8 +296,16 @@ fn migra_datos_v4_a_multisede() {
     db.with_conn(|c| Ok(c.execute_batch(include_str!("fixtures/v4_con_datos.sql"))?))
         .unwrap();
 
+    // Up to 0005 only: later migrations rename tables this test looks at.
     let report = db
-        .with_conn(|c| migrations::run(c, Some(&dir.path().join("backups")), "test"))
+        .with_conn(|c| {
+            migrations::run_with(
+                c,
+                &migrations::MIGRATIONS[..6],
+                Some(&dir.path().join("backups")),
+                "test",
+            )
+        })
         .unwrap();
     assert_eq!(report.from_version, 5);
     assert!(report.backup.is_some(), "backup antes de migrar");
@@ -386,4 +394,123 @@ fn migra_datos_v4_a_multisede() {
         Method::Run,
     ))
     .unwrap();
+}
+
+/// 0006_turnos on a v6 database with data: sesiones_caja → turnos (owner, masculine states,
+/// new columns), sesion_id → turno_id everywhere, events keep their shift, pending outbox
+/// rows rewritten to the new names, no FK violations.
+#[test]
+fn migra_datos_v6_a_turnos() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = Db::open(&dir.path().join("kiosco.db")).unwrap();
+    let hasta_v6 = &migrations::MIGRATIONS[..6];
+    assert_eq!(hasta_v6.last().unwrap().0, "0005_multisede");
+    db.with_conn(|c| migrations::run_with(c, hasta_v6, None, "test"))
+        .unwrap();
+    db.with_conn(|c| Ok(c.execute_batch(include_str!("fixtures/v6_con_datos.sql"))?))
+        .unwrap();
+
+    let report = db
+        .with_conn(|c| {
+            migrations::run_with(
+                c,
+                &migrations::MIGRATIONS[..7],
+                Some(&dir.path().join("backups")),
+                "test",
+            )
+        })
+        .unwrap();
+    assert_eq!((report.from_version, report.to_version), (6, 7));
+    assert!(report.backup.is_some(), "backup antes de migrar");
+
+    let uno = |sql: &str| -> Json {
+        let r = db.query(&stmt(sql, vec![], Method::Get)).unwrap().rows;
+        r.as_array().unwrap()[0].clone()
+    };
+    assert_eq!(
+        uno("select count(*) from sqlite_master where name = 'sesiones_caja'"),
+        json!(0)
+    );
+    assert_eq!(
+        uno(
+            "select perfil_id || '|' || estado || '|' || abierto_en || '|' || cerrado_en || '|' || monto_inicial || '|' || diferencia || '|' || cierre_forzado || '|' || diferencia_apertura from turnos where id = 's0'"
+        ),
+        json!("admin1|cerrado|2026-11-17T11:00:00.000Z|2026-11-17T15:00:00.000Z|100000|-500|0|0")
+    );
+    assert_eq!(
+        uno(
+            "select perfil_id || '|' || estado || '|' || coalesce(monto_sugerido, '-') || '|' || coalesce(efectivo_dejado, '-') from turnos where id = 's1'"
+        ),
+        json!("caj1|abierto|-|-")
+    );
+    assert_eq!(
+        uno("select turno_id from ventas where id = 'v1'"),
+        json!("s1")
+    );
+    assert_eq!(
+        uno("select turno_id || '|' || contado from arqueos_caja where id = 'aq1'"),
+        json!("s0|1")
+    );
+    assert_eq!(
+        uno("select turno_id from movimientos_caja where id = 'mc1'"),
+        json!("s0")
+    );
+    assert_eq!(
+        uno(
+            "select group_concat(id || ':' || coalesce(turno_id, '-'), ',') from (select * from eventos_seguridad order by id)"
+        ),
+        json!("e1:-,e2:s1,e3:s0")
+    );
+    // Only one open shift per caja is still enforced on the new table.
+    assert!(db
+        .query(&stmt(
+            "insert into turnos (id, sede_id, caja_id, numero, perfil_id) values ('s2', 'sd1', 'c1', 3, 'admin1')",
+            vec![],
+            Method::Run,
+        ))
+        .is_err());
+    // New event types and 'retiro_cierre' accepted.
+    db.batch(&[
+        stmt(
+            "insert into eventos_seguridad (id, sede_id, caja_id, turno_id, tipo) values ('e4', 'sd1', 'c1', 's1', 'turno_cierre_forzado')",
+            vec![],
+            Method::Run,
+        ),
+        stmt(
+            "insert into movimientos_caja (id, sede_id, caja_id, turno_id, tipo, monto, motivo, perfil_id) values ('mc2', 'sd1', 'c1', 's1', 'retiro_cierre', 1000, 'cierre de turno', 'caj1')",
+            vec![],
+            Method::Run,
+        ),
+    ])
+    .unwrap();
+
+    // Outbox rewritten to the new table / column names.
+    assert_eq!(
+        uno(
+            "select tabla || '|' || json_extract(payload, '$.perfil_id') || '|' || json_extract(payload, '$.estado') || '|' || json_extract(payload, '$.abierto_en') || '|' || (json_type(payload, '$.perfil_apertura_id') is null) || '|' || json_type(payload, '$.cierre_forzado') || '|' || json_type(payload, '$.efectivo_dejado') from outbox where id = 'o1'"
+        ),
+        json!("turnos|caj1|abierto|2026-11-18T11:00:00.000Z|1|false|null")
+    );
+    for (id, turno) in [("o2", "s1"), ("o3", "s0"), ("o4", "s0")] {
+        assert_eq!(
+            uno(&format!(
+                "select json_extract(payload, '$.turno_id') || '|' || (json_type(payload, '$.sesion_id') is null) from outbox where id = '{id}'"
+            )),
+            json!(format!("{turno}|1")),
+            "outbox {id}"
+        );
+    }
+    assert_eq!(
+        uno("select json_type(payload, '$.contado') from outbox where id = 'o3'"),
+        json!("true")
+    );
+    assert_eq!(
+        uno("select payload from outbox where id = 'o5'"),
+        json!(r#"{"id":"e2","turno_id":"s1","tipo":"precio_modificado"}"#),
+        "eventos: payload intacto"
+    );
+    assert_eq!(
+        uno("select count(*) from pragma_foreign_key_check"),
+        json!(0)
+    );
 }

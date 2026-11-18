@@ -272,7 +272,7 @@ describe('sedes y cajas', () => {
 
     await abrirTurno(db, actor, 0)
     await expect(vincularEstaPC(db, actor, campus.cajaId)).rejects.toThrow(/turno abierto/)
-    sqlite.prepare("update sesiones_caja set estado = 'cerrada'").run()
+    sqlite.prepare("update turnos set estado = 'cerrado'").run()
     await guardarCarrito(db, actor, {
       items: [
         {
@@ -347,10 +347,10 @@ describe('venta en una sede', () => {
       pagos: [{ medio: 'efectivo', monto: 200_000 }],
       politicaStock: 'avisar',
     })
-    expect(sqlite.prepare('select sede_id, caja_id, sesion_id from ventas').get()).toEqual({
+    expect(sqlite.prepare('select sede_id, caja_id, turno_id from ventas').get()).toEqual({
       sede_id: actor.sedeId,
       caja_id: actor.cajaId,
-      sesion_id: turno,
+      turno_id: turno,
     })
     const [enMedrano] = (await listarProductos(db, actor.sedeId)).filas
     const [enCampus] = (await listarProductos(db, campus.sedeId)).filas
