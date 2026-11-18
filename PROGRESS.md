@@ -50,7 +50,7 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 **Próximo paso exacto:**
 
-1. **Bloque 7, turnos por empleado: en curso** (plan aprobado el 18/11, ver "Bloque 7" abajo). Hechos: migración `0006` y reglas en `shared`. **Siguiente: repositorios** (`apps/desktop/src/db/repos/turnos.ts`).
+1. **Bloque 7, turnos por empleado: en curso** (plan aprobado el 18/11, ver "Bloque 7" abajo). Hechos: migración, reglas, repositorio, impresión y UI. **Siguiente: terminar la prueba E2E y la 0.3.0** (ver "Bloque 7" abajo).
 2. Después, **F2.1** (incluye la instalación de producción de `PROJECT_SPEC.md` §3.1: sin asistente, pantalla "Vincular esta PC" con email + MFA, "Reemplazar PC").
 
 ### Bloque 7: turnos por empleado (en curso, versión a probar: 0.3.0)
@@ -78,20 +78,17 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
    - Supabase `20261124000000_eventos_turnos` (eventos `turno_cierre_forzado`, `retiro_autorizado`), aplicada en maxiKiosco.
 2. ✅ **Reglas en `shared/turnos.ts`** (`a23f38b`): `efectivoCalculado`, `calculadoPorMedio`, `resolverArqueo` (arqueo ciego), `validarRetiro`, `validarEfectivoDejado`, `montoRetiroCierre`, `diferenciaApertura`, `antiguedadTurno`. 13 tests.
 
-**Falta, en este orden:**
+3. ✅ **Repositorio** `turnos.ts` (`01e7af5`): apertura con sugerido, solo el dueño vende y mueve efectivo, retiros (PIN del cajero, tope del efectivo), cierre normal y forzado (carrito vacío, arqueo ciego, `retiro_cierre`), resúmenes, reportes y Z diario. 10 tests.
+4. ✅ **Impresión** (`d702af8`): Z del turno, Z diario y comprobante de retiro/ingreso (`impresion/z.ts`), con vista previa. 7 tests.
+5. ✅ **UI** (`b8c384e`): apertura con sugerido y diferencia; pantalla "Turno de X abierto" con aviso "De otro día"; F7 retiros/ingresos; "Cerrar turno" con arqueo ciego y confirmación; página **Reportes** (turnos, controles, detalle con Z y eventos, Z diario).
+6. 🔧 **Prueba de punta a punta (en curso):** la parte 1 pasó hasta el cierre y encontró 2 bugs, corregidos en `83536d6` pero **sin volver a probar**:
+   - el resultado del cierre se desmontaba al refrescar el turno (ahora se refresca al tocar "Terminar");
+   - el monto sugerido no se precargaba por un valor viejo en caché.
 
-3. **Repositorios** (`turnos.ts`):
-   - `abrirTurno` con monto sugerido, diferencia y motivo.
-   - `turnoAbierto` con dueño y antigüedad.
-   - `registrarVenta` exige ser el dueño del turno.
-   - `registrarMovimientoCaja`: ingreso libre; retiro con PIN si es cajero y sin pasar el efectivo calculado.
-   - `cerrarTurno` (normal y forzado): exige carrito vacío; arqueo, `retiro_cierre`, `efectivo_dejado` y evento de forzado, todo en un batch con outbox.
-   - `resumenTurno` y `zDiario`.
-   - Tests.
-4. **UI de apertura, turno ajeno (con "de otro día" destacado) y retiros/ingresos (`F7`).**
-5. **UI de cierre** (arqueo ciego, diferencias, efectivo que queda) **y Z del turno**.
-6. **Reportes** por turno y empleado, y **Z diario**.
-7. Impresión de Z y comprobante de retiro; probar el autobloqueo a los 10 minutos; versión **0.3.0**; cerrar el bloque en este archivo.
+**Próximo paso exacto:**
+
+1. Volver a correr la prueba E2E desde cero (`pnpm dev:desktop` con `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`; scripts de Playwright en el scratchpad de la sesión, hay que recrearlos): cierre con resultado y "Terminar"; apertura de Beto con sugerido $500 y diferencia; turno ajeno con cierre forzado por cajera + PIN; turno de otro día (editar `abierto_en` en la base de prueba); Reportes y Z diario; autobloqueo a 1 min.
+2. Versión **0.3.0** (`pnpm version:desktop 0.3.0`), cerrar el bloque en este archivo y armar la lista de prueba para el usuario.
 
 ## Estado anterior (17/11/2026, Ubuntu)
 
@@ -239,7 +236,7 @@ Plan original aprobado el 18/11/2026; reordenado el 17/11 por el cambio de alcan
 | 4   | Pantalla de caja + cobro (+ EAN-13 de balanza, opcional y apagado)              | ✅                               |
 | 5   | Ticket ESC/POS (Windows RAW; COM y red después)                                 | ✅ (falta probar con la térmica) |
 | 6   | Multi-sede local y roles (sedes, cajas, `perfil_sedes`, `producto_sede`, dueño) | ✅ (0.2.1)                       |
-| 7   | Turnos por empleado (traspaso, retiros, arqueo, cierre forzado, Z, reportes)    | 🚧 en curso (2 de 7 pasos)       |
+| 7   | Turnos por empleado (traspaso, retiros, arqueo, cierre forzado, Z, reportes)    | 🚧 en curso (falta E2E y 0.3.0)  |
 
 **Después de la Fase 1 (orden para llegar cuanto antes a sync + panel web):**
 
