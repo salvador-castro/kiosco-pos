@@ -50,8 +50,48 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 **Próximo paso exacto:**
 
-1. **Bloque 7, turnos por empleado:** plan presentado el 18/11; falta el OK y las respuestas a sus preguntas.
+1. **Bloque 7, turnos por empleado: en curso** (plan aprobado el 18/11, ver "Bloque 7" abajo). Hechos: migración `0006` y reglas en `shared`. **Siguiente: repositorios** (`apps/desktop/src/db/repos/turnos.ts`).
 2. Después, **F2.1** (incluye la instalación de producción de `PROJECT_SPEC.md` §3.1: sin asistente, pantalla "Vincular esta PC" con email + MFA, "Reemplazar PC").
+
+### Bloque 7: turnos por empleado (en curso, versión a probar: 0.3.0)
+
+**Decisiones (18/11):**
+
+- **Arqueo ciego para todos:** se declara sin ver el calculado. Antes de confirmar se puede recontar; una vez confirmado y mostradas las diferencias, **el arqueo no se edita más**.
+- Efectivo obligatorio en el arqueo; los demás medios son opcionales (si no se declaran, se toman iguales al calculado y quedan con `contado = false`).
+- Ingresos de efectivo libres, con motivo obligatorio. Los retiros del cajero piden PIN de encargado (`retiro_autorizado`). **No se puede retirar más que el efectivo calculado.**
+- Reportes y Z diario en la caja: encargado, dueño y admin (`reportes.ver`). El cajero solo ve el Z de su turno.
+- Un turno ajeno abierto **solo bloquea la pantalla de venta**; las demás se pueden usar.
+- **No se puede cerrar un turno (normal ni forzado) con un carrito con ítems:** primero cobrar o cancelar (`venta_cancelada`).
+- **Turno ajeno de otro día:** la pantalla "Turno de X abierto…" lo destaca ("abierto ayer 17:00"), con `antiguedadTurno()` de `shared`.
+- `sesiones_caja` pasa a llamarse `turnos` ahora (Supabase todavía no tiene la tabla; nada se sincronizó).
+
+**Hecho:**
+
+1. ✅ **Migración local `0006_turnos`** (`149bf85`):
+   - `sesiones_caja` → `turnos` (`perfil_id` = dueño, `abierto_en`/`cerrado_en`, estado `abierto`/`cerrado`).
+   - Columnas nuevas: `monto_sugerido`, `diferencia_apertura` y su motivo, `cierre_forzado`, `autorizado_cierre_por`, `efectivo_dejado`.
+   - `sesion_id` → `turno_id` en ventas, arqueos y movimientos de caja; `arqueos_caja.contado`; movimiento `retiro_cierre`.
+   - Reescribe el outbox pendiente.
+   - Estructuralmente idéntica a `schema.ts` (67 objetos) y drizzle-kit no ve cambios.
+   - Test de Rust v6 → v7 con datos.
+   - Supabase `20261124000000_eventos_turnos` (eventos `turno_cierre_forzado`, `retiro_autorizado`), aplicada en maxiKiosco.
+2. ✅ **Reglas en `shared/turnos.ts`** (`a23f38b`): `efectivoCalculado`, `calculadoPorMedio`, `resolverArqueo` (arqueo ciego), `validarRetiro`, `validarEfectivoDejado`, `montoRetiroCierre`, `diferenciaApertura`, `antiguedadTurno`. 13 tests.
+
+**Falta, en este orden:**
+
+3. **Repositorios** (`turnos.ts`):
+   - `abrirTurno` con monto sugerido, diferencia y motivo.
+   - `turnoAbierto` con dueño y antigüedad.
+   - `registrarVenta` exige ser el dueño del turno.
+   - `registrarMovimientoCaja`: ingreso libre; retiro con PIN si es cajero y sin pasar el efectivo calculado.
+   - `cerrarTurno` (normal y forzado): exige carrito vacío; arqueo, `retiro_cierre`, `efectivo_dejado` y evento de forzado, todo en un batch con outbox.
+   - `resumenTurno` y `zDiario`.
+   - Tests.
+4. **UI de apertura, turno ajeno (con "de otro día" destacado) y retiros/ingresos (`F7`).**
+5. **UI de cierre** (arqueo ciego, diferencias, efectivo que queda) **y Z del turno**.
+6. **Reportes** por turno y empleado, y **Z diario**.
+7. Impresión de Z y comprobante de retiro; probar el autobloqueo a los 10 minutos; versión **0.3.0**; cerrar el bloque en este archivo.
 
 ## Estado anterior (17/11/2026, Ubuntu)
 
@@ -199,7 +239,7 @@ Plan original aprobado el 18/11/2026; reordenado el 17/11 por el cambio de alcan
 | 4   | Pantalla de caja + cobro (+ EAN-13 de balanza, opcional y apagado)              | ✅                               |
 | 5   | Ticket ESC/POS (Windows RAW; COM y red después)                                 | ✅ (falta probar con la térmica) |
 | 6   | Multi-sede local y roles (sedes, cajas, `perfil_sedes`, `producto_sede`, dueño) | ✅ (0.2.1)                       |
-| 7   | Turnos por empleado (traspaso, retiros, arqueo, cierre forzado, Z, reportes)    | Pendiente                        |
+| 7   | Turnos por empleado (traspaso, retiros, arqueo, cierre forzado, Z, reportes)    | 🚧 en curso (2 de 7 pasos)       |
 
 **Después de la Fase 1 (orden para llegar cuanto antes a sync + panel web):**
 
