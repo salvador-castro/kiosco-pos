@@ -124,11 +124,21 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 ### Al retomar en otra máquina
 
-- [ ] `pnpm install`. Para la app desktop: Rust stable. En Ubuntu, además, las dependencias de sistema de Tauri: `libwebkit2gtk-4.1-dev`, `build-essential`, `libssl-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`.
+**Estado al pasar a otra PC (18/11):** todo commiteado y pusheado en `main` (`89bdda7`, versión 0.2.0), CI y `Desktop (.exe)` en verde. La rama `feat/multisede` ya está mergeada (se puede borrar).
+
+- [ ] Requisitos: Git, Node ≥ 22, pnpm (`corepack enable`), Rust stable (`rustup`).
+  - **Windows:** Visual Studio Build Tools con "Desarrollo para el escritorio con C++" (lo necesita Rust/Tauri). WebView2 ya viene con Windows 11.
+  - **Ubuntu:** dependencias de Tauri: `libwebkit2gtk-4.1-dev`, `build-essential`, `libssl-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`.
+- [ ] `git pull` (o clonar `salvador-castro/kiosco-pos`) y `pnpm install`.
 - [ ] Recrear los `.env.local` (no están en el repo): `apps/web/.env.local` (URL, publishable y secret key de maxiKiosco), `apps/desktop/.env.local` y, en la raíz, `.env.local` con `SUPABASE_DB_URL` si se va a usar `db:seed:clean`. Modelo: `.env.example`.
 - [ ] `pnpm exec supabase login` y `pnpm db:link --project-ref kxaygskhpuykrtysklim`. `supabase/.temp` no se versiona.
-- [ ] Verificar: `pnpm lint && pnpm typecheck && pnpm test`, y `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml`.
-- El `.exe` solo se buildea en Windows o en la CI (`Desktop (.exe)`). En macOS y Ubuntu, `pnpm dev:desktop` abre la app nativa. La base local queda en `~/Library/Application Support/ar.kiosco.pos/` (macOS) o `~/.local/share/ar.kiosco.pos/` (Linux).
+  - Para migraciones: `pnpm db:push --password` (o la variable `SUPABASE_DB_PASSWORD`). Dentro de Claude Code, si el CLI falla con `EADDRINUSE`, quitar `BUN_INSPECT` del entorno (Linux/macOS: `env -u BUN_INSPECT …`; PowerShell: `Remove-Item Env:BUN_INSPECT`).
+- [ ] Verificar: `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test`, y `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml`.
+- [ ] `pnpm dev:desktop` abre la app. Al iniciar aplica las migraciones locales pendientes con backup. Base local:
+  - Windows: `%APPDATA%\ar.kiosco.pos\kiosco.db` (backups en `backups\` al lado). Si esa PC tiene una base vieja, migra sola y queda en "Sede 1 · Caja 1".
+  - macOS: `~/Library/Application Support/ar.kiosco.pos/`. Linux: `~/.local/share/ar.kiosco.pos/`.
+- El `.exe` se buildea en Windows (`pnpm build:exe`) o en la CI (`Desktop (.exe)`, artefacto del workflow).
+- Al abrir Claude Code en la otra PC: leer `CLAUDE.md`, este archivo y `PROJECT_SPEC.md` (las reglas del proyecto viven en el repo, no en la memoria local de Claude).
 
 ### Pendientes del usuario
 
