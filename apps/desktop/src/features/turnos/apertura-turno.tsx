@@ -28,8 +28,11 @@ export function AperturaTurno() {
     queryKey: ['turno-sugerido', actor.cajaId],
     queryFn: () => montoSugerido(db, actor.cajaId),
   })
-  if (sugerido.isPending) return null
-  return <FormApertura sugerido={sugerido.data ?? null} />
+  // Wait for the fresh value (a cached one may be stale right after a close), and remount
+  // the form if it changes so the amount comes preloaded.
+  if (sugerido.isPending || sugerido.isFetching) return null
+  const valor = sugerido.data ?? null
+  return <FormApertura key={String(valor)} sugerido={valor} />
 }
 
 function FormApertura({ sugerido }: { sugerido: number | null }) {

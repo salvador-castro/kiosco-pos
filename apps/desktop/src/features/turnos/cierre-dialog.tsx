@@ -121,10 +121,9 @@ export function CierreTurnoDialog({
     setGuardando(true)
     try {
       const r = await cerrarTurno(db, actor, pedido)
+      // The open-shift query is refreshed on "Terminar": refreshing it now would unmount
+      // this dialog (the cash screen switches to the opening) before showing the result.
       setResultado(r)
-      void queryClient.invalidateQueries({ queryKey: ['turno'] })
-      void queryClient.invalidateQueries({ queryKey: ['turno-sugerido'] })
-      void queryClient.invalidateQueries({ queryKey: ['reportes'] })
       void imprimirZTurno(actor.cajaId, r.turnoId).then((p) => !p.ok && avisarErrorImpresion(p))
     } catch (e) {
       setError(mensajeError(e))
@@ -146,6 +145,9 @@ export function CierreTurnoDialog({
   }
 
   const terminar = () => {
+    void queryClient.invalidateQueries({ queryKey: ['turno'] })
+    void queryClient.invalidateQueries({ queryKey: ['turno-sugerido'] })
+    void queryClient.invalidateQueries({ queryKey: ['reportes'] })
     onCerrar()
     // The owner closed their own shift: back to the login for the next person.
     if (!forzado) bloquear()
