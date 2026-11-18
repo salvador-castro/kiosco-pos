@@ -1,5 +1,5 @@
 /**
- * Roles: admin (technician: everything + ARCA, PC linking, advanced settings), duenio
+ * Roles: admin (technician: everything + ARCA and advanced settings), duenio
  * (owner: all business across every sede), encargado and cajero (limited to the sedes
  * assigned in perfil_sedes). `duenio` has no ñ on purpose (enums in Postgres/SQLite/JSON).
  */
@@ -56,7 +56,8 @@ export const PERMISOS = {
   // Administración
   'usuarios.gestionar': NEGOCIO,
   'sedes.gestionar': NEGOCIO,
-  'caja.vincular': TECNICO,
+  /** Link / replace the PC of a caja (Fase 1 local; F2.1 online with email + MFA). */
+  'caja.vincular': NEGOCIO,
   /** Discount cap, negative stock, auto-lock, rounding, ticket footer, print mode. */
   'ajustes.caja': NEGOCIO,
   /** Pick the printer from the list, paper width, test print. */

@@ -22,7 +22,7 @@ const MATRIZ: Record<Permiso, Record<Rol, boolean>> = {
   'precios.actualizacion_masiva': { admin: true, duenio: true, encargado: false, cajero: false },
   'usuarios.gestionar': { admin: true, duenio: true, encargado: false, cajero: false },
   'sedes.gestionar': { admin: true, duenio: true, encargado: false, cajero: false },
-  'caja.vincular': { admin: true, duenio: false, encargado: false, cajero: false },
+  'caja.vincular': { admin: true, duenio: true, encargado: false, cajero: false },
   'ajustes.caja': { admin: true, duenio: true, encargado: false, cajero: false },
   'ajustes.impresora': { admin: true, duenio: true, encargado: true, cajero: false },
   'ajustes.avanzados': { admin: true, duenio: false, encargado: false, cajero: false },
@@ -49,7 +49,7 @@ describe('matriz de permisos', () => {
     expect(permisosDe('admin')).toHaveLength(Object.keys(PERMISOS).length)
     expect(
       (Object.keys(PERMISOS) as Permiso[]).filter((p) => !can({ rol: 'duenio' }, p)).sort(),
-    ).toEqual(['ajustes.avanzados', 'arca.configurar', 'caja.vincular'])
+    ).toEqual(['ajustes.avanzados', 'arca.configurar'])
   })
 
   it('el encargado edita valores de su sede pero no el precio general ni el costo', () => {

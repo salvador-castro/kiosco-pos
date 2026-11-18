@@ -428,12 +428,14 @@ function FormularioProducto({
                 <>
                   <Campo
                     id="minimo"
-                    label={`Stock mínimo general${f.unidadVenta === 'kg' ? ' (kg)' : ''}`}
+                    label={`Stock mínimo ${puedeGeneral || id ? 'general' : 'en tu sede'}${f.unidadVenta === 'kg' ? ' (kg)' : ''}`}
                     error={errores.stockMinimo}
                     ayuda={
                       bloqueaGenerales
                         ? ayudaGeneral('El mínimo')
-                        : 'Aparece en faltantes por debajo de este valor.'
+                        : puedeGeneral
+                          ? 'Aparece en faltantes por debajo de este valor.'
+                          : 'Solo para tu sede. Aparece en faltantes por debajo de este valor.'
                     }
                   >
                     <Input

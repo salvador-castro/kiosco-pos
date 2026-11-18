@@ -159,6 +159,17 @@ describe('encargado y catálogo', () => {
     ])
   })
 
+  it('el stock mínimo que carga al crear queda solo como mínimo de su sede', async () => {
+    const { db, actorEnc, campus, actor } = await dosSedes()
+    const id = await crearProducto(db, actorEnc, producto({ stockMinimo: 5_000 }))
+    const p = await obtenerProducto(db, id, actor.sedeId)
+    expect(p?.stockMinimo).toBe(0)
+    expect(p?.porSede).toEqual([
+      expect.objectContaining({ sedeId: campus.sedeId, stockMinimo: null }),
+      expect.objectContaining({ sedeId: actor.sedeId, stockMinimo: 5_000 }),
+    ])
+  })
+
   it('edita datos descriptivos y valores de su sede, pero no el precio general ni otra sede', async () => {
     const { db, actor, actorEnc, campus } = await dosSedes()
     const id = await crearProducto(db, actor, producto())
@@ -238,18 +249,26 @@ describe('sedes y cajas', () => {
     ])
   })
 
-  it('revincular: solo admin, sin turno abierto ni carrito; queda el evento', async () => {
+  it('revincular: admin o dueño, sin turno abierto ni carrito; queda el evento', async () => {
     const { db, sqlite, pins, actor, otraSede } = await setupConAdmin()
     const campus = await otraSede()
-    const duenia = await crearUsuario(db, pins, actor, {
-      nombre: 'Marta',
-      rol: 'duenio',
+    const enc = await crearUsuario(db, pins, actor, {
+      nombre: 'Enc',
+      rol: 'encargado',
+      sedes: [actor.sedeId],
       pin: '730194',
       pinConfirmacion: '730194',
     })
-    await expect(
-      vincularEstaPC(db, { ...actor, perfilId: duenia.id }, campus.cajaId),
-    ).rejects.toThrow(/permiso/)
+    await expect(vincularEstaPC(db, { ...actor, perfilId: enc.id }, campus.cajaId)).rejects.toThrow(
+      /permiso/,
+    )
+    const duenia = await crearUsuario(db, pins, actor, {
+      nombre: 'Marta',
+      rol: 'duenio',
+      pin: '581937',
+      pinConfirmacion: '581937',
+    })
+    const actorDuenia = { ...actor, perfilId: duenia.id }
 
     await abrirTurno(db, actor, 0)
     await expect(vincularEstaPC(db, actor, campus.cajaId)).rejects.toThrow(/turno abierto/)
@@ -274,11 +293,14 @@ describe('sedes y cajas', () => {
     await expect(vincularEstaPC(db, actor, campus.cajaId)).rejects.toThrow(/venta en curso/)
     sqlite.prepare('delete from carrito_actual').run()
 
-    await vincularEstaPC(db, actor, campus.cajaId)
+    await vincularEstaPC(db, actorDuenia, campus.cajaId)
     expect(await cajaLocal(db)).toMatchObject({
       id: campus.cajaId,
       sede: { id: campus.sedeId, codigo: 'CAM' },
     })
+    expect(
+      sqlite.prepare("select perfil_id from eventos_seguridad where tipo = 'caja_vinculada'").get(),
+    ).toEqual({ perfil_id: duenia.id })
     expect(eventos(sqlite, 'caja_vinculada')).toEqual([
       expect.objectContaining({
         caja_id: actor.cajaId,

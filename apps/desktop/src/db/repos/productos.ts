@@ -404,7 +404,8 @@ function insertValoresSede(
  *
  * Created by an encargado (no `productos.precio_general`): no cost (unique per comercio,
  * dueño/admin only); the price is stored as general (it's mandatory) AND as the sede's own
- * price; every other sede gets a "disabled" row; pending review.
+ * price; the min stock goes ONLY to their sede (general stays 0); every other sede gets a
+ * "disabled" row; pending review.
  */
 export function crearProducto(db: Db, actor: Actor, input: ProductoInput, now = new Date()) {
   return enSerie(db, async () => {
@@ -418,7 +419,7 @@ export function crearProducto(db: Db, actor: Actor, input: ProductoInput, now = 
       id: newId(),
       ...camposDescriptivos(datos),
       ...camposGenerales(datos),
-      ...(general ? {} : { costo: 0, margenBps: null }),
+      ...(general ? {} : { costo: 0, margenBps: null, stockMinimo: 0 }),
       creadoPor: actor.perfilId,
       revisionPendiente: !general,
       ...metaAlta(now),
@@ -469,7 +470,11 @@ export function crearProducto(db: Db, actor: Actor, input: ProductoInput, now = 
               db,
               p.id,
               actor.sedeId,
-              { habilitado: true, precioVenta: p.precioVenta, stockMinimo: p.stockMinimo },
+              {
+                habilitado: true,
+                precioVenta: p.precioVenta,
+                stockMinimo: datos.stockMinimo > 0 ? datos.stockMinimo : null,
+              },
               now,
             ),
             ...insertHistorial(
