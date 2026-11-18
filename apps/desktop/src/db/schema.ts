@@ -17,6 +17,7 @@ import {
   MEDIOS_PAGO,
   ROLES,
   TIPOS_EVENTO_SEGURIDAD,
+  TIPOS_MOVIMIENTO_CAJA,
   TIPOS_MOVIMIENTO_STOCK,
   UNIDADES_VENTA,
 } from '@kiosco/shared'
@@ -392,8 +393,6 @@ export const arqueosCaja = sqliteTable(
     uniqueIndex('arqueos_caja_turno_medio_uq').on(t.turnoId, t.medio),
   ],
 )
-
-export const TIPOS_MOVIMIENTO_CAJA = ['retiro', 'ingreso', 'retiro_cierre'] as const
 
 /**
  * Cash withdrawals / deposits during a shift. `retiro_cierre` = cash taken at closing
