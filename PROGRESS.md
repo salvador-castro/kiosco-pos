@@ -13,7 +13,9 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 ## ▶ Dónde quedamos (18/11/2026, Windows 11)
 
-**Bloque 6: prueba completa en Windows 11 con la app real (0.2.0), corregida en 0.2.1.** La migración `20261123000000_multisede.sql` ya estaba aplicada en maxiKiosco (verificado con `migration list --remote`).
+**Bloque 6 cerrado ✅ (OK del usuario con la 0.2.1, 18/11).** Después del OK: el stock mínimo que carga un encargado al crear un producto va **solo a su sede** (decisión 2b) y `caja.vincular` pasa a **admin y dueño**. `PROJECT_SPEC.md` §3.1 define la instalación en producción (F2.1).
+
+**Prueba del bloque 6:** completa en Windows 11 con la app real (0.2.0), corregida en 0.2.1. La migración `20261123000000_multisede.sql` ya estaba aplicada en maxiKiosco (verificado con `migration list --remote`).
 
 **Cómo se probó:** con `pnpm dev:desktop` y Playwright conectado por CDP a WebView2 (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`), sobre una base nueva. Antes se copió `%APPDATA%\ar.kiosco.pos` y al final se restauró tal como estaba. Resultado de cada punto del checklist:
 
@@ -42,14 +44,14 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 **Limitación encontrada:** en 0.2.x no hay cierre de turno (llega en el bloque 7). Una PC que abrió un turno **no se puede revincular** hasta entonces, y vas a ver el mensaje "Cerrá el turno abierto…" si probás revincular después de vender. En la prueba se cerró el turno directo en la base.
 
-**Pendiente de decisión:** al **crear** un producto, la encargada carga "Stock mínimo general" y se guarda como mínimo general y además como propio de su sede. La spec solo exceptúa el precio al crear. Opciones: (a) dejarlo así, en espejo con el precio; (b) guardarlo solo como mínimo de su sede.
+**Decidido (2b):** el stock mínimo que carga la encargada al crear queda solo como mínimo de su sede; el general queda en 0. En el formulario, para ella el campo se llama "Stock mínimo en tu sede".
 
-**Ruido conocido (sin acción):** en desarrollo, React 19 avisa en consola "Encountered a script tag…". Viene de `next-themes` 0.4.6 (la última versión) y no aparece en producción. Si molesta, se reemplaza por un ThemeProvider propio de ~40 líneas.
+**Ruido conocido (se deja así, decidido):** en desarrollo, React 19 avisa en consola "Encountered a script tag…". Viene de `next-themes` 0.4.6 y no aparece en producción.
 
 **Próximo paso exacto:**
 
-1. Tu OK al bloque 6 con la **0.2.1**, y la decisión sobre el stock mínimo.
-2. **Bloque 7, turnos por empleado:** presentar el plan detallado y esperar el OK.
+1. **Bloque 7, turnos por empleado:** plan presentado el 18/11; falta el OK y las respuestas a sus preguntas.
+2. Después, **F2.1** (incluye la instalación de producción de `PROJECT_SPEC.md` §3.1: sin asistente, pantalla "Vincular esta PC" con email + MFA, "Reemplazar PC").
 
 ## Estado anterior (17/11/2026, Ubuntu)
 
@@ -196,7 +198,7 @@ Plan original aprobado el 18/11/2026; reordenado el 17/11 por el cambio de alcan
 | 3   | ABM productos / categorías / proveedores + usuarios                             | ✅                               |
 | 4   | Pantalla de caja + cobro (+ EAN-13 de balanza, opcional y apagado)              | ✅                               |
 | 5   | Ticket ESC/POS (Windows RAW; COM y red después)                                 | ✅ (falta probar con la térmica) |
-| 6   | Multi-sede local y roles (sedes, cajas, `perfil_sedes`, `producto_sede`, dueño) | 🧪 probado (0.2.1), falta tu OK  |
+| 6   | Multi-sede local y roles (sedes, cajas, `perfil_sedes`, `producto_sede`, dueño) | ✅ (0.2.1)                       |
 | 7   | Turnos por empleado (traspaso, retiros, arqueo, cierre forzado, Z, reportes)    | Pendiente                        |
 
 **Después de la Fase 1 (orden para llegar cuanto antes a sync + panel web):**
