@@ -103,7 +103,8 @@ function FormularioProducto({
   // product they set the price (it also becomes their sede's own price) but no cost.
   const puedeGeneral = usePuede('productos.precio_general')
   const bloqueaGenerales = !!id && !puedeGeneral
-  const ayudaGeneral = 'Lo cambian el dueño o el admin. El precio de tu sede está en «Por sede».'
+  const ayudaGeneral = (deTuSede: string) =>
+    `Lo cambian el dueño o el admin. ${deTuSede} de tu sede está en «Por sede».`
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [f, setF] = useState(inicial)
@@ -310,7 +311,7 @@ function FormularioProducto({
                   error={errores.precio}
                   ayuda={
                     bloqueaGenerales
-                      ? ayudaGeneral
+                      ? ayudaGeneral('El precio')
                       : redondeo.paso
                         ? `Redondeo a $${redondeo.paso / 100}`
                         : 'IVA incluido'
@@ -431,7 +432,7 @@ function FormularioProducto({
                     error={errores.stockMinimo}
                     ayuda={
                       bloqueaGenerales
-                        ? ayudaGeneral
+                        ? ayudaGeneral('El mínimo')
                         : 'Aparece en faltantes por debajo de este valor.'
                     }
                   >

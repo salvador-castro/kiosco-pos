@@ -120,7 +120,12 @@ function FilaSede({
         </span>
         <label className="flex items-center gap-2 text-sm">
           Se vende
-          <Switch checked={habilitado} disabled={!editable} onCheckedChange={setHabilitado} />
+          <Switch
+            aria-label={`Se vende en ${valores.sedeNombre}`}
+            checked={habilitado}
+            disabled={!editable}
+            onCheckedChange={setHabilitado}
+          />
         </label>
       </div>
       <div className="grid grid-cols-2 gap-2">

@@ -15,6 +15,8 @@ const MAX_BYTES: usize = 256 * 1024;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ImpresoraError {
+    /// Only built by the non-Windows stub.
+    #[cfg_attr(windows, allow(dead_code))]
     #[error("{0}")]
     NoSoportado(&'static str),
     #[error("{0}")]

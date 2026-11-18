@@ -171,7 +171,11 @@ export function ProductosPage() {
         <EstadoVacio>No se pudo cargar el listado: {mensajeError(productos.error)}</EstadoVacio>
       ) : productos.data?.filas.length === 0 ? (
         <EstadoVacio>
-          {busqueda ? 'Ningún producto coincide con la búsqueda.' : 'Todavía no hay productos.'}
+          {busqueda
+            ? 'Ningún producto coincide con la búsqueda.'
+            : estado !== 'todos' || categoriaId !== NINGUNO
+              ? `Ningún producto con estos filtros.${estado === 'activos' ? ' «Activos» muestra solo los que se venden en esta sede.' : ''}`
+              : 'Todavía no hay productos.'}
         </EstadoVacio>
       ) : (
         <div className="rounded-lg border">
