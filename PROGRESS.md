@@ -50,8 +50,8 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 **Próximo paso exacto:**
 
-1. **Bloque 7, turnos por empleado: en curso** (plan aprobado el 18/11, ver "Bloque 7" abajo). Hechos: migración, reglas, repositorio, impresión y UI. **Siguiente: terminar la prueba E2E y la 0.3.0** (ver "Bloque 7" abajo).
-2. Después, **F2.1** (incluye la instalación de producción de `PROJECT_SPEC.md` §3.1: sin asistente, pantalla "Vincular esta PC" con email + MFA, "Reemplazar PC").
+1. **Bloque 7, turnos por empleado: implementado y probado de punta a punta (0.3.0). Falta tu prueba manual** con la lista de "Bloque 7: lista de prueba" abajo.
+2. Con tu OK, **F2.1** (presentar el plan y esperar el OK) (incluye la instalación de producción de `PROJECT_SPEC.md` §3.1: sin asistente, pantalla "Vincular esta PC" con email + MFA, "Reemplazar PC").
 
 ### Bloque 7: turnos por empleado (en curso, versión a probar: 0.3.0)
 
@@ -81,14 +81,34 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 3. ✅ **Repositorio** `turnos.ts` (`01e7af5`): apertura con sugerido, solo el dueño vende y mueve efectivo, retiros (PIN del cajero, tope del efectivo), cierre normal y forzado (carrito vacío, arqueo ciego, `retiro_cierre`), resúmenes, reportes y Z diario. 10 tests.
 4. ✅ **Impresión** (`d702af8`): Z del turno, Z diario y comprobante de retiro/ingreso (`impresion/z.ts`), con vista previa. 7 tests.
 5. ✅ **UI** (`b8c384e`): apertura con sugerido y diferencia; pantalla "Turno de X abierto" con aviso "De otro día"; F7 retiros/ingresos; "Cerrar turno" con arqueo ciego y confirmación; página **Reportes** (turnos, controles, detalle con Z y eventos, Z diario).
-6. 🔧 **Prueba de punta a punta (en curso):** la parte 1 pasó hasta el cierre y encontró 2 bugs, corregidos en `83536d6` pero **sin volver a probar**:
+6. ✅ **Prueba de punta a punta en Windows 11** (Playwright por CDP sobre la app real, con la base respaldada y restaurada al final). Encontró 2 bugs, corregidos en `83536d6` y reprobados:
    - el resultado del cierre se desmontaba al refrescar el turno (ahora se refresca al tocar "Terminar");
    - el monto sugerido no se precargaba por un valor viejo en caché.
+     Pasó todo: apertura sin sugerido, venta, ingreso, retiro excesivo bloqueado después del PIN, retiro con PIN, cierre bloqueado con carrito, arqueo ciego (calculado oculto, efectivo obligatorio, confirmación, diferencia −$100), "Terminar" al login, apertura con sugerido $500 y diferencia −$50 con motivo, turno ajeno de hoy, cierre forzado por cajera con PIN, turno "de otro día" destacado ("abierto ayer 17:00"), cierre forzado por admin, Reportes (3 turnos, diferencias, forzados, ítems quitados), detalle con Z y eventos, Z diario. **Autobloqueo confirmado:** con 1 min bloquea a los 60 s exactos (pendiente del bloque 2, cerrado).
+7. ✅ **Versión 0.3.0.**
 
-**Próximo paso exacto:**
+### Bloque 7: lista de prueba (0.3.0)
 
-1. Volver a correr la prueba E2E desde cero (`pnpm dev:desktop` con `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`; scripts de Playwright en el scratchpad de la sesión, hay que recrearlos): cierre con resultado y "Terminar"; apertura de Beto con sugerido $500 y diferencia; turno ajeno con cierre forzado por cajera + PIN; turno de otro día (editar `abierto_en` en la base de prueba); Reportes y Z diario; autobloqueo a 1 min.
-2. Versión **0.3.0** (`pnpm version:desktop 0.3.0`), cerrar el bloque en este archivo y armar la lista de prueba para el usuario.
+Con `pnpm dev:desktop` o el `.exe` del workflow "Desktop (.exe)". Necesitás un cajero, un encargado y un producto.
+
+1. **Apertura:** como cajero, el primer turno de la caja pide el efectivo sin sugerencia. Abrí con $1.000.
+2. **Venta y F7:** vendé algo en efectivo. `F7` → Ingreso (o tecla `I`) de $500 con motivo: no pide PIN. `F7` → Retiro de un monto mayor al efectivo: pide PIN de encargado y después lo rechaza ("No podés retirar más…"). Retiro válido con PIN: queda registrado; si hay impresora, sale el comprobante con firma y se abre el cajón.
+3. **Cierre con venta en curso:** escaneá un producto y tocá "Cerrar turno": no deja ("cobrala o cancelala").
+4. **Cierre:** cancelá la venta (Esc) y tocá "Cerrar turno":
+   - no muestra lo calculado; el efectivo es obligatorio; los otros medios son opcionales;
+   - "Queda en caja" y "Se retira al cierre" se ven mientras escribís; podés recontar;
+   - al confirmar avisa que no se puede modificar; después muestra calculado, declarado y diferencias, imprime el Z (o "Ver Z") y "Terminar" vuelve al login.
+5. **Apertura siguiente:** como encargado, el efectivo viene precargado con lo que quedó. Cambialo: muestra la diferencia y pide un motivo opcional.
+6. **Turno ajeno:** bloqueá (Ctrl+L) y entrá como cajero: "Turno de X abierto…" bloquea solo la venta (el resto del menú anda). "Cerrar el turno de X" pide PIN de encargado y hace el cierre forzado; queda marcado como forzado.
+7. **Turno de otro día:** dejá un turno abierto hasta el día siguiente (o cambiá la hora de la PC): la pantalla lo destaca con "De otro día" y "abierto ayer HH:MM".
+8. **Reportes** (encargado, dueño o admin): turnos por fecha y empleado con diferencias de arqueo y apertura, ítems quitados, canceladas, descuentos, precios y cajón; tocá un turno para ver su Z y sus eventos (con quién autorizó); "Ver Z diario" / "Imprimir".
+9. **Autobloqueo:** en Ajustes poné 1 minuto y no toques nada: vuelve al login.
+10. **Revincular** (admin o dueño): ahora que se pueden cerrar turnos, con el turno cerrado "Vincular esta PC" funciona.
+
+**Notas:**
+
+- Los reportes muestran solo los turnos de esta PC; el consolidado de la sede llega con el panel web (F2.3).
+- Una base que ya tenía turnos de la 0.2.x migra sola al abrir (backup en `backups\`); esos turnos quedan sin monto sugerido.
 
 ## Estado anterior (17/11/2026, Ubuntu)
 
@@ -228,15 +248,15 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 Plan original aprobado el 18/11/2026; reordenado el 17/11 por el cambio de alcance multi-sede. Las decisiones están en `PROJECT_SPEC.md`.
 
-| #   | Bloque                                                                          | Estado                           |
-| --- | ------------------------------------------------------------------------------- | -------------------------------- |
-| 1   | Capa SQLite (rusqlite + Drizzle, migraciones al iniciar con backup)             | ✅                               |
-| 2   | Login por PIN offline + asistente de primer arranque                            | ✅                               |
-| 3   | ABM productos / categorías / proveedores + usuarios                             | ✅                               |
-| 4   | Pantalla de caja + cobro (+ EAN-13 de balanza, opcional y apagado)              | ✅                               |
-| 5   | Ticket ESC/POS (Windows RAW; COM y red después)                                 | ✅ (falta probar con la térmica) |
-| 6   | Multi-sede local y roles (sedes, cajas, `perfil_sedes`, `producto_sede`, dueño) | ✅ (0.2.1)                       |
-| 7   | Turnos por empleado (traspaso, retiros, arqueo, cierre forzado, Z, reportes)    | 🚧 en curso (falta E2E y 0.3.0)  |
+| #   | Bloque                                                                          | Estado                                  |
+| --- | ------------------------------------------------------------------------------- | --------------------------------------- |
+| 1   | Capa SQLite (rusqlite + Drizzle, migraciones al iniciar con backup)             | ✅                                      |
+| 2   | Login por PIN offline + asistente de primer arranque                            | ✅                                      |
+| 3   | ABM productos / categorías / proveedores + usuarios                             | ✅                                      |
+| 4   | Pantalla de caja + cobro (+ EAN-13 de balanza, opcional y apagado)              | ✅                                      |
+| 5   | Ticket ESC/POS (Windows RAW; COM y red después)                                 | ✅ (falta probar con la térmica)        |
+| 6   | Multi-sede local y roles (sedes, cajas, `perfil_sedes`, `producto_sede`, dueño) | ✅ (0.2.1)                              |
+| 7   | Turnos por empleado (traspaso, retiros, arqueo, cierre forzado, Z, reportes)    | 🧪 probado E2E (0.3.0), falta tu prueba |
 
 **Después de la Fase 1 (orden para llegar cuanto antes a sync + panel web):**
 
