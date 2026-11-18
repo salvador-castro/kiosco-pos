@@ -11,7 +11,47 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 | 3 — ARCA                | Pendiente                                | —          |
 | 4 — Extras              | Pendiente                                | —          |
 
-## ▶ Dónde quedamos (17/11/2026, Ubuntu)
+## ▶ Dónde quedamos (18/11/2026, Windows 11)
+
+**Bloque 6: prueba completa en Windows 11 con la app real (0.2.0), corregida en 0.2.1.** La migración `20261123000000_multisede.sql` ya estaba aplicada en maxiKiosco (verificado con `migration list --remote`).
+
+**Cómo se probó:** con `pnpm dev:desktop` y Playwright conectado por CDP a WebView2 (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`), sobre una base nueva. Antes se copió `%APPDATA%\ar.kiosco.pos` y al final se restauró tal como estaba. Resultado de cada punto del checklist:
+
+- ✅ La base local migró de v1 a v6 al abrir, con copia en `backups\`.
+- ✅ Asistente de 4 pasos; la cabecera muestra "Medrano · Caja 1".
+- ✅ Sedes: código duplicado rechazado ("El código MED ya lo usa la sede Medrano"); el código se guarda en mayúsculas. Cajas con número único por sede.
+- ✅ Usuarios: un cajero solo de Campus no aparece en el login de Medrano. El dueño necesita PIN de 6–8 dígitos (rechaza 4), no puede tocar al admin ("Solo un admin") ni asignar el rol Administrador, y no ve "Vincular esta PC".
+- ✅ Productos: el precio propio de Medrano ($850, general $800) se usa en la caja. Deshabilitado en Medrano: la caja dice "está desactivado" y no aparece en las sugerencias.
+- ✅ Tickets: `MED-C01-000001` y `CAM-C03-000001`, con la sede en el encabezado.
+- ✅ Encargada:
+  - Crea un producto sin costo, que se habilita solo en su sede y se vende en el momento.
+  - No puede cambiar el precio general; sí el de su sede, en «Por sede».
+  - Menú sin Sedes ni Usuarios. En Ajustes solo toca la impresora y el ancho.
+- ✅ Dueño: "Pendientes de revisión 1 · sin costo". Al revisar (costo y habilitación en Campus) queda el evento `producto_revisado`.
+- ✅ Revincular: con turno abierto lo bloquea ("Cerrá el turno abierto…"). Sin turno, revincula a Campus · Caja 3 (en el login aparece la cajera de Campus pero no la encargada de Medrano) y vuelve a Medrano. Queda el evento `caja_vinculada` con cajas de origen y destino.
+- ✅ F9 en Campus: la autorización ofrece solo a admin y dueño, no a la encargada de Medrano. Queda `precio_modificado` con `autorizado_por`.
+- ✅ "Buscar impresoras" lista las mismas impresoras que `Get-Printer`. No se imprimió nada, porque son impresoras reales de la oficina.
+
+**Corregido en 0.2.1:**
+
+- Debajo de "Stock mínimo general", la encargada veía "El **precio** de tu sede…": ahora dice "El mínimo de tu sede…".
+- Los switches de «Por sede» se llamaban todos "Se vende": ahora son "Se vende en Campus", "Se vende en Medrano", etc. (accesibilidad).
+- El listado de productos con filtros que dejaban la lista vacía decía "Todavía no hay productos." Ahora dice "Ningún producto con estos filtros" y aclara que «Activos» muestra solo lo que se vende en esta sede.
+- El botón de cierre de los diálogos decía "Close" (texto para lectores de pantalla): ahora "Cerrar".
+- Warning de Rust en Windows (`NoSoportado` sin construir) resuelto.
+
+**Limitación encontrada:** en 0.2.x no hay cierre de turno (llega en el bloque 7). Una PC que abrió un turno **no se puede revincular** hasta entonces, y vas a ver el mensaje "Cerrá el turno abierto…" si probás revincular después de vender. En la prueba se cerró el turno directo en la base.
+
+**Pendiente de decisión:** al **crear** un producto, la encargada carga "Stock mínimo general" y se guarda como mínimo general y además como propio de su sede. La spec solo exceptúa el precio al crear. Opciones: (a) dejarlo así, en espejo con el precio; (b) guardarlo solo como mínimo de su sede.
+
+**Ruido conocido (sin acción):** en desarrollo, React 19 avisa en consola "Encountered a script tag…". Viene de `next-themes` 0.4.6 (la última versión) y no aparece en producción. Si molesta, se reemplaza por un ThemeProvider propio de ~40 líneas.
+
+**Próximo paso exacto:**
+
+1. Tu OK al bloque 6 con la **0.2.1**, y la decisión sobre el stock mínimo.
+2. **Bloque 7, turnos por empleado:** presentar el plan detallado y esperar el OK.
+
+## Estado anterior (17/11/2026, Ubuntu)
 
 **Bloque 5 de la Fase 1 cerrado ✅** (17/11): probado en Ubuntu (Ajustes, vista previa, F10) y en Windows 10 con el `.exe` 0.1.0 (instala, WebView2 OK, asistente OK). Migración `20261122000000` aplicada en maxiKiosco por el usuario. **Pendiente:** la impresión real en la térmica, cuando esté disponible.
 
@@ -230,7 +270,7 @@ Los bloques viejos 6 (stock), 7 (turnos), 8 (reporte de ítems quitados y ventas
 | `20261120000000_comercio_fiscal_opcional.sql`  | CUIT y condición IVA opcionales                   |
 | `20261121000000_eventos_usuarios.sql`          | eventos de gestión de usuarios                    |
 | `20261122000000_eventos_ajustes_impresion.sql` | ajustes, cajón manual, reimpresión                |
-| `20261123000000_multisede.sql`                 | ⏳ sin aplicar: sedes, perfil_sedes, cajas, dueño |
+| `20261123000000_multisede.sql`                 | sedes, perfil_sedes, cajas, dueño                 |
 
 ## Decisiones tomadas
 
