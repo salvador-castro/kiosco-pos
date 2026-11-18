@@ -270,7 +270,7 @@ describe('sedes y cajas', () => {
     })
     const actorDuenia = { ...actor, perfilId: duenia.id }
 
-    await abrirTurno(db, actor, 0)
+    await abrirTurno(db, actor, { montoInicial: 0 })
     await expect(vincularEstaPC(db, actor, campus.cajaId)).rejects.toThrow(/turno abierto/)
     sqlite.prepare("update turnos set estado = 'cerrado'").run()
     await guardarCarrito(db, actor, {
@@ -338,7 +338,7 @@ describe('venta en una sede', () => {
   it('lleva sede, caja y turno; el stock baja en esa sede; los eventos llevan el turno', async () => {
     const { db, sqlite, actor, campus } = await dosSedes()
     await crearProducto(db, actor, producto({ stockInicial: 10_000 }))
-    const turno = await abrirTurno(db, actor, 0)
+    const { id: turno } = await abrirTurno(db, actor, { montoInicial: 0 })
     const r = await buscarParaVenta(db, actor.sedeId, '1234', CONFIG_BALANZA_DEFAULT)
     if (r.tipo !== 'producto') throw new Error(r.tipo)
     const { carrito } = agregarItem(CARRITO_VACIO, r.producto, 2000, newId)

@@ -43,7 +43,7 @@ import {
   type Actor,
 } from './comun'
 import { enSede, habilitadoEnSede, precioEfectivo } from './productos'
-import { turnoAbierto } from './turnos'
+import { exigirTurnoPropio, turnoAbierto } from './turnos'
 
 export interface ProductoEnCaja extends ProductoVendible {
   /** Current stock (thousandths). */
@@ -337,8 +337,8 @@ export function registrarVenta(db: Db, actor: Actor, datos: DatosVenta, now = ne
     await exigirPermiso(db, actor, 'venta.cobrar')
     const { carrito } = datos
     if (carrito.items.length === 0) throw new ErrorNegocio('La venta no tiene ítems')
-    const turno = await turnoAbierto(db, actor.cajaId)
-    if (!turno) throw new ErrorNegocio('No hay un turno abierto en esta caja')
+    // Only the shift owner sells in it.
+    const turno = await exigirTurnoPropio(db, actor)
 
     const t = totales(carrito)
     const pagos = resolverPagos(t.total, datos.pagos)

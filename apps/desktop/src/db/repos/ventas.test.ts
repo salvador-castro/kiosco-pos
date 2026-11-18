@@ -86,13 +86,13 @@ describe('turno', () => {
   it('apertura mínima: número correlativo, una sola abierta, outbox', async () => {
     const { db, actor, contar } = await caja()
     expect(await turnoAbierto(db, actor.cajaId)).toBeNull()
-    await abrirTurno(db, actor, 500_000, T1)
+    await abrirTurno(db, actor, { montoInicial: 500_000 }, T1)
     expect(await turnoAbierto(db, actor.cajaId)).toMatchObject({
       numero: 1,
       montoInicial: 500_000,
       abiertoPor: 'Diego',
     })
-    await expect(abrirTurno(db, actor, 0)).rejects.toThrow(/Ya hay un turno/)
+    await expect(abrirTurno(db, actor, { montoInicial: 0 })).rejects.toThrow(/Ya hay un turno/)
     expect(contar('outbox', "tabla = 'turnos'")).toBe(1)
   })
 })
@@ -152,7 +152,7 @@ describe('registrarVenta', () => {
 
   it('guarda venta, ítems, pagos, stock, auditoría F6/F9 y outbox en un batch', async () => {
     const { db, sqlite, pins, actor, alfajorId, quesoId, producto, contar } = await caja()
-    await abrirTurno(db, actor, 0)
+    await abrirTurno(db, actor, { montoInicial: 0 })
     const enc = await crearUsuario(db, pins, actor, {
       nombre: 'Enc',
       rol: 'encargado',
@@ -240,7 +240,7 @@ describe('registrarVenta', () => {
 
   it('pagos insuficientes o política "bloquear" sin stock: no escribe nada', async () => {
     const { db, actor, producto, contar } = await caja()
-    await abrirTurno(db, actor, 0)
+    await abrirTurno(db, actor, { montoInicial: 0 })
     const c = agregar(CARRITO_VACIO, await producto('7790895000997'), 11_000) // stock 10
     await expect(
       registrarVenta(db, actor, {
@@ -309,7 +309,7 @@ describe('auditoría y snapshot del carrito', () => {
 
   it('carrito vacío borra el snapshot; snapshots en serie con la venta', async () => {
     const { db, actor, producto, contar } = await caja()
-    await abrirTurno(db, actor, 0)
+    await abrirTurno(db, actor, { montoInicial: 0 })
     const c = agregar(CARRITO_VACIO, await producto('7790895000997'), 1000)
     // Fire the snapshot write and the sale without awaiting the first: the snapshot must
     // not survive the sale.

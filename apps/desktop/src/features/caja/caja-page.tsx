@@ -56,7 +56,7 @@ function AperturaTurno() {
     if (monto === null) return setError('Importe inválido (ej.: 5.000)')
     setGuardando(true)
     try {
-      await abrirTurno(db, actor, monto)
+      await abrirTurno(db, actor, { montoInicial: monto })
       await queryClient.invalidateQueries({ queryKey: ['turno'] })
       toast.success(`Turno abierto con ${formatARS(monto)} en caja`)
     } catch (e) {

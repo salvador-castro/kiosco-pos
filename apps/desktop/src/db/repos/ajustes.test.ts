@@ -90,7 +90,7 @@ describe('ticket', () => {
       stockInicial: null,
     }
     await crearProducto(db, actor, base)
-    await abrirTurno(db, actor, 0)
+    await abrirTurno(db, actor, { montoInicial: 0 })
     expect(await ultimaVenta(db, actor.cajaId)).toBeNull()
     const r = await buscarParaVenta(db, actor.sedeId, '1234', CONFIG_BALANZA_DEFAULT)
     if (r.tipo !== 'producto') throw new Error(r.tipo)
