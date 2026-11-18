@@ -53,7 +53,7 @@ kiosco-diego/            # carpeta; el monorepo/paquete raíz se llama kiosco-po
 
 - **Offline-first:** la caja **siempre** vende contra su SQLite local. Si no hay internet, el kiosco sigue funcionando.
 - **Multi-sede:** **comercio → sedes → cajas.** Ejemplo real: sede Medrano (Caja 1–2), sede Campus (Caja 1–7). El nombre y el número de caja son únicos dentro de la sede.
-  - **Una PC = una caja**, fija en una sede. Al instalar, el admin **vincula** la PC a sede + caja (Fase 1: asistente local; Fase 2: vinculación contra Supabase). El admin puede **revincular** si la PC cambia de lugar.
+  - **Una PC = una caja**, fija en una sede. Al instalar, un admin o dueño **vincula** la PC a sede + caja (Fase 1: asistente local, solo desarrollo; Fase 2: vinculación contra Supabase, ver §3.1). Admin y dueño pueden **revincular** si la PC cambia de lugar.
   - Cada caja guarda localmente el catálogo del comercio, la configuración por sede de su sede, los usuarios de su sede (más admin y dueño) y sus propias operaciones. Con varias cajas en la misma sede, el stock compartido se consolida al sincronizar; offline cada caja ve sus propios movimientos.
   - **Sin sincronización, cada PC es un comercio aislado:** la operación real con varias PCs empieza en la Fase 2.
 - **Sincronización:**
@@ -76,12 +76,26 @@ kiosco-diego/            # carpeta; el monorepo/paquete raíz se llama kiosco-po
   - **En la caja:** todos los roles entran con **PIN local** (hash bcrypt sincronizado; funciona offline). La caja ya sabe su sede y su caja (cabecera "Campus · Caja 3"). **Solo entran los usuarios asignados a esa sede** (`perfil_sedes`); admin y dueño entran en todas.
   - **PIN:** admin, dueño y encargado 6–8 dígitos; cajero 4–6. Sin dígitos repetidos ni secuencias.
   - **Panel web:** dueño y admin con **Supabase Auth (email + contraseña) + MFA TOTP obligatorio** (`aal2`). El encargado no accede al panel por ahora.
-  - **Fase 1 (sin red):** un asistente de primer arranque crea comercio, Sede 1, Caja 1 y admin, y vincula la PC.
+  - **Fase 1 (sin red):** un asistente de primer arranque crea comercio, Sede 1, Caja 1 y admin, y vincula la PC. **Desde la F2.1 ese asistente queda solo para desarrollo** (ver §3.1).
   - **Bloqueo:** 5 PIN fallidos consecutivos **por caja** → bloqueo de 5 min, duplicándose en bloqueos consecutivos (tope 60 min). Cada intento queda en `eventos_seguridad`.
+
+### 3.1 Instalación y vinculación de cajas (desde F2.1)
+
+- **En producción la app nunca pide crear un comercio.** El asistente de primer arranque (crea comercio, sede, caja y admin locales) queda **solo para desarrollo**, detrás de un flag / build de dev; el build de producción no lo incluye.
+- **Comercio, sedes y cajas se crean** desde el panel web (dueño o admin) o desde la app por un admin o dueño de una caja ya vinculada.
+- **Primer arranque en producción = pantalla "Vincular esta PC":**
+  1. Login con **email + contraseña (+ MFA TOTP)** de un **admin o dueño**.
+  2. Elegir la **sede**.
+  3. Elegir la **caja**, mostrando **solo las disponibles** (sin una PC activa vinculada).
+  4. Se crea el usuario técnico de la caja (`POST /api/cajas/vincular`) y se **descargan** comercio, sede, catálogo con los **precios efectivos de la sede** y los usuarios de esa sede (más admins y dueños).
+  5. La PC queda en el **login por PIN**.
+- **Internet solo es obligatorio para vincular.** Después la caja funciona offline como siempre.
+- **Reinstalación o cambio de PC:** sobre una caja ya vinculada se ofrece **"Reemplazar PC"**, con confirmación explícita. **Revoca el dispositivo anterior** (usuario técnico / refresh token) y registra el evento (`caja_pc_reemplazada`, con quién lo hizo).
+- **Permiso `caja.vincular`: admin y dueño** (vincular, revincular y reemplazar PC).
 
 ## 4. Roles y permisos
 
-Roles: **admin** (técnico: todo lo del dueño + ARCA, vincular/revincular PCs y ajustes avanzados), **dueño** (todo lo de negocio en todas sus sedes), **encargado** y **cajero** (limitados a sus sedes asignadas en `perfil_sedes`). En el código el rol del dueño es `duenio` (sin ñ en el enum; en la UI, "Dueño").
+Roles: **admin** (técnico: todo lo del dueño + ARCA y ajustes avanzados), **dueño** (todo lo de negocio en todas sus sedes), **encargado** y **cajero** (limitados a sus sedes asignadas en `perfil_sedes`). En el código el rol del dueño es `duenio` (sin ñ en el enum; en la UI, "Dueño").
 
 | Permiso | Admin | Dueño | Encargado | Cajero |
 |---|:-:|:-:|:-:|:-:|
@@ -102,7 +116,8 @@ Roles: **admin** (técnico: todo lo del dueño + ARCA, vincular/revincular PCs y
 | Sedes y cajas | ✅ | ✅ | ❌ | ❌ |
 | Ajustes de caja: tope de descuento, stock negativo, autobloqueo, redondeo, pie del ticket, modo de impresión | ✅ | ✅ | ❌ | ❌ |
 | Elegir la impresora de la lista + imprimir prueba | ✅ | ✅ | ✅ | ❌ |
-| Ajustes avanzados: página de códigos, cajón, balanza; vincular / revincular PC | ✅ | ❌ | ❌ | ❌ |
+| Vincular, revincular y reemplazar la PC de una caja (`caja.vincular`) | ✅ | ✅ | ❌ | ❌ |
+| Ajustes avanzados: página de códigos, cajón, balanza | ✅ | ❌ | ❌ | ❌ |
 | Configuración fiscal ARCA | ✅ | ❌ | ❌ | ❌ |
 | Reportes | ✅ todas las sedes | ✅ todas las sedes | ✅ sus sedes, sin márgenes ni costos | ❌ (solo su turno) |
 | Panel web (email + contraseña + MFA) | ✅ | ✅ | ❌ | ❌ |
@@ -164,7 +179,7 @@ Generá las migraciones SQL con **RLS habilitado en todas las tablas**, índices
 - **Importación CSV** de productos (nombre, códigos, categoría, proveedor, costo, margen o precio, stock inicial) **en el panel web**, con previsualización y errores por fila. Exportación y Excel en la Fase 4.
 - **Costo único a nivel comercio** (no por sede); solo lo editan dueño y admin.
 - **Encargado y precios:** puede crear productos y editar los datos descriptivos. Si edita precio, habilitación o stock mínimo, se guarda **siempre como valor propio de su sede** (`producto_sede`), nunca el general.
-- **Producto creado por un encargado:** queda habilitado **solo en su sede**. El precio que carga se guarda como general (es obligatorio) y además como precio propio de su sede; en las demás sedes se crean filas "deshabilitado". Puede cargar stock inicial en su sede y venderlo en el momento (caso excepcional: lo normal es que la mercadería llegue por envío del dueño). Queda **pendiente de revisión**: dueño y admin tienen la vista "Productos pendientes de revisión" con la acción **revisar**, que lo marca como revisado y permite habilitarlo en otras sedes, ajustar el precio general y quitar el precio propio; la revisión queda como evento (`producto_revisado`).
+- **Producto creado por un encargado:** queda habilitado **solo en su sede**. El precio que carga se guarda como general (es obligatorio) y además como precio propio de su sede; en las demás sedes se crean filas "deshabilitado". El **stock mínimo** que cargue queda **solo como mínimo de su sede** (el general queda en 0). Puede cargar stock inicial en su sede y venderlo en el momento (caso excepcional: lo normal es que la mercadería llegue por envío del dueño). Queda **pendiente de revisión**: dueño y admin tienen la vista "Productos pendientes de revisión" con la acción **revisar**, que lo marca como revisado y permite habilitarlo en otras sedes, ajustar el precio general y quitar el precio propio; la revisión queda como evento (`producto_revisado`).
 - Precio = costo × (1 + margen). Se puede editar cualquiera de los dos y se recalcula el otro, con redondeo configurable (a $10, $50, $100).
 - **Actualización masiva** (Admin y Dueño, desde la caja o el panel web): filtrar por categoría o proveedor → aplicar un % o un monto → elegir el **destino**: **precio general** (afecta a las sedes sin precio propio) o **sedes X e Y** (escribe el precio propio de esas sedes) → **previsualizar** antes/después → confirmar. **Nunca se pisa en silencio un precio propio de sede**: si el destino es el precio general, se muestran las sedes con precio propio y se ofrece aparte quitarlos. Se guarda en `historial_precios` con un `lote_id`; las cajas lo reciben en el próximo pull, con aviso por Realtime si están online.
 
@@ -220,7 +235,9 @@ Generá las migraciones SQL con **RLS habilitado en todas las tablas**, índices
 ## 8. API de Vercel (además de ARCA)
 - `POST /api/sync/push`: recibe lotes del outbox de una caja autenticada (rol `caja`), valida con Zod, hace upsert idempotente por UUID y devuelve los IDs aceptados y rechazados. `comercio_id`, `sede_id` y `caja_id` salen del usuario técnico, nunca del body.
 - **Pull:** directo con supabase-js + RLS desde la caja (usuario técnico, solo lectura de su sede), más un canal de Realtime para avisar cambios.
-- `POST /api/cajas/vincular` y `POST /api/cajas/:id/revocar` (Admin): crean o revocan el usuario técnico de la caja.
+- `GET /api/cajas/disponibles?sede=` (Admin y Dueño): cajas de la sede sin una PC activa vinculada.
+- `POST /api/cajas/vincular` (Admin y Dueño, `aal2`): crea el usuario técnico de la caja y devuelve lo necesario para la descarga inicial. Con `reemplazar: true` sobre una caja ya vinculada, **revoca el dispositivo anterior** y registra `caja_pc_reemplazada`.
+- `POST /api/cajas/:id/revocar` (Admin y Dueño): revoca el usuario técnico de la caja.
 - `POST /api/precios/actualizacion-masiva` (Admin y Dueño).
 - `POST /api/usuarios` (Admin y Dueño): alta de usuarios con la `secret key`.
 - Todas validan el JWT de Supabase y el rol; para dueño y admin exigen `aal2` (MFA).
