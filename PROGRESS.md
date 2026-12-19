@@ -58,7 +58,7 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 - `apps/web/lib/server/arca/`: cliente propio de **WSAA** (TRA firmado como CMS con `node-forge`, `loginCms`) y de **WSFEv1** (`FEDummy`, `FECompUltimoAutorizado`, `FECAESolicitar` para Factura B/C a consumidor final con `CondicionIVAReceptorId`). 9 tests con XML de ejemplo; la firma CMS se verificó con `openssl cms -verify`.
 - Los servidores de ARCA negocian una clave DH que OpenSSL 3 rechaza ("dh key too small"): las conexiones a ARCA usan `SECLEVEL=1` (solo esas). `FEDummy` responde OK en producción y en homologación.
 - `pnpm arca:probar`: valida el certificado contra el CUIT y la clave, consulta `FEDummy`, se autentica (guarda el TA en `~/.cache/kiosco-pos`, modo 0600) y muestra el último número de Factura B y C. `--emitir [--tipo B|C]` pide un CAE de $1,21, **solo en homologación**.
-- **Pendiente:** que el usuario lo corra en Ubuntu con su certificado de **producción** (CUIT propio) y el punto de venta. No se emite nada.
+- ✅ **Probado en producción** (19/12, Ubuntu) con el certificado propio del usuario, punto de venta 9: certificado y clave OK, `FEDummy` OK, autenticación WSAA OK, `FECompUltimoAutorizado` OK (sin Factura B ni C emitidas todavía). No se emitió nada.
 - **Pedido del cliente, no aceptado:** que las ventas en efectivo no se facturen. Todas las ventas se facturan; la comanda se puede imprimir además.
 - **Pendiente de OK:** datos fiscales por sede (opción A: la sede pisa al comercio; editan dueño y admin).
 
