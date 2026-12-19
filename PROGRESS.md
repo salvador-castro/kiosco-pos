@@ -51,7 +51,7 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 **Próximo paso exacto:**
 
 1. ✅ **Bloque 7 cerrado** (19/12): el usuario probó los pasos 1 a 10 de la lista en Ubuntu con la impresora real (0.3.1). Los opcionales no se probaron.
-2. **Probar la 0.3.2** (datos fiscales por sede, ver abajo) y aplicar la migración de Supabase con `pnpm db:push`.
+2. **Probar la 0.3.2** (datos fiscales por sede, ver abajo). La migración de Supabase ya está aplicada.
 3. **Facturar desde la caja con el certificado del usuario** (pedido del 19/12): presentar el plan y esperar el OK. Depende del servidor (F2.1) y de la sincronización.
 4. Con OK, **F2.1** (incluye la instalación de producción de `PROJECT_SPEC.md` §3.1: sin asistente, pantalla "Vincular esta PC" con email + MFA, "Reemplazar PC").
 
@@ -59,7 +59,7 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 - **Decidido:** cada sede puede tener su razón social, CUIT, condición IVA, inicio de actividades y punto de venta de ARCA; sin CUIT propio usa los del comercio. Los editan dueño y admin (`sedes.gestionar`). Certificados: **opción A**, en el servidor, por CUIT, subidos desde el panel con aviso de vencimiento (spec §5 y §9).
 - `shared`: `sedeSchema` con los datos fiscales (CUIT validado; razón social, CUIT y condición IVA van juntos) y `emisorDeSede`.
-- SQLite `0007_sedes_fiscal` (recrea `sedes`; se corrigieron a mano el `INSERT` y el índice `lower(nombre)` que genera mal drizzle-kit) + test de Rust con datos. Supabase `20261219184547_sedes_fiscal`: **falta aplicarla** en maxiKiosco con `pnpm db:push` (la Mac no está vinculada con `supabase link`).
+- SQLite `0007_sedes_fiscal` (recrea `sedes`; se corrigieron a mano el `INSERT` y el índice `lower(nombre)` que genera mal drizzle-kit) + test de Rust con datos. Supabase `20261219184547_sedes_fiscal`: ✅ aplicada en maxiKiosco por el usuario con `pnpm db:push` (19/12).
 - Ticket: nombre del comercio, razón social, CUIT · condición IVA, inicio de actividades y la sede. El Z muestra razón social y CUIT.
 - Pantalla Sedes: sección "Datos fiscales" y "Usar los del comercio".
 
