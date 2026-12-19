@@ -20,6 +20,7 @@ import {
 import { setupConAdmin } from './testing'
 import { crearUsuario } from './usuarios'
 
+const T0 = new Date('2026-11-19T09:00:00.000Z')
 const T1 = new Date('2026-11-19T10:00:00.000Z')
 
 const producto = (extra: Partial<ProductoInput> = {}): ProductoInput => ({
@@ -151,7 +152,7 @@ describe('productos', () => {
 
   it('edición: códigos quitados (borrado lógico) y agregados, historial solo si cambia precio/costo', async () => {
     const { db, sqlite, actor, contar } = await setupConAdmin()
-    const id = await crearProducto(db, actor, producto({ codigos: ['1111', '2222'] }))
+    const id = await crearProducto(db, actor, producto({ codigos: ['1111', '2222'] }), T0)
 
     await actualizarProducto(
       db,
