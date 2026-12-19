@@ -23,7 +23,8 @@
     "db:types": "supabase gen types --lang=typescript --remote --schema public > packages/shared/src/database.types.ts",
     "db:push:seed": "supabase db push --remote --include-seed",
     "db:seed:clean": "node --env-file-if-exists=.env.local scripts/limpiar-seed.mjs",
-    "version:desktop": "node scripts/version-desktop.mjs"
+    "version:desktop": "node scripts/version-desktop.mjs",
+    "arca:probar": "pnpm --filter @kiosco/web arca:probar"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
