@@ -2,11 +2,19 @@ import { toArcaImporte } from '@kiosco/shared'
 import { ArcaError, URLS_ARCA, escaparXml, postSoap, type AmbienteArca } from './soap'
 import type { TicketAcceso } from './wsaa'
 
-/** WSFEv1: electronic invoices without item detail (Factura B / C to consumidor final). */
+/**
+ * WSFEv1: electronic invoices without item detail (Factura B / C to consumidor final) and
+ * the credit notes that cancel them.
+ */
 
 const NS = 'http://ar.gov.afip.dif.FEV1/'
 
-export const TIPO_COMPROBANTE = { facturaB: 6, facturaC: 11 } as const
+export const TIPO_COMPROBANTE = {
+  facturaB: 6,
+  notaCreditoB: 8,
+  facturaC: 11,
+  notaCreditoC: 13,
+} as const
 export type TipoComprobante = (typeof TIPO_COMPROBANTE)[keyof typeof TIPO_COMPROBANTE]
 
 export interface AuthWsfe {
@@ -103,18 +111,34 @@ export interface SolicitudCae {
   total: number
   /** VAT included in the total, in centavos. Factura C has none (monotributo). */
   iva: number
+  /** For a credit note: the invoice it cancels (same CUIT). */
+  asociado?: {
+    tipo: TipoComprobante
+    puntoVenta: number
+    numero: number
+    fecha: string
+    cuit: string
+  }
 }
+
+const CLASE_B: readonly number[] = [TIPO_COMPROBANTE.facturaB, TIPO_COMPROBANTE.notaCreditoB]
 
 /**
  * Consumidor final, sin identificar (DocTipo 99, DocNro 0), concept "productos".
  * Factura B carries the 21% VAT breakdown; Factura C carries none.
  */
 export function detalleCae(s: SolicitudCae): string {
-  const esB = s.tipo === TIPO_COMPROBANTE.facturaB
+  const esB = CLASE_B.includes(s.tipo)
   const neto = esB ? s.total - s.iva : s.total
   const iva = esB
     ? `<ar:Iva><ar:AlicIva><ar:Id>5</ar:Id><ar:BaseImp>${toArcaImporte(neto)}</ar:BaseImp>` +
       `<ar:Importe>${toArcaImporte(s.iva)}</ar:Importe></ar:AlicIva></ar:Iva>`
+    : ''
+  const a = s.asociado
+  const asociado = a
+    ? `<ar:CbtesAsoc><ar:CbteAsoc><ar:Tipo>${a.tipo}</ar:Tipo><ar:PtoVta>${a.puntoVenta}</ar:PtoVta>` +
+      `<ar:Nro>${a.numero}</ar:Nro><ar:Cuit>${escaparXml(a.cuit)}</ar:Cuit>` +
+      `<ar:CbteFch>${a.fecha}</ar:CbteFch></ar:CbteAsoc></ar:CbtesAsoc>`
     : ''
   return [
     '<ar:FeCAEReq>',
@@ -132,6 +156,7 @@ export function detalleCae(s: SolicitudCae): string {
     '<ar:MonId>PES</ar:MonId><ar:MonCotiz>1</ar:MonCotiz>',
     // RG 5616: receiver's VAT condition, 5 = consumidor final.
     '<ar:CondicionIVAReceptorId>5</ar:CondicionIVAReceptorId>',
+    asociado,
     iva,
     '</ar:FECAEDetRequest></ar:FeDetReq>',
     '</ar:FeCAEReq>',
@@ -160,4 +185,48 @@ export async function solicitarCae(
 ): Promise<RespuestaCae> {
   const r = await llamar(ambiente, 'FECAESolicitar', auth(credenciales) + detalleCae(solicitud))
   return parsearCae(r)
+}
+
+export interface ComprobanteEmitido {
+  /** yyyymmdd */
+  fecha: string
+  /** Centavos. */
+  total: number
+  iva: number
+  cae: string
+}
+
+/** ARCA amounts ("121.5") to centavos, without float drift. */
+export function centavosDeArca(importe: unknown): number {
+  const [enteros = '0', decimales = ''] = String(importe ?? '0').split('.')
+  const signo = enteros.startsWith('-') ? -1 : 1
+  return signo * (Math.abs(Number(enteros)) * 100 + Number(decimales.padEnd(2, '0').slice(0, 2)))
+}
+
+export function parsearConsulta(r: Nodo): ComprobanteEmitido {
+  lanzarErrores(r)
+  const c = r.ResultGet as Nodo | undefined
+  if (!c) throw new ArcaError('WSFE no devolvió el comprobante')
+  return {
+    fecha: String(c.CbteFch),
+    total: centavosDeArca(c.ImpTotal),
+    iva: centavosDeArca(c.ImpIVA),
+    cae: String(c.CodAutorizacion ?? ''),
+  }
+}
+
+export async function consultarComprobante(
+  ambiente: AmbienteArca,
+  credenciales: AuthWsfe,
+  puntoVenta: number,
+  tipo: TipoComprobante,
+  numero: number,
+): Promise<ComprobanteEmitido> {
+  const r = await llamar(
+    ambiente,
+    'FECompConsultar',
+    `${auth(credenciales)}<ar:FeCompConsReq><ar:CbteTipo>${tipo}</ar:CbteTipo>` +
+      `<ar:CbteNro>${numero}</ar:CbteNro><ar:PtoVta>${puntoVenta}</ar:PtoVta></ar:FeCompConsReq>`,
+  )
+  return parsearConsulta(r)
 }

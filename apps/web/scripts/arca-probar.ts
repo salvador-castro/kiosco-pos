@@ -1,9 +1,12 @@
 /**
  * Checks an ARCA certificate end to end: WSAA login, WSFE health and last invoice numbers.
- * With --emitir (homologación only) it also requests a CAE for a $1 test invoice.
+ * Optionally issues a small test invoice, or the credit note that cancels one:
  *
  *   ARCA_CERT_PATH=… ARCA_KEY_PATH=… ARCA_CUIT=… ARCA_PUNTO_VENTA=… \
- *   ARCA_AMBIENTE=homologacion|produccion pnpm arca:probar [--emitir [--tipo B|C]]
+ *   ARCA_AMBIENTE=homologacion|produccion pnpm arca:probar \
+ *     [--emitir [--monto <pesos>] | --anular <n.º de factura>] [--tipo B|C] [--confirmar-produccion]
+ *
+ * In producción the documents are real: it takes --confirmar-produccion and at most $1.000.
  *
  * The certificate and key are read from disk and never printed. The TA (token + sign) is
  * cached in ~/.cache/kiosco-pos (mode 0600) because ARCA refuses a new one for ~12 h.
@@ -17,6 +20,7 @@ import { ArcaError, type AmbienteArca } from '../lib/server/arca/soap'
 import { loginCms, type TicketAcceso } from '../lib/server/arca/wsaa'
 import {
   TIPO_COMPROBANTE,
+  consultarComprobante,
   feDummy,
   solicitarCae,
   ultimoComprobante,
@@ -71,6 +75,9 @@ function guardarTa(archivo: string, ta: TicketAcceso): void {
   chmodSync(archivo, 0o600)
 }
 
+const pesos = (centavos: number) =>
+  new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(centavos / 100)
+
 function hoyArca(): string {
   const local = new Date(Date.now() - 3 * 3_600_000)
   return local.toISOString().slice(0, 10).replaceAll('-', '')
@@ -89,8 +96,22 @@ async function main() {
     salir('ARCA_PUNTO_VENTA tiene que ser un número de punto de venta (1 a 99998)')
   }
   const emitir = process.argv.includes('--emitir')
-  if (emitir && ambiente === 'produccion') {
-    salir('--emitir solo está permitido en homologación: en producción la factura es real')
+  const anular = argumento('--anular')
+  if (emitir && anular) salir('Usá --emitir o --anular, no los dos')
+  const letra = (argumento('--tipo') ?? 'C').toUpperCase()
+  if (letra !== 'B' && letra !== 'C') salir('--tipo tiene que ser B o C')
+  const montoPesos = Number((argumento('--monto') ?? '1').replace(',', '.'))
+  const monto = Math.round(montoPesos * 100)
+  if (!Number.isFinite(montoPesos) || monto < 1) salir('--monto tiene que ser un importe en pesos')
+  const numeroAnular = anular === undefined ? undefined : Number(anular)
+  if (numeroAnular !== undefined && (!Number.isInteger(numeroAnular) || numeroAnular < 1)) {
+    salir('--anular necesita el número de la factura')
+  }
+  if ((emitir || anular) && ambiente === 'produccion') {
+    if (!process.argv.includes('--confirmar-produccion')) {
+      salir('En producción el comprobante es real: agregá --confirmar-produccion')
+    }
+    if (monto > 1_000_00) salir('En producción la prueba es de $1.000 como máximo')
   }
 
   console.log(`ARCA ${ambiente.toUpperCase()} · CUIT ${cuit} · punto de venta ${puntoVenta}`)
@@ -154,28 +175,56 @@ async function main() {
     }
   }
 
-  if (!emitir) {
+  if (!emitir && numeroAnular === undefined) {
     console.log('\nListo: el certificado funciona contra ARCA. No se emitió ningún comprobante.')
     return
   }
 
-  const letra = (argumento('--tipo') ?? 'C').toUpperCase()
-  if (letra !== 'B' && letra !== 'C') salir('--tipo tiene que ser B o C')
-  const tipo = letra === 'B' ? TIPO_COMPROBANTE.facturaB : TIPO_COMPROBANTE.facturaC
-  const ultimo = ultimos.get(tipo)
-  if (ultimo === undefined) salir(`No se pudo leer el último número de Factura ${letra}`)
-  paso(`5. Factura ${letra} de prueba por $1,21 a consumidor final (FECAESolicitar)`)
+  const esB = letra === 'B'
+  const factura = esB ? TIPO_COMPROBANTE.facturaB : TIPO_COMPROBANTE.facturaC
+  const real = ambiente === 'produccion' ? ' (REAL)' : ''
+
+  if (emitir) {
+    const ultimo = ultimos.get(factura)
+    if (ultimo === undefined) salir(`No se pudo leer el último número de Factura ${letra}`)
+    const iva = esB ? Math.round((monto * 21) / 121) : 0
+    paso(`5. Factura ${letra}${real} por ${pesos(monto)} a consumidor final (FECAESolicitar)`)
+    const r = await solicitarCae(ambiente, credenciales, {
+      puntoVenta,
+      tipo: factura,
+      numero: ultimo + 1,
+      fecha: hoyArca(),
+      total: monto,
+      iva,
+    })
+    for (const o of r.observaciones) console.log(`  · ${o}`)
+    if (!r.aprobado) salir(`ARCA rechazó la Factura ${letra} n.º ${ultimo + 1}`)
+    ok(`Factura ${letra} n.º ${ultimo + 1} aprobada · CAE ${r.cae} · vence ${r.vencimiento}`)
+    console.log(
+      `\nPara anularla: pnpm arca:probar --anular ${ultimo + 1} --tipo ${letra}${real && ' --confirmar-produccion'}`,
+    )
+    return
+  }
+
+  const numero = numeroAnular as number
+  const nota = esB ? TIPO_COMPROBANTE.notaCreditoB : TIPO_COMPROBANTE.notaCreditoC
+  paso(`5. Factura ${letra} n.º ${numero} (FECompConsultar)`)
+  const original = await consultarComprobante(ambiente, credenciales, puntoVenta, factura, numero)
+  ok(`Del ${original.fecha} por ${pesos(original.total)} · CAE ${original.cae}`)
+  const ultimaNota = await ultimoComprobante(ambiente, credenciales, puntoVenta, nota)
+  paso(`6. Nota de crédito ${letra}${real} n.º ${ultimaNota + 1} que la anula (FECAESolicitar)`)
   const r = await solicitarCae(ambiente, credenciales, {
     puntoVenta,
-    tipo,
-    numero: ultimo + 1,
+    tipo: nota,
+    numero: ultimaNota + 1,
     fecha: hoyArca(),
-    total: 121,
-    iva: tipo === TIPO_COMPROBANTE.facturaB ? 21 : 0,
+    total: original.total,
+    iva: original.iva,
+    asociado: { tipo: factura, puntoVenta, numero, fecha: original.fecha, cuit },
   })
   for (const o of r.observaciones) console.log(`  · ${o}`)
-  if (!r.aprobado) salir(`ARCA rechazó la Factura ${letra} n.º ${ultimo + 1}`)
-  ok(`Factura ${letra} n.º ${ultimo + 1} aprobada · CAE ${r.cae} · vence ${r.vencimiento}`)
+  if (!r.aprobado) salir(`ARCA rechazó la nota de crédito ${letra} n.º ${ultimaNota + 1}`)
+  ok(`Nota de crédito ${letra} n.º ${ultimaNota + 1} aprobada · CAE ${r.cae}`)
 }
 
 main().catch((e: unknown) => {

@@ -4,7 +4,9 @@ import { ArcaError, cuerpoSoap, parsearXml } from './soap'
 import { crearTra, fechaArca, firmarTra, parsearLoginCms } from './wsaa'
 import {
   TIPO_COMPROBANTE,
+  centavosDeArca,
   detalleCae,
+  parsearConsulta,
   parsearCae,
   parsearUltimoComprobante,
   type SolicitudCae,
@@ -123,6 +125,39 @@ describe('WSFE', () => {
     const d = detalle({ ...base, tipo: TIPO_COMPROBANTE.facturaC, iva: 0 })
     expect(d).toMatchObject({ ImpNeto: '121.00', ImpIVA: '0.00' })
     expect(d.Iva).toBeUndefined()
+  })
+
+  it('Nota de crédito C con el comprobante asociado', () => {
+    const d = detalle({
+      ...base,
+      tipo: TIPO_COMPROBANTE.notaCreditoC,
+      iva: 0,
+      asociado: {
+        tipo: TIPO_COMPROBANTE.facturaC,
+        puntoVenta: 3,
+        numero: 7,
+        fecha: '20261218',
+        cuit: '20123456786',
+      },
+    })
+    expect(d).toMatchObject({
+      ImpIVA: '0.00',
+      CbtesAsoc: {
+        CbteAsoc: { Tipo: '11', PtoVta: '3', Nro: '7', Cuit: '20123456786', CbteFch: '20261218' },
+      },
+    })
+    expect(d.Iva).toBeUndefined()
+  })
+
+  it('consulta de un comprobante emitido, importes a centavos', () => {
+    expect(centavosDeArca('121.5')).toBe(121_50)
+    expect(centavosDeArca('0.07')).toBe(7)
+    expect(centavosDeArca('10')).toBe(10_00)
+    expect(
+      parsearConsulta({
+        ResultGet: { CbteFch: '20261219', ImpTotal: '10', ImpIVA: '0', CodAutorizacion: '7651' },
+      }),
+    ).toEqual({ fecha: '20261219', total: 10_00, iva: 0, cae: '7651' })
   })
 
   it('último comprobante y errores de ARCA', () => {
