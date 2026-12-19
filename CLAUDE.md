@@ -80,6 +80,7 @@ Reglas para agentes (Claude Code u otros) que trabajen en este repo. Viven acá,
 - **Escribir archivos con backslashes:** no los generes con Python en un heredoc a través de la herramienta Bash, porque `\a` y `\b` se convierten en caracteres de control. Usá la herramienta Write o un script en un archivo.
 - **Proxy de Drizzle:** una consulta `get` sin filas tiene que devolver `rows: null`. Con `[]`, Drizzle arma un objeto con todos los campos en `undefined`.
 - **Self-joins en Drizzle:** usá `alias()` de `drizzle-orm/sqlite-core`, no `aliasedTable` (interno). Con `aliasedTable` el resultado del `select` queda tipado como `never`, y como `never` se asigna a cualquier tipo, el error puede pasar desapercibido.
+- **`pnpm dev:desktop` en Ubuntu desde una terminal de un snap** (por ejemplo, VS Code instalado como snap): la app aborta con `GLib-GIO-ERROR … xsettings … 'antialiasing'`, porque hereda los esquemas GTK del snap. Correrla desde la Terminal de Ubuntu o con `env -u GSETTINGS_SCHEMA_DIR -u GTK_PATH -u GIO_MODULE_DIR`.
 - **Prueba de la app real (E2E):** `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222 pnpm dev:desktop` (Windows) y Playwright con `chromium.connectOverCDP('http://127.0.0.1:9222')`. **Antes, copiá `%APPDATA%\ar.kiosco.pos` y restaurala al terminar.** Los atajos de teclado se prueban con `page.keyboard`; para cambiar datos de la prueba (por ejemplo, la hora de un turno) se puede editar la base con better-sqlite3 de `apps/desktop`.
 
 ## Multiplataforma

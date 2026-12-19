@@ -50,10 +50,16 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 **Próximo paso exacto:**
 
-1. **Bloque 7, turnos por empleado: implementado y probado de punta a punta (0.3.0). Falta tu prueba manual** con la lista de "Bloque 7: lista de prueba" abajo.
+1. **Bloque 7, turnos por empleado: implementado y probado de punta a punta (0.3.0). Falta tu prueba manual** con la lista de "Bloque 7: lista de prueba" abajo, ahora con la **0.3.1**, que suma la impresión en Linux y macOS. Se puede hacer en Ubuntu con la térmica real (ver "Impresión por CUPS").
 2. Con tu OK, **F2.1** (presentar el plan y esperar el OK) (incluye la instalación de producción de `PROJECT_SPEC.md` §3.1: sin asistente, pantalla "Vincular esta PC" con email + MFA, "Reemplazar PC").
 
-### Bloque 7: turnos por empleado (en curso, versión a probar: 0.3.0)
+### Impresión por CUPS en Linux y macOS (0.3.1, 19/12)
+
+- `impresora/cups.rs`: "Buscar impresoras" usa `lpstat -e` e imprime con `lp -o raw`, con los mismos bytes ESC/POS que el spooler de Windows.
+- ✅ **Probado en Ubuntu 24.04** con la térmica real Hasar P-HAS-180 STD (por USB se identifica como Gprinter GP-L80180, ESC/POS, 80 mm): la prueba desde la terminal y la impresión desde la app funcionan.
+- Configuración, una sola vez: `sudo lpinfo -v` muestra la URI `usb://…` y después `sudo lpadmin -p Termica -E -v '<uri>' -m raw`. El aviso "Raw queues are deprecated" se ignora.
+
+### Bloque 7: turnos por empleado (en curso, versión a probar: 0.3.1)
 
 **Decisiones (18/11):**
 
