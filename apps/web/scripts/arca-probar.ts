@@ -22,6 +22,7 @@ import {
   TIPO_COMPROBANTE,
   consultarComprobante,
   feDummy,
+  puntosVentaWs,
   solicitarCae,
   ultimoComprobante,
   type TipoComprobante,
@@ -159,7 +160,22 @@ async function main() {
   }
   const credenciales = { ticket: ta, cuit }
 
-  paso('4. Último comprobante autorizado (FECompUltimoAutorizado)')
+  paso('4. Puntos de venta habilitados para web services (FEParamGetPtosVenta)')
+  const puntos = await puntosVentaWs(ambiente, credenciales)
+  if (puntos.length === 0) {
+    console.log('  · Ninguno. Hay que dar de alta uno "RECE para aplicativo y web services".')
+  }
+  for (const p of puntos) {
+    const estado = p.baja ? `dado de baja el ${p.baja}` : p.bloqueado ? 'bloqueado' : 'activo'
+    const marca = p.numero === puntoVenta ? ' ← ARCA_PUNTO_VENTA' : ''
+    console.log(`  · n.º ${p.numero} · ${p.emisionTipo} · ${estado}${marca}`)
+  }
+  const habilitado = puntos.some((p) => p.numero === puntoVenta && !p.bloqueado && !p.baja)
+  if (!habilitado) {
+    console.log(`  · El punto de venta ${puntoVenta} NO está habilitado para web services.`)
+  }
+
+  paso('5. Último comprobante autorizado (FECompUltimoAutorizado)')
   const ultimos = new Map<TipoComprobante, number>()
   for (const [nombre, tipo] of [
     ['Factura B', TIPO_COMPROBANTE.facturaB],
@@ -175,6 +191,10 @@ async function main() {
     }
   }
 
+  if ((emitir || numeroAnular !== undefined) && !habilitado) {
+    salir(`No se emite nada: el punto de venta ${puntoVenta} no está habilitado para web services`)
+  }
+
   if (!emitir && numeroAnular === undefined) {
     console.log('\nListo: el certificado funciona contra ARCA. No se emitió ningún comprobante.')
     return
@@ -188,7 +208,7 @@ async function main() {
     const ultimo = ultimos.get(factura)
     if (ultimo === undefined) salir(`No se pudo leer el último número de Factura ${letra}`)
     const iva = esB ? Math.round((monto * 21) / 121) : 0
-    paso(`5. Factura ${letra}${real} por ${pesos(monto)} a consumidor final (FECAESolicitar)`)
+    paso(`6. Factura ${letra}${real} por ${pesos(monto)} a consumidor final (FECAESolicitar)`)
     const r = await solicitarCae(ambiente, credenciales, {
       puntoVenta,
       tipo: factura,
@@ -208,11 +228,11 @@ async function main() {
 
   const numero = numeroAnular as number
   const nota = esB ? TIPO_COMPROBANTE.notaCreditoB : TIPO_COMPROBANTE.notaCreditoC
-  paso(`5. Factura ${letra} n.º ${numero} (FECompConsultar)`)
+  paso(`6. Factura ${letra} n.º ${numero} (FECompConsultar)`)
   const original = await consultarComprobante(ambiente, credenciales, puntoVenta, factura, numero)
   ok(`Del ${original.fecha} por ${pesos(original.total)} · CAE ${original.cae}`)
   const ultimaNota = await ultimoComprobante(ambiente, credenciales, puntoVenta, nota)
-  paso(`6. Nota de crédito ${letra}${real} n.º ${ultimaNota + 1} que la anula (FECAESolicitar)`)
+  paso(`7. Nota de crédito ${letra}${real} n.º ${ultimaNota + 1} que la anula (FECAESolicitar)`)
   const r = await solicitarCae(ambiente, credenciales, {
     puntoVenta,
     tipo: nota,

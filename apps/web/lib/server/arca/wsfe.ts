@@ -230,3 +230,31 @@ export async function consultarComprobante(
   )
   return parsearConsulta(r)
 }
+
+export interface PuntoVentaWs {
+  numero: number
+  emisionTipo: string
+  bloqueado: boolean
+  /** yyyymmdd, or null while active. */
+  baja: string | null
+}
+
+/** Points of sale enabled for web services. ARCA answers error 602 when there are none. */
+export function parsearPuntosVenta(r: Nodo): PuntoVentaWs[] {
+  const errores = lista((r.Errors as Nodo | undefined)?.Err)
+  if (errores.length === 1 && String(errores[0]?.Code) === '602') return []
+  lanzarErrores(r)
+  return lista((r.ResultGet as Nodo | undefined)?.PtoVenta).map((p) => ({
+    numero: Number(p.Nro),
+    emisionTipo: String(p.EmisionTipo ?? ''),
+    bloqueado: String(p.Bloqueado).toUpperCase() === 'S',
+    baja: p.FchBaja && p.FchBaja !== 'NULL' ? String(p.FchBaja) : null,
+  }))
+}
+
+export async function puntosVentaWs(
+  ambiente: AmbienteArca,
+  credenciales: AuthWsfe,
+): Promise<PuntoVentaWs[]> {
+  return parsearPuntosVenta(await llamar(ambiente, 'FEParamGetPtosVenta', auth(credenciales)))
+}

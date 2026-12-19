@@ -7,6 +7,7 @@ import {
   centavosDeArca,
   detalleCae,
   parsearConsulta,
+  parsearPuntosVenta,
   parsearCae,
   parsearUltimoComprobante,
   type SolicitudCae,
@@ -158,6 +159,25 @@ describe('WSFE', () => {
         ResultGet: { CbteFch: '20261219', ImpTotal: '10', ImpIVA: '0', CodAutorizacion: '7651' },
       }),
     ).toEqual({ fecha: '20261219', total: 10_00, iva: 0, cae: '7651' })
+  })
+
+  it('puntos de venta para web services', () => {
+    expect(parsearPuntosVenta({ Errors: { Err: { Code: '602', Msg: 'Sin Resultados' } } })).toEqual(
+      [],
+    )
+    expect(
+      parsearPuntosVenta({
+        ResultGet: {
+          PtoVenta: [
+            { Nro: '2', EmisionTipo: 'CAE - RECE', Bloqueado: 'N', FchBaja: 'NULL' },
+            { Nro: '4', EmisionTipo: 'CAE - RECE', Bloqueado: 'S', FchBaja: '20250101' },
+          ],
+        },
+      }),
+    ).toEqual([
+      { numero: 2, emisionTipo: 'CAE - RECE', bloqueado: false, baja: null },
+      { numero: 4, emisionTipo: 'CAE - RECE', bloqueado: true, baja: '20250101' },
+    ])
   })
 
   it('último comprobante y errores de ARCA', () => {
