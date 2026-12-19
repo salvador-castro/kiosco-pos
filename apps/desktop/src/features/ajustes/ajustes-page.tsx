@@ -153,8 +153,8 @@ function FormularioAjustes({ inicial }: { inicial: ConfigValores }) {
               <Printer className="size-4" /> Impresora de tickets
             </CardTitle>
             <CardDescription>
-              Impresora térmica instalada en Windows (modo RAW). En otros sistemas solo hay vista
-              previa.
+              Impresora térmica en modo RAW: instalada en Windows o como cola raw de CUPS en Linux y
+              macOS.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -188,7 +188,7 @@ function FormularioAjustes({ inicial }: { inicial: ConfigValores }) {
                 ) : (
                   <Input
                     id="impresora"
-                    placeholder="Nombre de la impresora en Windows"
+                    placeholder="Nombre de la impresora"
                     value={f.impresora ?? ''}
                     onChange={(e) => set('impresora', e.target.value || null)}
                   />

@@ -1,10 +1,12 @@
 //! Thermal printer output. The ESC/POS bytes are built in TypeScript (src/impresion) and
 //! sent here as-is.
 //!
-//! Fase 1: Windows printers in RAW mode through the spooler (the printer's own driver
-//! must be installed). Other platforms get a clear error and the UI offers the preview.
-//! COM / TCP 9100 (and CUPS raw on Linux/macOS) are future improvements.
+//! Windows: RAW mode through the spooler (the printer's own driver must be installed).
+//! Linux / macOS: a CUPS raw queue (`lp -o raw`). Other platforms get a clear error and
+//! the UI offers the preview. COM / TCP 9100 are future improvements.
 
+#[cfg(unix)]
+mod cups;
 #[cfg(windows)]
 mod windows;
 
@@ -15,8 +17,8 @@ const MAX_BYTES: usize = 256 * 1024;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ImpresoraError {
-    /// Only built by the non-Windows stub.
-    #[cfg_attr(windows, allow(dead_code))]
+    /// Only built by the stub for platforms without a backend.
+    #[cfg_attr(any(windows, unix), allow(dead_code))]
     #[error("{0}")]
     NoSoportado(&'static str),
     #[error("{0}")]
@@ -31,9 +33,9 @@ impl serde::Serialize for ImpresoraError {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, unix)))]
 const NO_SOPORTADO: &str =
-    "La impresión directa solo está disponible en Windows. Usá la vista previa del ticket.";
+    "La impresión directa no está disponible en este sistema. Usá la vista previa del ticket.";
 
 fn validar(impresora: &str, bytes: &[u8]) -> Result<(), ImpresoraError> {
     if impresora.trim().is_empty() {
@@ -54,7 +56,9 @@ fn validar(impresora: &str, bytes: &[u8]) -> Result<(), ImpresoraError> {
 pub fn listar() -> Result<Vec<String>, ImpresoraError> {
     #[cfg(windows)]
     return windows::listar();
-    #[cfg(not(windows))]
+    #[cfg(unix)]
+    return cups::listar();
+    #[cfg(not(any(windows, unix)))]
     Err(ImpresoraError::NoSoportado(NO_SOPORTADO))
 }
 
@@ -63,7 +67,9 @@ pub fn imprimir(impresora: &str, bytes: &[u8], documento: &str) -> Result<(), Im
     validar(impresora, bytes)?;
     #[cfg(windows)]
     return windows::imprimir_raw(impresora, bytes, documento);
-    #[cfg(not(windows))]
+    #[cfg(unix)]
+    return cups::imprimir_raw(impresora, bytes, documento);
+    #[cfg(not(any(windows, unix)))]
     {
         let _ = documento;
         Err(ImpresoraError::NoSoportado(NO_SOPORTADO))
@@ -73,7 +79,7 @@ pub fn imprimir(impresora: &str, bytes: &[u8], documento: &str) -> Result<(), Im
 async fn en_hilo<T: Send + 'static>(
     f: impl FnOnce() -> Result<T, ImpresoraError> + Send + 'static,
 ) -> Result<T, ImpresoraError> {
-    // The spooler calls can block for a while: keep them off the UI thread.
+    // Spooler calls and `lp` can block for a while: keep them off the UI thread.
     blocking(move || Ok(f()))
         .await
         .map_err(|e| ImpresoraError::Sistema(e.to_string()))?
@@ -119,13 +125,5 @@ mod tests {
             imprimir("EPSON", &grande, "t"),
             Err(ImpresoraError::Invalido(_))
         ));
-    }
-
-    #[cfg(not(windows))]
-    #[test]
-    fn fuera_de_windows_devuelve_error_claro() {
-        let e = imprimir("EPSON", b"\x1b@", "t").unwrap_err();
-        assert!(e.to_string().contains("solo está disponible en Windows"));
-        assert!(listar().is_err());
     }
 }
