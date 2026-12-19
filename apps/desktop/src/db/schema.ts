@@ -83,9 +83,25 @@ export const sedes = sqliteTable(
     codigo: text('codigo').notNull(),
     domicilio: text('domicilio'),
     activa: bool('activa').notNull().default(true),
+    /** Fiscal data of the sede when it is its own taxpayer; null → the comercio's. */
+    razonSocial: text('razon_social'),
+    cuit: text('cuit'),
+    condicionIva: text('condicion_iva', { enum: CONDICIONES_IVA }),
+    inicioActividades: text('inicio_actividades'),
+    /** ARCA point of sale (RECE / web services) of this sede. */
+    puntoVenta: integer('punto_venta'),
     ...sincronizable,
   },
   (t) => [
+    check(
+      'sedes_cuit_chk',
+      sql`${t.cuit} is null or (length(${t.cuit}) = 11 and ${t.cuit} not glob '*[^0-9]*')`,
+    ),
+    enumCheck('sedes_condicion_iva_chk', 'condicion_iva', CONDICIONES_IVA),
+    check(
+      'sedes_punto_venta_chk',
+      sql`${t.puntoVenta} is null or ${t.puntoVenta} between 1 and 99998`,
+    ),
     uniqueIndex('sedes_nombre_uq')
       .on(sql`lower(${t.nombre})`)
       .where(sql`${t.deletedAt} is null`),

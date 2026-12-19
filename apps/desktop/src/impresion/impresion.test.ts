@@ -13,7 +13,14 @@ import {
 } from './ticket'
 
 const VENTA: VentaTicket = {
-  comercio: { nombre: 'Kiosco Ñandú', cuit: '20111111112' },
+  comercio: { nombre: 'Kiosco Ñandú' },
+  emisor: {
+    razonSocial: 'Ñandú SRL',
+    cuit: '20111111112',
+    condicionIva: 'monotributo',
+    domicilio: 'Av. Siempreviva 742, CABA',
+    inicioActividades: '2024-03-01',
+  },
   sede: { nombre: 'Campus', codigo: 'CAM', domicilio: 'Av. Siempreviva 742, CABA' },
   caja: { nombre: 'Caja 3', numero: 3 },
   venta: {

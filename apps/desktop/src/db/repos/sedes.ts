@@ -1,14 +1,17 @@
 import {
   cajaSchema,
+  emisorDeSede,
   ESTADO_PIN_INICIAL,
   newId,
   sedeSchema,
   type CajaInput,
+  type CondicionIva,
+  type DatosFiscales,
   type SedeInput,
 } from '@kiosco/shared'
 import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm'
 import type { Db } from '../proxy'
-import { cajas, carritoActual, pinEstado, sedes, turnos, vinculacion } from '../schema'
+import { cajas, carritoActual, comercio, pinEstado, sedes, turnos, vinculacion } from '../schema'
 import {
   enSerie,
   ErrorNegocio,
@@ -26,6 +29,11 @@ export interface SedeConCajas {
   codigo: string
   domicilio: string | null
   activa: boolean
+  razonSocial: string | null
+  cuit: string | null
+  condicionIva: CondicionIva | null
+  inicioActividades: string | null
+  puntoVenta: number | null
   cajas: { id: string; nombre: string; numero: number }[]
 }
 
@@ -48,10 +56,44 @@ export async function listarSedes(db: Db): Promise<SedeConCajas[]> {
     codigo: s.codigo,
     domicilio: s.domicilio,
     activa: s.activa,
+    razonSocial: s.razonSocial,
+    cuit: s.cuit,
+    condicionIva: s.condicionIva,
+    inicioActividades: s.inicioActividades,
+    puntoVenta: s.puntoVenta,
     cajas: todasLasCajas
       .filter((c) => c.sedeId === s.id)
       .map(({ id, nombre, numero }) => ({ id, nombre, numero })),
   }))
+}
+
+/**
+ * What tickets and reports of a sede print as issuer: the comercio's name (always, as the
+ * trade name) and the fiscal data of the sede, or of the comercio when the sede has none.
+ */
+export async function emisorDeLaSede(
+  db: Db,
+  sedeId: string,
+): Promise<{ nombre: string; emisor: DatosFiscales }> {
+  const [c, s] = await Promise.all([
+    db.select().from(comercio).where(isNull(comercio.deletedAt)).get(),
+    db.select().from(sedes).where(eq(sedes.id, sedeId)).get(),
+  ])
+  const delComercio: DatosFiscales = {
+    razonSocial: c?.razonSocial ?? null,
+    cuit: c?.cuit ?? null,
+    condicionIva: c?.condicionIva ?? null,
+    domicilio: c?.domicilio ?? null,
+    inicioActividades: c?.inicioActividades ?? null,
+  }
+  const deLaSede: DatosFiscales = {
+    razonSocial: s?.razonSocial ?? null,
+    cuit: s?.cuit ?? null,
+    condicionIva: s?.condicionIva ?? null,
+    domicilio: s?.domicilio ?? null,
+    inicioActividades: s?.inicioActividades ?? null,
+  }
+  return { nombre: c?.razonSocial ?? '', emisor: emisorDeSede(deLaSede, delComercio) }
 }
 
 async function sedeLibre(db: Db, datos: { nombre: string; codigo: string }, exceptoId?: string) {

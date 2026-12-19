@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cajaSchema, numeroTicket, sedeSchema } from './sedes'
+import { cajaSchema, emisorDeSede, numeroTicket, sedeSchema } from './sedes'
 
 describe('sedes y cajas', () => {
   it('código de sede: 2 a 4 letras o números, en mayúsculas', () => {
@@ -7,9 +7,62 @@ describe('sedes y cajas', () => {
       nombre: 'Campus',
       codigo: 'CAM',
       domicilio: null,
+      razonSocial: null,
+      cuit: null,
+      condicionIva: null,
+      inicioActividades: null,
+      puntoVenta: null,
     })
     for (const codigo of ['C', 'CAMPU', 'CA-M', ''])
       expect(sedeSchema.safeParse({ nombre: 'X', codigo, domicilio: '' }).success).toBe(false)
+  })
+
+  it('datos fiscales: CUIT validado, campos que van juntos y punto de venta', () => {
+    const base = { nombre: 'Medrano', codigo: 'MED', domicilio: 'Medrano 951' }
+    expect(
+      sedeSchema.parse({
+        ...base,
+        razonSocial: ' Kiosco Medrano SRL ',
+        cuit: '20-11111111-2',
+        condicionIva: 'responsable_inscripto',
+        inicioActividades: '2024-03-01',
+        puntoVenta: '3',
+      }),
+    ).toMatchObject({
+      razonSocial: 'Kiosco Medrano SRL',
+      cuit: '20111111112',
+      condicionIva: 'responsable_inscripto',
+      inicioActividades: '2024-03-01',
+      puntoVenta: 3,
+    })
+    const errores = (input: object) =>
+      sedeSchema.safeParse({ ...base, ...input }).error?.issues.map((i) => i.path.join('.'))
+    expect(errores({ cuit: '20111111113', razonSocial: 'X', condicionIva: 'monotributo' })).toEqual(
+      ['cuit'],
+    )
+    expect(errores({ cuit: '20111111112' })).toEqual(['razonSocial', 'condicionIva'])
+    expect(
+      errores({
+        cuit: '20111111112',
+        razonSocial: 'X',
+        condicionIva: 'monotributo',
+        puntoVenta: 0,
+      }),
+    ).toEqual(['puntoVenta'])
+  })
+
+  it('emisor: la sede con CUIT propio, si no el comercio', () => {
+    const comercio = {
+      razonSocial: 'Comercio SA',
+      cuit: '30111111118',
+      condicionIva: 'responsable_inscripto' as const,
+      domicilio: 'Central 1',
+      inicioActividades: null,
+    }
+    const sinDatos = { ...comercio, razonSocial: null, cuit: null, condicionIva: null }
+    expect(emisorDeSede(sinDatos, comercio)).toBe(comercio)
+    const propia = { ...comercio, razonSocial: 'Sede SRL', cuit: '20111111112' }
+    expect(emisorDeSede(propia, comercio)).toBe(propia)
   })
 
   it('número de caja entre 1 y 99', () => {

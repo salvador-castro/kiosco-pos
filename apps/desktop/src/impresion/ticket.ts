@@ -3,11 +3,13 @@
  * preview, so what the screen shows is what the paper gets.
  */
 import {
+  CONDICION_IVA_LABEL,
   formatARS,
   formatCantidad,
   formatCuit,
   numeroTicket,
   MEDIO_PAGO_LABEL,
+  type DatosFiscales,
   type MedioPago,
   type UnidadVenta,
 } from '@kiosco/shared'
@@ -17,7 +19,10 @@ import { EscPos, type Alineacion } from './escpos'
 export const ANCHOS_TICKET = [48, 32] as const
 
 export interface VentaTicket {
-  comercio: { nombre: string; cuit: string | null }
+  /** Trade name, printed large. */
+  comercio: { nombre: string }
+  /** Fiscal data of the sede, or of the comercio when the sede has none. */
+  emisor: DatosFiscales
   sede: { nombre: string; codigo: string; domicilio: string | null }
   caja: { nombre: string; numero: number }
   venta: { numero: number; fecha: string; subtotal: number; descuento: number; total: number }
@@ -108,6 +113,34 @@ export const texto = (t: string, alineacion: Alineacion = 'izq', extra = {}): Li
   ...extra,
 })
 
+function fechaCorta(isoFecha: string): string {
+  const [a, m, d] = isoFecha.split('-')
+  return `${d}/${m}/${a}`
+}
+
+/**
+ * Issuer block under the trade name: razón social (when it differs), CUIT and VAT
+ * condition, fiscal address (when it isn't the sede's, printed below) and start date.
+ */
+export function lineasEmisor(
+  e: DatosFiscales,
+  nombreComercio: string,
+  ancho: number,
+  domicilioSede: string | null = null,
+): string[] {
+  const out: string[] = []
+  if (e.razonSocial && e.razonSocial.trim().toLowerCase() !== nombreComercio.trim().toLowerCase()) {
+    out.push(...envolver(e.razonSocial, ancho))
+  }
+  if (e.cuit) {
+    const iva = e.condicionIva ? ` · ${CONDICION_IVA_LABEL[e.condicionIva]}` : ''
+    out.push(...envolver(`CUIT ${formatCuit(e.cuit)}${iva}`, ancho))
+  }
+  if (e.domicilio && e.domicilio !== domicilioSede) out.push(...envolver(e.domicilio, ancho))
+  if (e.inicioActividades) out.push(`Inicio de actividades ${fechaCorta(e.inicioActividades)}`)
+  return out
+}
+
 export function armarTicket(v: VentaTicket, o: OpcionesTicket): Linea[] {
   const { ancho } = o
   const mitad = Math.floor(ancho / 2)
@@ -116,11 +149,13 @@ export function armarTicket(v: VentaTicket, o: OpcionesTicket): Linea[] {
 
   // Header
   for (const l of envolver(v.comercio.nombre, mitad)) out.push(texto(l, 'centro', { grande: true }))
+  for (const l of lineasEmisor(v.emisor, v.comercio.nombre, ancho, v.sede.domicilio)) {
+    out.push(texto(l, 'centro'))
+  }
   for (const l of envolver(`Sede ${v.sede.nombre}`, ancho)) out.push(texto(l, 'centro'))
   if (v.sede.domicilio) {
     for (const l of envolver(v.sede.domicilio, ancho)) out.push(texto(l, 'centro'))
   }
-  if (v.comercio.cuit) out.push(texto(`CUIT ${formatCuit(v.comercio.cuit)}`, 'centro'))
   out.push({ tipo: 'blanco' })
   out.push(texto('NO VÁLIDO COMO FACTURA', 'centro', { negrita: true }))
   if (o.reimpresion) out.push(texto('*** REIMPRESIÓN ***', 'centro', { negrita: true }))

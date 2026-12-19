@@ -20,7 +20,6 @@ import type { Db } from '../proxy'
 import {
   cajas,
   carritoActual,
-  comercio,
   movimientosStock,
   perfiles,
   productoSede,
@@ -44,6 +43,7 @@ import {
 } from './comun'
 import { enSede, habilitadoEnSede, precioEfectivo } from './productos'
 import { exigirTurnoPropio, turnoAbierto } from './turnos'
+import { emisorDeLaSede } from './sedes'
 
 export interface ProductoEnCaja extends ProductoVendible {
   /** Current stock (thousandths). */
@@ -519,6 +519,7 @@ export async function ventaParaTicket(db: Db, ventaId: string) {
       cajero: perfiles.nombre,
       cajaNombre: cajas.nombre,
       cajaNumero: cajas.numero,
+      sedeId: sedes.id,
       sedeNombre: sedes.nombre,
       sedeCodigo: sedes.codigo,
       sedeDomicilio: sedes.domicilio,
@@ -531,11 +532,7 @@ export async function ventaParaTicket(db: Db, ventaId: string) {
     .get()
   if (!v) throw new ErrorNegocio('La venta no existe')
   const [c, items, pagos] = await Promise.all([
-    db
-      .select({ nombre: comercio.razonSocial, cuit: comercio.cuit })
-      .from(comercio)
-      .where(isNull(comercio.deletedAt))
-      .get(),
+    emisorDeLaSede(db, v.sedeId),
     db
       .select({
         descripcion: ventaItems.descripcion,
@@ -554,7 +551,8 @@ export async function ventaParaTicket(db: Db, ventaId: string) {
       .orderBy(asc(ventaPagos.createdAt)),
   ])
   return {
-    comercio: { nombre: c?.nombre ?? '', cuit: c?.cuit ?? null },
+    comercio: { nombre: c.nombre },
+    emisor: c.emisor,
     sede: { nombre: v.sedeNombre, codigo: v.sedeCodigo, domicilio: v.sedeDomicilio },
     caja: { nombre: v.cajaNombre, numero: v.cajaNumero },
     venta: {

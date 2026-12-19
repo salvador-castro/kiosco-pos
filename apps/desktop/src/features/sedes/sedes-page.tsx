@@ -1,9 +1,17 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { cajaSchema, sedeSchema, type CajaInput, type SedeInput } from '@kiosco/shared'
+import {
+  cajaSchema,
+  CONDICION_IVA_LABEL,
+  CONDICIONES_IVA,
+  formatCuit,
+  sedeSchema,
+  type CajaInput,
+  type SedeInput,
+} from '@kiosco/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link2, MonitorSmartphone, Pencil, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import type { z } from 'zod'
@@ -22,6 +30,13 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { db } from '@/db/client'
 import { cajaLocal } from '@/db/repos/comercio'
@@ -95,6 +110,11 @@ export function SedesPage() {
                     {!s.activa && <Badge variant="secondary">Inactiva</Badge>}
                   </CardTitle>
                   <CardDescription>{s.domicilio ?? 'Sin domicilio'}</CardDescription>
+                  <CardDescription>
+                    {s.cuit
+                      ? `${s.razonSocial} · CUIT ${formatCuit(s.cuit)}${s.puntoVenta ? ` · PV ${s.puntoVenta}` : ''}`
+                      : 'Datos fiscales del comercio'}
+                  </CardDescription>
                 </div>
                 <Button
                   variant="ghost"
@@ -204,6 +224,8 @@ function SedeDialog({
     register,
     handleSubmit,
     getValues,
+    setValue,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<SedeInput, unknown, z.output<typeof sedeSchema>>({
     resolver: zodResolver(sedeSchema),
@@ -211,6 +233,11 @@ function SedeDialog({
       nombre: sede?.nombre ?? '',
       codigo: sede?.codigo ?? '',
       domicilio: sede?.domicilio ?? '',
+      razonSocial: sede?.razonSocial ?? '',
+      cuit: sede?.cuit ? formatCuit(sede.cuit) : '',
+      condicionIva: sede?.condicionIva ?? '',
+      inicioActividades: sede?.inicioActividades ?? '',
+      puntoVenta: sede?.puntoVenta ? String(sede.puntoVenta) : '',
     },
   })
 
@@ -227,7 +254,7 @@ function SedeDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onCerrar()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{sede ? `Editar ${sede.nombre}` : 'Nueva sede'}</DialogTitle>
         </DialogHeader>
@@ -243,6 +270,82 @@ function SedeDialog({
           <Campo id="domicilio" label="Domicilio" error={errors.domicilio?.message}>
             <Input id="domicilio" {...register('domicilio')} />
           </Campo>
+          <fieldset className="space-y-4 rounded-md border p-4">
+            <legend className="px-1 text-sm font-medium">Datos fiscales</legend>
+            <p className="text-sm text-muted-foreground">
+              Completalos si esta sede factura con su propio CUIT. Si los dejás vacíos, los tickets
+              salen con los datos del comercio.
+            </p>
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              className="h-auto p-0"
+              onClick={() => {
+                for (const campo of [
+                  'razonSocial',
+                  'cuit',
+                  'condicionIva',
+                  'inicioActividades',
+                  'puntoVenta',
+                ] as const) {
+                  setValue(campo, '', { shouldDirty: true })
+                }
+              }}
+            >
+              Usar los del comercio
+            </Button>
+            <Campo id="razonSocial" label="Razón social" error={errors.razonSocial?.message}>
+              <Input id="razonSocial" {...register('razonSocial')} />
+            </Campo>
+            <div className="grid grid-cols-2 gap-4">
+              <Campo id="cuit" label="CUIT" error={errors.cuit?.message}>
+                <Input
+                  id="cuit"
+                  inputMode="numeric"
+                  placeholder="20-12345678-9"
+                  {...register('cuit')}
+                />
+              </Campo>
+              <Campo id="condicionIva" label="Condición IVA" error={errors.condicionIva?.message}>
+                <Controller
+                  control={control}
+                  name="condicionIva"
+                  render={({ field }) => (
+                    <Select value={field.value ?? ''} onValueChange={field.onChange}>
+                      <SelectTrigger id="condicionIva" className="w-full">
+                        <SelectValue placeholder="Elegí una" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {CONDICIONES_IVA.map((c) => (
+                          <SelectItem key={c} value={c}>
+                            {CONDICION_IVA_LABEL[c]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+              </Campo>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <Campo
+                id="inicioActividades"
+                label="Inicio de actividades"
+                error={errors.inicioActividades?.message}
+              >
+                <Input id="inicioActividades" type="date" {...register('inicioActividades')} />
+              </Campo>
+              <Campo
+                id="puntoVenta"
+                label="Punto de venta ARCA"
+                ayuda="El de tipo web services (RECE)"
+                error={errors.puntoVenta?.message}
+              >
+                <Input id="puntoVenta" inputMode="numeric" {...register('puntoVenta')} />
+              </Campo>
+            </div>
+          </fieldset>
           {sede && (
             <div className="flex items-center justify-between gap-3">
               <Label htmlFor="activa">Sede activa</Label>

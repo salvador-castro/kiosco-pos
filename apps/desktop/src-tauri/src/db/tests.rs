@@ -514,3 +514,55 @@ fn migra_datos_v6_a_turnos() {
         json!(0)
     );
 }
+
+/// 0007_sedes_fiscal rebuilds `sedes`: rows and the cajas pointing at them survive, the
+/// fiscal columns start empty and their checks reject malformed values.
+#[test]
+fn migra_sedes_a_datos_fiscales() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = Db::open(&dir.path().join("kiosco.db")).unwrap();
+    db.with_conn(|c| migrations::run_with(c, &migrations::MIGRATIONS[..6], None, "test"))
+        .unwrap();
+    db.with_conn(|c| Ok(c.execute_batch(include_str!("fixtures/v6_con_datos.sql"))?))
+        .unwrap();
+    let hasta_v8 = &migrations::MIGRATIONS[..8];
+    assert_eq!(hasta_v8.last().unwrap().0, "0007_sedes_fiscal");
+    let report = db
+        .with_conn(|c| migrations::run_with(c, hasta_v8, None, "test"))
+        .unwrap();
+    assert_eq!((report.from_version, report.to_version), (6, 8));
+
+    let uno = |sql: &str| -> Json {
+        let r = db.query(&stmt(sql, vec![], Method::Get)).unwrap().rows;
+        r.as_array().unwrap()[0].clone()
+    };
+    assert_eq!(
+        uno(
+            "select nombre || '|' || codigo || '|' || coalesce(cuit, '-') || '|' || coalesce(punto_venta, '-') from sedes where id = 'sd1'"
+        ),
+        json!("Medrano|MED|-|-")
+    );
+    assert_eq!(
+        uno("select sede_id from cajas where id = 'c1'"),
+        json!("sd1")
+    );
+    assert_eq!(
+        uno("select count(*) from pragma_foreign_key_check"),
+        json!(0)
+    );
+
+    let actualizar = |set: &str| {
+        db.query(&stmt(
+            &format!("update sedes set {set} where id = 'sd1'"),
+            vec![],
+            Method::Run,
+        ))
+    };
+    assert!(actualizar("cuit = '20-1111111-2'").is_err());
+    assert!(actualizar("condicion_iva = 'exento'").is_err());
+    assert!(actualizar("punto_venta = 0").is_err());
+    actualizar(
+        "razon_social = 'Kiosco Medrano SRL', cuit = '20111111112', condicion_iva = 'monotributo', punto_venta = 6",
+    )
+    .unwrap();
+}

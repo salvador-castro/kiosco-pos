@@ -4,10 +4,12 @@
  */
 import { MEDIO_PAGO_LABEL, numeroTicket, type MedioPago } from '@kiosco/shared'
 import type { MovimientoCajaFila, ResumenTurno } from '@/db/repos/turnos'
-import { columnas, envolver, fechaTicket, pesos, texto, type Linea } from './ticket'
+import { columnas, envolver, fechaTicket, lineasEmisor, pesos, texto, type Linea } from './ticket'
 
 export interface CabeceraImpresion {
   comercio: string
+  /** Who issues for this sede (see emisorDeLaSede): razón social and CUIT. */
+  emisor: { razonSocial: string | null; cuit: string | null }
   sede: { nombre: string; codigo: string }
   caja: { nombre: string; numero: number }
 }
@@ -26,6 +28,11 @@ function cabecera(c: CabeceraImpresion, titulo: string, ancho: number): Linea[] 
   const mitad = Math.floor(ancho / 2)
   return [
     ...envolver(c.comercio, mitad).map((l) => texto(l, 'centro', { grande: true })),
+    ...lineasEmisor(
+      { ...c.emisor, condicionIva: null, domicilio: null, inicioActividades: null },
+      c.comercio,
+      ancho,
+    ).map((l) => texto(l, 'centro')),
     ...envolver(`Sede ${c.sede.nombre} · ${c.caja.nombre}`, ancho).map((l) => texto(l, 'centro')),
     { tipo: 'blanco' },
     ...envolver(titulo, ancho).map((l) => texto(l, 'centro', { negrita: true })),

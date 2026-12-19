@@ -29,14 +29,14 @@ import {
   type TipoEventoSeguridad,
   type TipoMovimientoCaja,
 } from '@kiosco/shared'
-import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, lt, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/sqlite-core'
+import { emisorDeLaSede } from './sedes'
 import type { Db } from '../proxy'
 import {
   arqueosCaja,
   cajas,
   carritoActual,
-  comercio,
   sedes,
   eventosSeguridad,
   movimientosCaja,
@@ -798,27 +798,23 @@ export async function zDiario(db: Db, actor: Actor, desde: string, hasta: string
 
 /** Header data for shift reports (comercio, sede and caja of this PC). */
 export async function cabeceraImpresion(db: Db, cajaId: string) {
-  const [c, caja] = await Promise.all([
-    db
-      .select({ nombre: comercio.razonSocial })
-      .from(comercio)
-      .where(isNull(comercio.deletedAt))
-      .get(),
-    db
-      .select({
-        nombre: cajas.nombre,
-        numero: cajas.numero,
-        sedeNombre: sedes.nombre,
-        sedeCodigo: sedes.codigo,
-      })
-      .from(cajas)
-      .innerJoin(sedes, eq(sedes.id, cajas.sedeId))
-      .where(eq(cajas.id, cajaId))
-      .get(),
-  ])
+  const caja = await db
+    .select({
+      nombre: cajas.nombre,
+      numero: cajas.numero,
+      sedeId: sedes.id,
+      sedeNombre: sedes.nombre,
+      sedeCodigo: sedes.codigo,
+    })
+    .from(cajas)
+    .innerJoin(sedes, eq(sedes.id, cajas.sedeId))
+    .where(eq(cajas.id, cajaId))
+    .get()
   if (!caja) throw new ErrorNegocio('La caja no existe')
+  const { nombre, emisor } = await emisorDeLaSede(db, caja.sedeId)
   return {
-    comercio: c?.nombre ?? '',
+    comercio: nombre,
+    emisor: { razonSocial: emisor.razonSocial, cuit: emisor.cuit },
     sede: { nombre: caja.sedeNombre, codigo: caja.sedeCodigo },
     caja: { nombre: caja.nombre, numero: caja.numero },
   }

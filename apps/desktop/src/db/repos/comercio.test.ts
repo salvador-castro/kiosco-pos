@@ -139,7 +139,16 @@ describe('datosSetupSchema', () => {
   it('no pide datos fiscales; código de sede en mayúsculas', () => {
     const r = datosSetupSchema.parse(DATOS_SETUP)
     expect(r.comercio).toEqual({ nombre: 'Kiosco Demo' })
-    expect(r.sede).toEqual({ nombre: 'Medrano', codigo: 'MED', domicilio: 'Medrano 951' })
+    expect(r.sede).toEqual({
+      nombre: 'Medrano',
+      codigo: 'MED',
+      domicilio: 'Medrano 951',
+      razonSocial: null,
+      cuit: null,
+      condicionIva: null,
+      inicioActividades: null,
+      puntoVenta: null,
+    })
   })
 
   it('nombre del comercio y código de sede obligatorios', () => {

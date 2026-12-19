@@ -6,12 +6,12 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 | ----------------------- | ---------------------------------------- | ---------- |
 | 0 — Setup               | ✅ Completa                              | 17/11/2026 |
 | Ajustes pre-Fase 1      | ✅ Completos y verificados en maxiKiosco | 18/11/2026 |
-| 1 — MVP local (sin red) | 🚧 En curso: 5 de 7 bloques (multi-sede) | —          |
+| 1 — MVP local (sin red) | 🚧 En curso: bloque 7 cerrado (19/12)    | —          |
 | 2 — Supabase + sync     | Pendiente                                | —          |
 | 3 — ARCA                | Pendiente                                | —          |
 | 4 — Extras              | Pendiente                                | —          |
 
-## ▶ Dónde quedamos (18/11/2026, Windows 11)
+## ▶ Dónde quedamos (19/12/2026, macOS + Ubuntu)
 
 **Bloque 6 cerrado ✅ (OK del usuario con la 0.2.1, 18/11).** Después del OK: el stock mínimo que carga un encargado al crear un producto va **solo a su sede** (decisión 2b) y `caja.vincular` pasa a **admin y dueño**. `PROJECT_SPEC.md` §3.1 define la instalación en producción (F2.1).
 
@@ -50,8 +50,18 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 **Próximo paso exacto:**
 
-1. **Bloque 7, turnos por empleado: implementado y probado de punta a punta (0.3.0). Falta tu prueba manual** con la lista de "Bloque 7: lista de prueba" abajo, ahora con la **0.3.1**, que suma la impresión en Linux y macOS. Se puede hacer en Ubuntu con la térmica real (ver "Impresión por CUPS").
-2. Con tu OK, **F2.1** (presentar el plan y esperar el OK) (incluye la instalación de producción de `PROJECT_SPEC.md` §3.1: sin asistente, pantalla "Vincular esta PC" con email + MFA, "Reemplazar PC").
+1. ✅ **Bloque 7 cerrado** (19/12): el usuario probó los pasos 1 a 10 de la lista en Ubuntu con la impresora real (0.3.1). Los opcionales no se probaron.
+2. **Probar la 0.3.2** (datos fiscales por sede, ver abajo) y aplicar la migración de Supabase con `pnpm db:push`.
+3. **Facturar desde la caja con el certificado del usuario** (pedido del 19/12): presentar el plan y esperar el OK. Depende del servidor (F2.1) y de la sincronización.
+4. Con OK, **F2.1** (incluye la instalación de producción de `PROJECT_SPEC.md` §3.1: sin asistente, pantalla "Vincular esta PC" con email + MFA, "Reemplazar PC").
+
+### Datos fiscales por sede (0.3.2, 19/12)
+
+- **Decidido:** cada sede puede tener su razón social, CUIT, condición IVA, inicio de actividades y punto de venta de ARCA; sin CUIT propio usa los del comercio. Los editan dueño y admin (`sedes.gestionar`). Certificados: **opción A**, en el servidor, por CUIT, subidos desde el panel con aviso de vencimiento (spec §5 y §9).
+- `shared`: `sedeSchema` con los datos fiscales (CUIT validado; razón social, CUIT y condición IVA van juntos) y `emisorDeSede`.
+- SQLite `0007_sedes_fiscal` (recrea `sedes`; se corrigieron a mano el `INSERT` y el índice `lower(nombre)` que genera mal drizzle-kit) + test de Rust con datos. Supabase `20261219184547_sedes_fiscal`: **falta aplicarla** en maxiKiosco con `pnpm db:push` (la Mac no está vinculada con `supabase link`).
+- Ticket: nombre del comercio, razón social, CUIT · condición IVA, inicio de actividades y la sede. El Z muestra razón social y CUIT.
+- Pantalla Sedes: sección "Datos fiscales" y "Usar los del comercio".
 
 ### Prueba del certificado de ARCA (19/12, adelanto de la Fase 3)
 

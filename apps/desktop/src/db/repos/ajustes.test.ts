@@ -4,6 +4,7 @@ import { armarTicket, aTexto } from '@/impresion/ticket'
 import { CONFIG_BALANZA_DEFAULT } from '@kiosco/shared'
 import { CONFIG_VALORES_DEFAULT, guardarAjustes, leerConfig } from './config'
 import { crearProducto } from './productos'
+import { actualizarSede } from './sedes'
 import { setupConAdmin } from './testing'
 import { abrirTurno } from './turnos'
 import { crearUsuario } from './usuarios'
@@ -103,7 +104,8 @@ describe('ticket', () => {
 
     const datos = await ventaParaTicket(db, venta.id)
     expect(datos).toMatchObject({
-      comercio: { nombre: 'Kiosco Demo', cuit: null },
+      comercio: { nombre: 'Kiosco Demo' },
+      emisor: { cuit: null },
       sede: { nombre: 'Medrano', codigo: 'MED', domicilio: 'Medrano 951' },
       caja: { nombre: 'Caja 1', numero: 1 },
       venta: { numero: 1, total: 160_000 },
@@ -114,6 +116,20 @@ describe('ticket', () => {
     const texto = aTexto(armarTicket(datos, { ancho: 48 }), 48)
     expect(texto).toContain('MED-C01-000001')
     expect(texto).not.toContain('CUIT') // no fiscal data configured yet
+
+    // A sede with its own fiscal data issues its tickets (each sede may be another taxpayer).
+    await actualizarSede(db, actor, actor.sedeId, {
+      nombre: 'Medrano',
+      codigo: 'MED',
+      domicilio: 'Medrano 951',
+      razonSocial: 'Kiosco Medrano SRL',
+      cuit: '20-11111111-2',
+      condicionIva: 'monotributo',
+      puntoVenta: '6',
+    })
+    const conDatos = aTexto(armarTicket(await ventaParaTicket(db, venta.id), { ancho: 48 }), 48)
+    expect(conDatos).toContain('Kiosco Medrano SRL')
+    expect(conDatos).toContain('CUIT 20-11111111-2 · Monotributo')
 
     expect(await ultimaVenta(db, actor.cajaId)).toEqual({ id: venta.id, numero: 1 })
     sqlite.prepare('delete from eventos_seguridad').run()

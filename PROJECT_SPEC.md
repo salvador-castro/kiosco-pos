@@ -113,12 +113,12 @@ Roles: **admin** (técnico: todo lo del dueño + ARCA y ajustes avanzados), **du
 | Recibir envíos: confirmar cantidades (`envios.recibir`) | ✅ | ✅ | ✅ (sus sedes) | ❌ |
 | Actualización masiva de precios (precio general o sedes elegidas) | ✅ | ✅ | ❌ | ❌ |
 | Usuarios y asignación de sedes | ✅ | ✅ (no crea ni edita admins) | ❌ | ❌ |
-| Sedes y cajas | ✅ | ✅ | ❌ | ❌ |
+| Sedes y cajas, incluidos los **datos fiscales de cada sede** (razón social, CUIT, condición IVA, punto de venta) | ✅ | ✅ | ❌ | ❌ |
 | Ajustes de caja: tope de descuento, stock negativo, autobloqueo, redondeo, pie del ticket, modo de impresión | ✅ | ✅ | ❌ | ❌ |
 | Elegir la impresora de la lista + imprimir prueba | ✅ | ✅ | ✅ | ❌ |
 | Vincular, revincular y reemplazar la PC de una caja (`caja.vincular`) | ✅ | ✅ | ❌ | ❌ |
 | Ajustes avanzados: página de códigos, cajón, balanza | ✅ | ❌ | ❌ | ❌ |
-| Configuración fiscal ARCA | ✅ | ❌ | ❌ | ❌ |
+| Certificados de ARCA (subir y renovar, por CUIT) y ambiente | ✅ | ✅ | ❌ | ❌ |
 | Reportes | ✅ todas las sedes | ✅ todas las sedes | ✅ sus sedes, sin márgenes ni costos | ❌ (solo su turno) |
 | Panel web (email + contraseña + MFA) | ✅ | ✅ | ❌ | ❌ |
 
@@ -141,7 +141,7 @@ Todas las tablas sincronizables llevan: `id uuid pk`, `comercio_id`, `created_at
 **Importes en centavos enteros en todas las capas:** `bigint` en Postgres, `INTEGER` en SQLite y `number` (entero) en TS. La conversión a decimales se hace **solo** al armar los requests a ARCA.
 
 - `comercios`: razón social, CUIT y condición IVA (opcionales hasta configurar ARCA), domicilio, inicio de actividades, ambiente ARCA (`homologacion` | `produccion`).
-- `sedes`: comercio, nombre (único por comercio), **código corto** para el ticket (`MED`, `CAM`), domicilio, activa; **punto de venta ARCA por sede** (Fase 3).
+- `sedes`: comercio, nombre (único por comercio), **código corto** para el ticket (`MED`, `CAM`), domicilio, activa. **Datos fiscales propios opcionales** (decisión del 19/12): razón social, CUIT, condición IVA, inicio de actividades y **punto de venta ARCA** (tipo web services). Cada sede puede ser un contribuyente distinto; una sede sin CUIT propio emite con los datos del comercio (`emisorDeSede` en `shared`). El ticket y el Z salen con el emisor de la sede de la caja.
 - `cajas` (antes `terminales`): sede, nombre y número (únicos por sede), último sync, versión de la app, usuario técnico de Supabase vinculado.
 - `perfiles`: `user_id` (auth.users; null para usuarios solo-PIN), nombre, rol (`admin` | `duenio` | `encargado` | `cajero`), `pin_hash`, activo.
 - `perfil_sedes`: perfil ↔ sede (encargados y cajeros; admin y dueño acceden a todas).
@@ -158,8 +158,8 @@ Todas las tablas sincronizables llevan: `id uuid pk`, `comercio_id`, `created_at
 - `venta_items`: producto, descripción snapshot, cantidad, precio unitario snapshot, alícuota IVA, subtotal.
 - `venta_pagos`: medio (`efectivo` | `debito` | `credito` | `qr_mp` | `transferencia`), monto, vuelto.
 - `eventos_seguridad`: append-only; sede, caja, turno, perfil, quién autorizó, tipo, detalle.
-- `arca_credenciales`: comercio, certificado y clave privada **cifrados** (Supabase Vault o AES con una key en una env var de Vercel), vencimiento.
-- `arca_tokens`: caché del TA de WSAA (token, sign, expiración) por comercio y servicio.
+- `arca_credenciales`: comercio, **CUIT** (una fila por contribuyente: el de cada sede o el del comercio), certificado y clave privada **cifrados** (Supabase Vault o AES con una key en una env var de Vercel), vencimiento. Se suben y renuevan desde el panel web (admin y dueño), que avisa 30 días antes del vencimiento. **Los certificados nunca se guardan en las PCs** (decisión del 19/12, opción A).
+- `arca_tokens`: caché del TA de WSAA (token, sign, expiración) por CUIT y servicio.
 
 Generá las migraciones SQL con **RLS habilitado en todas las tablas**, índices (código de barras, `updated_at`, `comercio_id`, `sede_id`) y una vista o función `stock_actual(producto_id, sede_id)`.
 
@@ -247,7 +247,7 @@ Generá las migraciones SQL con **RLS habilitado en todas las tablas**, índices
 - Estado de cada sede: cajas, turnos abiertos y **última sincronización** de cada caja.
 - Reportes online: ventas, turnos, arqueos y auditoría por sede, caja y empleado.
 - Precios por sede (individual y masivo), catálogo e **importación CSV**, usuarios y sedes asignadas, sedes y cajas (vinculación y revocación).
-- Configuración ARCA (subida del certificado .crt y la .key), solo Admin.
+- Configuración ARCA: subida y renovación del certificado .crt y la .key **por CUIT**, con aviso de vencimiento (admin y dueño).
 
 ## 10. Calidad
 - ESLint + Prettier y `tsc --noEmit` en CI.

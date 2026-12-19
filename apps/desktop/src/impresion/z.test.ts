@@ -5,6 +5,7 @@ import { armarComprobanteMovimiento, armarZDiario, armarZTurno, type CabeceraImp
 
 const cab: CabeceraImpresion = {
   comercio: 'Kiosco Demo',
+  emisor: { razonSocial: null, cuit: null },
   sede: { nombre: 'Medrano', codigo: 'MED' },
   caja: { nombre: 'Caja 1', numero: 1 },
 }
