@@ -88,7 +88,7 @@ Reglas para agentes (Claude Code u otros) que trabajen en este repo. Viven acá,
 - Se desarrolla en Windows 11, macOS y Ubuntu.
 - El `.exe` (NSIS) solo se buildea en Windows o en la CI (workflow `Desktop (.exe)`, que también corre `cargo test`).
 - En macOS y Ubuntu, `pnpm dev:desktop` corre la app nativa. Ubuntu necesita las dependencias de sistema de Tauri (`libwebkit2gtk-4.1-dev`, etc.).
-- Código nativo solo de Windows (por ejemplo, la impresión RAW por spooler) va detrás de `#[cfg(windows)]`, con un stub que devuelve error en las otras plataformas, para que el crate compile y los tests corran en todos lados.
+- Código nativo de una plataforma va detrás de `#[cfg(...)]`, para que el crate compile y los tests corran en todos lados. Ejemplo: la impresión RAW usa el spooler en Windows (`#[cfg(windows)]`) y una cola raw de CUPS en Linux y macOS (`#[cfg(unix)]`); en otras plataformas hay un stub que devuelve error.
 - Base local:
   - Windows: `%APPDATA%\ar.kiosco.pos\kiosco.db`
   - macOS: `~/Library/Application Support/ar.kiosco.pos/kiosco.db`
