@@ -8,82 +8,118 @@ import {
   requirePermiso,
   type AuthDeps,
 } from './auth'
+import { COOKIE_SESION, hashToken } from './tokens'
 
 const COMERCIO = '0193a000-0000-7000-8000-000000000001'
 
+const SESION = {
+  perfilId: 'perfil-1',
+  comercioId: COMERCIO,
+  rol: 'encargado' as const,
+  nombre: 'Ana',
+  mfa: true,
+}
+
 function deps(overrides: Partial<AuthDeps> = {}): AuthDeps {
   return {
-    verifyToken: vi.fn(async (t: string) =>
-      t === 'ok' ? { sub: 'user-1', role: 'authenticated' } : null,
-    ),
-    findPerfil: vi.fn(async () => ({
-      id: 'perfil-1',
-      comercio_id: COMERCIO,
-      rol: 'encargado' as const,
-      nombre: 'Ana',
-    })),
+    findSesion: vi.fn(async (h: string) => (h === hashToken('ok') ? SESION : null)),
     ...overrides,
   }
 }
 
-const req = (init: { token?: string; body?: unknown; url?: string } = {}) =>
+const req = (
+  init: {
+    token?: string
+    cookie?: string
+    body?: unknown
+    url?: string
+    headers?: Record<string, string>
+  } = {},
+) =>
   new Request(init.url ?? 'http://localhost/api/x', {
     method: init.body === undefined ? 'GET' : 'POST',
-    headers: init.token ? { authorization: `Bearer ${init.token}` } : {},
+    headers: {
+      ...(init.token ? { authorization: `Bearer ${init.token}` } : {}),
+      ...(init.cookie ? { cookie: `otra=1; ${COOKIE_SESION}=${init.cookie}` } : {}),
+      ...init.headers,
+    },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
   })
 
 describe('requireAuth', () => {
   it('sin token → 401', async () => {
-    await expect(requireAuth(req(), deps())).rejects.toMatchObject({ status: 401 })
+    await expect(requireAuth(req(), deps())).rejects.toMatchObject({
+      status: 401,
+      code: 'no_autenticado',
+    })
   })
 
-  it('token inválido → 401', async () => {
+  it('sesión inexistente, vencida o revocada → 401', async () => {
     await expect(requireAuth(req({ token: 'malo' }), deps())).rejects.toMatchObject({
       status: 401,
-      code: 'token_invalido',
+      code: 'sesion_invalida',
     })
   })
 
-  it('token mal formado (el verificador lanza) → 401, no 500', async () => {
-    const d = deps({
-      verifyToken: async () => {
-        throw new Error('Invalid JWT structure')
-      },
-    })
-    await expect(requireAuth(req({ token: 'abc.def.ghi' }), d)).rejects.toMatchObject({
+  it('busca la sesión por el hash del token, nunca por el token', async () => {
+    const d = deps()
+    await requireAuth(req({ token: 'ok' }), d)
+    expect(d.findSesion).toHaveBeenCalledWith(hashToken('ok'))
+  })
+
+  it('token gigante → 401 sin consultar la base', async () => {
+    const d = deps()
+    await expect(requireAuth(req({ token: 'x'.repeat(500) }), d)).rejects.toMatchObject({
       status: 401,
-      code: 'token_invalido',
     })
+    expect(d.findSesion).not.toHaveBeenCalled()
   })
 
-  it('rechaza JWT legacy anon/service (role ≠ authenticated)', async () => {
-    const d = deps({ verifyToken: async () => ({ role: 'anon' }) })
-    await expect(requireAuth(req({ token: 'anon' }), d)).rejects.toMatchObject({ status: 401 })
-  })
-
-  it('usuario sin perfil activo → 403', async () => {
-    const d = deps({ findPerfil: async () => null })
+  it('sesión sin MFA verificado → 401 mfa_requerida', async () => {
+    const d = deps({ findSesion: async () => ({ ...SESION, mfa: false }) })
     await expect(requireAuth(req({ token: 'ok' }), d)).rejects.toMatchObject({
-      status: 403,
-      code: 'sin_perfil',
+      status: 401,
+      code: 'mfa_requerida',
     })
   })
 
-  it('devuelve comercio y rol desde perfiles', async () => {
-    const auth = await requireAuth(req({ token: 'ok' }), deps())
-    expect(auth).toEqual({
-      userId: 'user-1',
+  it('devuelve comercio y rol de la sesión', async () => {
+    expect(await requireAuth(req({ token: 'ok' }), deps())).toEqual({
       perfilId: 'perfil-1',
       comercioId: COMERCIO,
       rol: 'encargado',
       nombre: 'Ana',
     })
   })
+
+  it('acepta la cookie del panel en un GET', async () => {
+    const auth = await requireAuth(req({ cookie: 'ok' }), deps())
+    expect(auth.perfilId).toBe('perfil-1')
+  })
+
+  it('cookie + POST: exige Origin del mismo host (CSRF)', async () => {
+    const post = (headers: Record<string, string>) =>
+      requireAuth(req({ cookie: 'ok', body: {}, headers }), deps())
+    await expect(post({ host: 'kiosco.ejemplo.com' })).rejects.toMatchObject({
+      code: 'origen_invalido',
+    })
+    await expect(
+      post({ host: 'kiosco.ejemplo.com', origin: 'https://malo.com' }),
+    ).rejects.toMatchObject({ code: 'origen_invalido' })
+    await expect(
+      post({ host: 'kiosco.ejemplo.com', origin: 'https://kiosco.ejemplo.com' }),
+    ).resolves.toMatchObject({ perfilId: 'perfil-1' })
+  })
+
+  it('Bearer + POST no necesita Origin (la caja no es un navegador)', async () => {
+    await expect(requireAuth(req({ token: 'ok', body: {} }), deps())).resolves.toMatchObject({
+      perfilId: 'perfil-1',
+    })
+  })
 })
 
 describe('requirePermiso', () => {
-  const base = { userId: 'u', perfilId: 'p', comercioId: COMERCIO, nombre: 'x' }
+  const base = { perfilId: 'p', comercioId: COMERCIO, nombre: 'x' }
   it('encargado no puede gestionar usuarios', () => {
     expect(() => requirePermiso({ ...base, rol: 'encargado' }, 'usuarios.gestionar')).toThrow(
       ApiError,

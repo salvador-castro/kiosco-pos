@@ -4,7 +4,6 @@ dist
 .turbo
 target
 src-tauri/gen
-supabase/.temp
 PROJECT_SPEC.md
 apps/web/AGENTS.md
 apps/desktop/src-tauri/migrations

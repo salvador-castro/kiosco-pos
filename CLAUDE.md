@@ -18,35 +18,36 @@ Reglas para agentes (Claude Code u otros) que trabajen en este repo. Viven acá,
 
 ## Commits
 
-- **Conventional Commits con la descripción en español:** `tipo(alcance): descripción`. Tipos: `feat`, `fix`, `chore`, `docs`, `ci`, `refactor`, `test`. Alcances habituales: `desktop`, `web`, `shared`, `supabase`, `seguridad`, `spec`.
+- **Conventional Commits con la descripción en español:** `tipo(alcance): descripción`. Tipos: `feat`, `fix`, `chore`, `docs`, `ci`, `refactor`, `test`. Alcances habituales: `desktop`, `web`, `shared`, `db`, `deploy`, `seguridad`, `spec`.
 - Commits chicos, uno por bloque funcional. Se trabaja directo sobre `main` y se pushea al cerrar cada bloque.
 - Antes de commitear: `pnpm format:check`, `pnpm lint`, `pnpm typecheck` y `pnpm test`. Si tocaste Rust, también `cargo test` y `cargo clippy --all-targets`.
 - Nunca usar `--no-verify` ni saltear hooks.
 
 ## Reglas duras de seguridad
 
-- **Nunca generar sesiones ni tokens de usuarios reales** (`auth.admin.generateLink` + `verifyOtp`, impersonación, etc.) **en un proyecto Supabase de producción sin pedir permiso antes.**
-  - En el proyecto de desarrollo **maxiKiosco** (`kxaygskhpuykrtysklim`) está permitido para verificar, pero hay que revocar la sesión después (`auth.admin.signOut(jwt)`) y borrar el token local.
-  - Antes de cualquier acción de este tipo, confirmá a qué proyecto apunta.
+- **Nunca crear sesiones ni tokens de caja para usuarios reales en la base de producción** (VPS) **sin pedir permiso antes.**
+  - En una base de desarrollo (local) está permitido para verificar. Después, revocá o borrá la sesión (`sesiones.revocada_en`) y el token local.
+  - Antes de cualquier acción de este tipo, confirmá a qué base apunta `DATABASE_URL` (mostrá solo `usuario@host/base`).
+- **No te conectes al VPS por SSH.** El usuario corre los comandos y pega la salida.
 - **Secretos:**
-  - Nunca imprimas valores de `.env*` ni de las keys. Para inspeccionarlos, mostrá solo el nombre, el largo o el prefijo (`sb_secret_…`).
+  - Nunca imprimas valores de `.env*`, de contraseñas ni de tokens. Para inspeccionarlos, mostrá solo el nombre, el largo o el prefijo.
   - Solo se commitea `.env.example`.
-- **La `SUPABASE_SECRET_KEY` (`sb_secret_…`, rol `service_role`, saltea RLS) vive solo en el servidor** (`apps/web`, Vercel). Nunca con prefijo `VITE_` o `NEXT_PUBLIC_`, ni en la app desktop.
+- **`DATABASE_URL` y `ARCA_ENCRYPTION_KEY` viven solo en el servidor** (`apps/web/.env.local` en el VPS). Nunca con prefijo `VITE_` o `NEXT_PUBLIC_`, ni en la app desktop. Las cajas nunca se conectan a Postgres: todo pasa por la API.
 - **API (`apps/web`):** todo route handler se arma con `apiRoute()` (`lib/server/api.ts`).
-  - `comercio_id` y `rol` salen **solo** de `perfiles` vía el JWT. Nunca se aceptan `comercio_id` o `comercioId` del body ni de la query.
-  - Toda query con `supabaseAdmin()` filtra o escribe con `auth.comercioId`.
-- **Antes de borrar o sobrescribir datos del usuario** (bases locales, filas en Supabase, archivos), mirá qué hay y hacé una copia si no es trivialmente recuperable.
+  - `comercio_id` y `rol` salen **solo** de la sesión (su perfil). Nunca se aceptan `comercio_id` o `comercioId` del body ni de la query.
+  - No hay RLS: toda query filtra o escribe con `auth.comercioId`.
+  - Contraseñas con argon2id; sesiones y tokens de caja se guardan solo como SHA-256 (`lib/server/tokens.ts`).
+- **Antes de borrar o sobrescribir datos del usuario** (bases locales o del VPS, archivos), mirá qué hay y hacé una copia si no es trivialmente recuperable.
 
-## Supabase
+## Base del servidor (Postgres en el VPS)
 
-- **Migraciones:** se aplican **solo** con `pnpm db:push`, que corre `supabase db push --remote` (el CLI apunta al stack local por defecto). Para ver el estado: `pnpm exec supabase migration list --remote`.
-  - No se corren migraciones a mano en el SQL Editor: desincroniza el historial y las migraciones viejas no son re-ejecutables.
-  - **Una migración aplicada no se edita** (la única excepción es volverla idempotente). Para cambios, migración nueva: `pnpm db:new <nombre>`.
-  - Si el CLI no conecta, usar `SUPABASE_DB_PASSWORD` como variable de entorno (documentado en el README).
-- **Grants explícitos:** el proyecto no da permisos sobre `public` a los roles de la API.
-  - Cada tabla nueva lleva `enable row level security`, más `grant select … to authenticated` solo si corresponde y su policy filtrada por `private.current_comercio_id()`.
-  - `service_role` recibe permisos automáticamente (default privileges).
-- Los enums de Postgres se mantienen sincronizados con `packages/shared/src/dominio.ts` y `pin.ts`.
+- **Esquema:** `apps/web/lib/server/db/schema.ts` (Drizzle) es la fuente de verdad. Migraciones con `pnpm db:generate --name <nombre>` en `apps/web/db/migrations/`; triggers en migraciones custom (`--custom`).
+- **Migraciones:** se aplican **solo** con `pnpm db:migrate` (en el VPS lo hace `deploy/deploy.sh`). No se corre SQL de esquema a mano.
+  - **Una migración aplicada no se edita.** Para cambios, migración nueva.
+  - Cada tabla sincronizable nueva lleva su trigger `<tabla>_tocar` (`tocar_fila`); las de auditoría, `bloquear_update`.
+  - `apps/web/db/migrations.test.ts` (PGlite) tiene que cubrir los checks y triggers nuevos.
+- Los enums de Postgres salen de `packages/shared` (`dominio.ts`, `pin.ts`, `roles.ts`): un valor nuevo ahí aparece en la próxima migración generada.
+- **Despliegue y backups:** ver README, "Despliegue en el VPS". Backups diarios a Google Drive con rclone (`deploy/backup-db.sh`), sin copia en el VPS.
 
 ## Convenciones de dominio (todas las capas)
 
@@ -74,9 +75,7 @@ Reglas para agentes (Claude Code u otros) que trabajen en este repo. Viven acá,
 
 ## Gotchas conocidos
 
-- **Supabase CLI dentro de Claude Code:** la sesión exporta `BUN_INSPECT` y el CLI (binario Bun) falla con `EADDRINUSE`. Correrlo como `env -u BUN_INSPECT pnpm exec supabase …`. En una terminal normal anda sin esto.
 - **Next 16 con Cache Components:** no se permite `export const runtime` (Node es el default). Los route handlers autenticados llaman a `connection()`, y `apiRoute` vuelve a lanzar los errores de control de Next con `unstable_rethrow`.
-- **`supabase.auth.getClaims()` lanza una excepción** con tokens mal formados en vez de devolver un error. `requireAuth` ya lo maneja como 401.
 - **Escribir archivos con backslashes:** no los generes con Python en un heredoc a través de la herramienta Bash, porque `\a` y `\b` se convierten en caracteres de control. Usá la herramienta Write o un script en un archivo.
 - **Proxy de Drizzle:** una consulta `get` sin filas tiene que devolver `rows: null`. Con `[]`, Drizzle arma un objeto con todos los campos en `undefined`.
 - **Self-joins en Drizzle:** usá `alias()` de `drizzle-orm/sqlite-core`, no `aliasedTable` (interno). Con `aliasedTable` el resultado del `select` queda tipado como `never`, y como `never` se asigna a cualquier tipo, el error puede pasar desapercibido.

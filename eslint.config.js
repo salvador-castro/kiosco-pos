@@ -14,7 +14,6 @@ export const base = tseslint.config(
       '**/node_modules/**',
       '**/src-tauri/**',
       '**/next-env.d.ts',
-      'supabase/**',
     ],
   },
   js.configs.recommended,

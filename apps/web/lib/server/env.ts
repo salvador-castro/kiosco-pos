@@ -2,10 +2,9 @@ import 'server-only'
 import { z } from 'zod'
 
 const schema = z.object({
-  SUPABASE_URL: z.url(),
-  SUPABASE_SECRET_KEY: z
+  DATABASE_URL: z
     .string()
-    .startsWith('sb_secret_', 'SUPABASE_SECRET_KEY debe ser una secret key (sb_secret_…)'),
+    .regex(/^postgres(ql)?:\/\//, 'DATABASE_URL debe ser una URL postgres://…'),
 })
 
 let cached: z.infer<typeof schema> | undefined

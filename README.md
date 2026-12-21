@@ -1,12 +1,12 @@
 # Kiosco POS
 
-Punto de venta offline-first para kioscos en Argentina: app de escritorio para Windows (Tauri 2), API y panel admin en Vercel (Next.js) y base central en Supabase. La especificación completa y las fases están en [`PROJECT_SPEC.md`](./PROJECT_SPEC.md).
+Punto de venta offline-first para kioscos en Argentina: app de escritorio para Windows (Tauri 2), y API, panel admin y base central (Next.js + Postgres) en un VPS propio. La especificación completa y las fases están en [`PROJECT_SPEC.md`](./PROJECT_SPEC.md).
 
 ```
 apps/desktop      Tauri 2 + React 19 + Vite + Tailwind v4 + shadcn (caja)
-apps/web          Next.js 16 (API /api/* + panel admin)
+apps/web          Next.js 16 (API /api/* + panel admin) + esquema Postgres (Drizzle)
 packages/shared   permisos, importes en centavos, UUID v7 (Vitest)
-supabase/         migraciones SQL + seed de desarrollo
+deploy/           nginx, pm2, deploy y backup del VPS
 ```
 
 ## Requisitos (Windows 11)
@@ -16,7 +16,7 @@ supabase/         migraciones SQL + seed de desarrollo
 - Visual Studio (o Build Tools) con **Desktop development with C++**
 - WebView2 (ya viene con Windows 11)
 
-El Supabase CLI se instala como devDependency (`pnpm exec supabase …`), así que no hace falta instalarlo global.
+Para la API en desarrollo: Postgres 16 o más nuevo local (Ubuntu: `sudo apt install postgresql`; macOS: `brew install postgresql@17`).
 
 ## Setup local
 
@@ -30,53 +30,82 @@ copy .env.example apps\desktop\.env.local   # dejá solo las variables VITE_*
 | -------------------------------------------- | ----------------------------------------------------------- |
 | `pnpm dev:desktop`                           | Abre la app de escritorio en modo desarrollo (Vite + Tauri) |
 | `pnpm dev:web`                               | Levanta Next.js en http://localhost:3000 (`/api/health`)    |
+| `pnpm db:migrate`                            | Aplica las migraciones del servidor a `DATABASE_URL`        |
+| `pnpm admin:crear`                           | Crea un comercio y su primer admin (pregunta los datos)     |
 | `pnpm lint` / `pnpm typecheck` / `pnpm test` | Chequeos de todo el monorepo (Turborepo)                    |
 | `pnpm format`                                | Prettier                                                    |
 
 > La primera compilación de Rust tarda unos 5 minutos. Las siguientes son incrementales.
 
-## Supabase
+## Base del servidor (Postgres, `apps/web`)
 
-En desarrollo se usa el proyecto remoto **`maxiKiosco`** (ref `kxaygskhpuykrtysklim`) en supabase.com. Producción va a ser otro proyecto aparte.
+Solo la API se conecta a la base (no hay RLS ni acceso directo de las cajas): cada query filtra por el `comercio_id` de la sesión.
 
-> **Ojo:** el Supabase CLI ahora apunta al **stack local** por defecto. Por eso todos los scripts `db:*` que tocan la base pasan `--remote` (el proyecto linkeado). Un `supabase db push` sin `--remote` no toca maxiKiosco.
+- **Esquema:** `apps/web/lib/server/db/schema.ts` (Drizzle) es la fuente de verdad. Los enums salen de `@kiosco/shared`.
+- **Migraciones:** `pnpm db:generate --name <nombre>` genera `apps/web/db/migrations/NNNN_<nombre>.sql`; `pnpm db:migrate` aplica las pendientes a `DATABASE_URL` (de `apps/web/.env.local`). Los triggers van en migraciones custom (`pnpm --filter @kiosco/web db:generate --custom --name <nombre>`). **Una migración aplicada no se edita.**
+- **Tests:** `apps/web/db/migrations.test.ts` aplica las migraciones reales en PGlite (Postgres en proceso) y prueba checks, índices únicos y triggers.
+- **Base de desarrollo:**
 
-**Contraseña de la DB:** el login con rol temporal del CLI puede fallar (`failed to connect as temp role` / `password authentication failed`). En ese caso conectá con la contraseña de la base, la que se define al crear el proyecto (se resetea en _Project Settings → Database_). El CLI la toma de la variable de entorno `SUPABASE_DB_PASSWORD`, así que no hace falta pasarla en cada comando:
-
-```powershell
-$env:SUPABASE_DB_PASSWORD = "<contraseña de la DB>"   # solo para esta terminal; no la guardes en el repo
-```
-
-```powershell
-# 1. Login y link (una vez por máquina)
-pnpm exec supabase login
-pnpm db:link --project-ref kxaygskhpuykrtysklim
-# 2. Aplicar migraciones pendientes al proyecto remoto
-pnpm db:push            # supabase db push --remote
-pnpm db:push:seed       # idem + supabase/seed.sql (solo en desarrollo)
-pnpm db:push --dry-run  # ver qué se aplicaría sin aplicarlo
-# Nueva migración
-pnpm db:new <nombre>
-# Regenerar tipos TS de la base → packages/shared/src/database.types.ts
-pnpm db:types
-```
-
-**Limpiar el seed antes de producción:** `pnpm db:seed:clean` muestra qué se borraría del seed (comercio demo, sede Medrano, Caja 1 y el cajero con PIN 4826) sin tocar nada. Con `pnpm db:seed:clean --confirm` lo borra en una transacción. Necesita `SUPABASE_DB_URL` en `.env.local` de la raíz (connection string de _Connect → Session pooler_). Si el comercio demo tiene otros perfiles vinculados (por ejemplo, tu admin), no lo borra y te avisa: en ese caso actualizá sus datos reales (razón social, CUIT) en vez de borrarlo.
-
-**Primer admin:** creá el usuario en _Authentication → Users_ y vinculalo a un perfil desde el SQL editor:
-
-```sql
-insert into public.perfiles (comercio_id, user_id, nombre, rol)
-values ('0193a000-0000-7000-8000-000000000001', '<uuid de auth.users>', 'Admin', 'admin');
+```bash
+createdb kiosco_dev
+echo 'DATABASE_URL=postgres://<tu-usuario>@localhost:5432/kiosco_dev' >> apps/web/.env.local
+pnpm db:migrate
+pnpm admin:crear
 ```
 
 ### Convenciones de la base
 
 - Todo importe se guarda en **centavos enteros**: `bigint` en Postgres, `INTEGER` en SQLite y `number` en TS. Solo se pasa a decimales al armar requests a ARCA (`toArcaImporte`).
 - Los porcentajes y márgenes se guardan en **puntos básicos** (1% = 100).
-- Las tablas sincronizables tienen `id` (UUID v7 generado en el cliente), `comercio_id`, `created_at`, `updated_at`, `deleted_at` y `version`. Un trigger mantiene `updated_at` y `version`.
-- **Grants explícitos:** el proyecto no da permisos sobre `public` a los roles de la API por defecto. Cada migración que crea una tabla otorga lo que necesita `authenticated` (por ahora solo `SELECT`); `service_role` recibe acceso automático a las tablas nuevas (`20261118100000_grants_api.sql`).
-- **RLS** está habilitado en todas las tablas. `authenticated` solo lee lo de su comercio. Las escrituras privilegiadas pasan por la API de Vercel con la secret key.
+- Las tablas sincronizables tienen `id` (UUID v7 generado en el cliente), `comercio_id`, `created_at`, `updated_at`, `deleted_at` y `version`. El trigger `tocar_fila` mantiene `updated_at` y `version`; las de auditoría son append-only (`bloquear_update`).
+- **Credenciales:** contraseñas con argon2id (`credenciales`), PIN con bcrypt `$2b$` (lo verifica la caja offline). Sesiones y tokens de caja se guardan solo como SHA-256.
+
+## Despliegue en el VPS
+
+Ubuntu 24.04 con nginx, Postgres, Node 22 (nvm) y pm2 ya instalados. La app corre en `127.0.0.1:3010` detrás de nginx, en `https://kiosco.salvacastro.com.ar` (provisorio hasta tener el dominio del cliente).
+
+**Una sola vez:**
+
+```bash
+# 1. DNS: registro A kiosco.salvacastro.com.ar → IP del VPS.
+# 2. Clave de deploy (solo lectura) para el repo privado:
+ssh-keygen -t ed25519 -f ~/.ssh/kiosco_deploy -N "" -C kiosco-vps
+cat ~/.ssh/kiosco_deploy.pub   # GitHub → repo → Settings → Deploy keys → Add (sin write)
+cat >> ~/.ssh/config <<'CFG'
+Host github-kiosco
+  HostName github.com
+  IdentityFile ~/.ssh/kiosco_deploy
+  IdentitiesOnly yes
+CFG
+git clone git@github-kiosco:salvador-castro/kiosco-pos.git ~/kiosco-pos
+corepack enable
+# 3. Base y rol (la contraseña la pide sin mostrarla):
+openssl rand -base64 24 | tr -d '/+='          # generá una y copiala
+sudo -u postgres createuser --pwprompt kiosco
+sudo -u postgres createdb -O kiosco kiosco
+# 4. Variables (no se commitean):
+cd ~/kiosco-pos/apps/web
+read -rsp 'Contraseña del rol kiosco: ' PGPW; echo   # no queda en el historial
+umask 077
+printf 'DATABASE_URL=postgres://kiosco:%s@localhost:5432/kiosco\n' "$PGPW" > .env.local
+printf 'localhost:5432:kiosco:kiosco:%s\n' "$PGPW" >> ~/.pgpass
+unset PGPW; umask 022
+# 5. Primer deploy y admin:
+cd ~/kiosco-pos && ./deploy/deploy.sh
+pnpm admin:crear
+# 6. nginx + HTTPS:
+sudo cp deploy/nginx/kiosco.conf /etc/nginx/sites-available/kiosco
+sudo ln -s /etc/nginx/sites-available/kiosco /etc/nginx/sites-enabled/kiosco
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d kiosco.salvacastro.com.ar
+# 7. Backups a Drive: instalar rclone, crear el remoto "drive" (pide autorizar en el navegador)
+sudo apt install rclone && rclone config
+crontab -e   # 15 3 * * * $HOME/kiosco-pos/deploy/backup-db.sh >> $HOME/kiosco-backup.log 2>&1
+```
+
+**Cada deploy:** `cd ~/kiosco-pos && ./deploy/deploy.sh` (pull, build, migraciones, `pm2 reload`; si algo falla sigue la versión anterior). Logs: `pm2 logs kiosco-web`.
+
+**Restaurar un backup:** bajarlo de Drive (`rclone copy drive:kiosco-pos/backups/<archivo> .`) y `pg_restore --clean --no-owner -h localhost -U kiosco -d kiosco <archivo>`.
 
 ## Base local (SQLite, `apps/desktop`)
 
@@ -93,26 +122,26 @@ values ('0193a000-0000-7000-8000-000000000001', '<uuid de auth.users>', 'Admin',
 
 ## API (`apps/web`)
 
-La API usa la **secret key** (`SUPABASE_SECRET_KEY`, `sb_secret_…`), que corre como `service_role` y **saltea RLS**, así que cada endpoint se arma con `apiRoute()` (`apps/web/lib/server/api.ts`):
+La API es la única que habla con Postgres (sin RLS), así que cada endpoint se arma con `apiRoute()` (`apps/web/lib/server/api.ts`):
 
 ```ts
 export const POST = apiRoute(
   { permiso: 'catalogo.abm', body: productoSchema },
   async ({ auth, body }) => {
-    // auth.comercioId y auth.rol salen de `perfiles`, nunca del request
-    await supabaseAdmin()
-      .from('productos')
-      .insert({ ...body, comercio_id: auth.comercioId })
+    // auth.comercioId y auth.rol salen de la sesión, nunca del request
+    await db()
+      .insert(productos)
+      .values({ ...body, comercioId: auth.comercioId })
     return Response.json({ ok: true })
   },
 )
 ```
 
-- `requireAuth`: exige `Authorization: Bearer <JWT de Supabase>`, verifica la firma con `getClaims` (JWKS), exige `role = authenticated` y un perfil activo de un comercio no borrado. Responde 401 o 403.
+- `requireAuth`: toma el token de sesión (`Authorization: Bearer …` o la cookie `kiosco_sesion` del panel), lo busca por su SHA-256 en `sesiones` (no revocada, no vencida, perfil activo de un comercio no borrado) y exige MFA verificado. Responde 401. Con cookie, los POST/PUT/DELETE exigen `Origin` del mismo host (CSRF).
 - `requirePermiso`: aplica la matriz de `@kiosco/shared` (`can`). Responde 403.
 - Cualquier `comercio_id` o `comercioId` en el body (en cualquier nivel) o en la query se rechaza con **400**.
 - Los errores no controlados devuelven un 500 genérico, sin filtrar detalles.
-- Toda query con `supabaseAdmin()` tiene que filtrar o escribir con `auth.comercioId`.
+- Toda query tiene que filtrar o escribir con `auth.comercioId`.
 
 ## Instalador `.exe`
 

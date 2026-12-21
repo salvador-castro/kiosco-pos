@@ -1,20 +1,19 @@
 import { can, type Permiso, type Rol } from '@kiosco/shared'
 import type { z } from 'zod'
+import { COOKIE_SESION, hashToken } from './tokens'
 
 /**
  * Single entry point for API security.
  *
- * The API talks to Supabase with the secret key (service_role), which BYPASSES RLS. Therefore every
- * endpoint must:
- *   1. validate the Supabase JWT (requireAuth),
- *   2. take comercio_id and rol ONLY from `perfiles` (never from the request),
+ * The API is the only client of the server's Postgres (no RLS). Therefore every endpoint must:
+ *   1. resolve the session from its opaque token (Bearer header or the panel cookie),
+ *   2. take comercio_id and rol ONLY from the session's perfil (never from the request),
  *   3. check the permission (requirePermiso),
  *   4. reject any body/query that tries to set comercio_id.
  * `apiRoute()` does all four; use it for every route handler under /api.
  */
 
 export interface AuthContext {
-  userId: string
   perfilId: string
   comercioId: string
   rol: Rol
@@ -33,46 +32,69 @@ export class ApiError extends Error {
   }
 }
 
-export interface PerfilRow {
-  id: string
-  comercio_id: string
-  rol: Rol
-  nombre: string
+/** A live session: not revoked, not expired, active perfil of a non-deleted comercio. */
+export interface SesionRow extends AuthContext {
+  /** TOTP verified in this session. */
+  mfa: boolean
 }
 
-/** Injected I/O so the logic can be unit-tested without Supabase. */
+/** Injected I/O so the logic can be unit-tested without a database. */
 export interface AuthDeps {
-  /** Verifies the JWT signature/expiry and returns its claims, or null if invalid. */
-  verifyToken(token: string): Promise<{ sub?: unknown; role?: unknown } | null>
-  /** Active, non-deleted perfil (of a non-deleted comercio) for an auth user. */
-  findPerfil(userId: string): Promise<PerfilRow | null>
+  findSesion(tokenHash: string): Promise<SesionRow | null>
 }
 
-function bearerToken(req: Request): string {
-  const header = req.headers.get('authorization') ?? ''
-  const match = /^Bearer\s+(\S+)$/i.exec(header)
-  if (!match?.[1]) throw new ApiError(401, 'no_autenticado', 'Falta el token de acceso')
-  return match[1]
+/** Where the token came from: cookie requests get CSRF checks. */
+type Origen = 'bearer' | 'cookie'
+
+function leerCookie(req: Request, nombre: string): string | undefined {
+  for (const parte of (req.headers.get('cookie') ?? '').split(';')) {
+    const i = parte.indexOf('=')
+    if (i > 0 && parte.slice(0, i).trim() === nombre) return parte.slice(i + 1).trim()
+  }
+  return undefined
+}
+
+function tokenDeSesion(req: Request): { token: string; origen: Origen } {
+  const match = /^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization') ?? '')
+  if (match?.[1]) return { token: match[1], origen: 'bearer' }
+  const cookie = leerCookie(req, COOKIE_SESION)
+  if (cookie) return { token: cookie, origen: 'cookie' }
+  throw new ApiError(401, 'no_autenticado', 'Falta iniciar sesión')
+}
+
+/**
+ * Cookie-authenticated writes must come from our own pages: the browser always sends
+ * `Origin` on cross-site POSTs, so it has to match the host the request was sent to.
+ */
+function assertMismoOrigen(req: Request): void {
+  if (req.method === 'GET' || req.method === 'HEAD') return
+  const origin = req.headers.get('origin')
+  const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host')
+  let originHost: string | null = null
+  try {
+    originHost = origin ? new URL(origin).host : null
+  } catch {
+    originHost = null
+  }
+  if (!originHost || !host || originHost !== host) {
+    throw new ApiError(403, 'origen_invalido', 'Origen de la solicitud no permitido')
+  }
 }
 
 export async function requireAuth(req: Request, deps: AuthDeps): Promise<AuthContext> {
-  const token = bearerToken(req)
-  // getClaims() throws (instead of returning an error) on malformed tokens: treat as invalid.
-  const claims = await deps.verifyToken(token).catch(() => null)
-  // Only accept real user sessions (rejects legacy anon/service JWTs and any non-user token).
-  if (!claims || claims.role !== 'authenticated' || typeof claims.sub !== 'string') {
-    throw new ApiError(401, 'token_invalido', 'Sesión inválida o vencida')
-  }
-  const perfil = await deps.findPerfil(claims.sub)
-  if (!perfil) {
-    throw new ApiError(403, 'sin_perfil', 'El usuario no tiene un perfil activo en ningún comercio')
+  const { token, origen } = tokenDeSesion(req)
+  if (token.length > 128) throw new ApiError(401, 'sesion_invalida', 'Sesión inválida o vencida')
+  if (origen === 'cookie') assertMismoOrigen(req)
+  const sesion = await deps.findSesion(hashToken(token))
+  if (!sesion) throw new ApiError(401, 'sesion_invalida', 'Sesión inválida o vencida')
+  if (!sesion.mfa) {
+    throw new ApiError(401, 'mfa_requerida', 'Falta verificar el código de la app de autenticación')
   }
   return {
-    userId: claims.sub,
-    perfilId: perfil.id,
-    comercioId: perfil.comercio_id,
-    rol: perfil.rol,
-    nombre: perfil.nombre,
+    perfilId: sesion.perfilId,
+    comercioId: sesion.comercioId,
+    rol: sesion.rol,
+    nombre: sesion.nombre,
   }
 }
 

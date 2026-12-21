@@ -7,11 +7,31 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 | 0 — Setup               | ✅ Completa                              | 17/11/2026 |
 | Ajustes pre-Fase 1      | ✅ Completos y verificados en maxiKiosco | 18/11/2026 |
 | 1 — MVP local (sin red) | 🚧 En curso: bloque 7 cerrado (19/12)    | —          |
-| 2 — Supabase + sync     | Pendiente                                | —          |
+| 2 — Servidor + sync     | 🚧 F2.1a hecho (21/12), falta desplegar  | —          |
 | 3 — ARCA                | Pendiente                                | —          |
 | 4 — Extras              | Pendiente                                | —          |
 
-## ▶ Dónde quedamos (19/12/2026, macOS + Ubuntu)
+## ▶ Dónde quedamos (21/12/2026, macOS)
+
+**Cambio de backend (decisión del usuario, 21/12): sin Supabase.** Postgres + API propia (Next.js) en el VPS del usuario (Ubuntu 24.04, 2 GB, ya tiene Postgres 18, Node 22 con nvm, pm2, nginx y certbot; no es el de clapton). URL provisoria: `https://kiosco.salvacastro.com.ar`. Build en el VPS. Backups diarios a Google Drive con rclone, sin copia en el VPS. Las cajas sincronizan solo por la API (pull periódico, sin Realtime). MySQL descartado.
+
+**F2.1a hecho (sin desplegar todavía):**
+
+- Esquema Postgres en Drizzle (`apps/web/lib/server/db/schema.ts`): comercios, sedes (con datos fiscales), cajas, perfiles (con `email` para el panel), perfil_sedes, eventos_seguridad, y las nuevas `credenciales` (argon2id + TOTP cifrado), `sesiones` y `dispositivos_caja` (tokens solo como SHA-256; una PC activa por caja).
+- Migraciones `0000_inicial` + `0001_triggers` (`tocar_fila`, append-only). Probadas en PGlite (test en la CI) y en Postgres 17 real (dos veces, idempotente).
+- `apiRoute()` ahora resuelve sesiones propias (Bearer o cookie `kiosco_sesion`), exige MFA verificado y chequea `Origin` en escrituras con cookie (CSRF). Probado con `next dev` contra Postgres real: sin token, Bearer, cookie, sin MFA y token inventado.
+- Scripts: `pnpm db:generate`, `pnpm db:migrate`, `pnpm admin:crear` (comercio + admin con contraseña y PIN; probado).
+- `deploy/`: nginx, pm2 (`127.0.0.1:3010`), `deploy.sh` (pull → build → migraciones → reload) y `backup-db.sh` (pg_dump → rclone a Drive, 14 días). Pasos en el README, "Despliegue en el VPS".
+- Se eliminaron `supabase/`, supabase-js, el CLI, el seed y `db:seed:clean`. maxiKiosco queda sin uso (sus datos eran de prueba; no se migran).
+
+**Próximo paso exacto:**
+
+1. **Usuario:** registro DNS A `kiosco.salvacastro.com.ar` → `201.32.130.19`, y seguir el README "Despliegue en el VPS" (deploy key, base, `.env.local`, `deploy.sh`, `admin:crear`, nginx + certbot, rclone + cron). Pegar la salida.
+2. **F2.1b:** login del panel (`/api/auth/login`, enrolar y verificar TOTP, logout, bloqueo por intentos), páginas de login y de sedes/cajas.
+3. **F2.1c:** "Vincular esta PC" en la app (token de dispositivo en `keyring`, descarga inicial, "Reemplazar PC"); asistente solo en desarrollo.
+4. Pendientes de antes: probar la 0.3.2 y definir el encabezado del ticket (opciones a/b/c del 21/12).
+
+## Estado anterior (19/12/2026, macOS + Ubuntu)
 
 **Bloque 6 cerrado ✅ (OK del usuario con la 0.2.1, 18/11).** Después del OK: el stock mínimo que carga un encargado al crear un producto va **solo a su sede** (decisión 2b) y `caja.vincular` pasa a **admin y dueño**. `PROJECT_SPEC.md` §3.1 define la instalación en producción (F2.1).
 
@@ -293,14 +313,14 @@ Plan original aprobado el 18/11/2026; reordenado el 17/11 por el cambio de alcan
 
 **Después de la Fase 1 (orden para llegar cuanto antes a sync + panel web):**
 
-| #    | Bloque                                                                                        | Estado                      |
-| ---- | --------------------------------------------------------------------------------------------- | --------------------------- |
-| F2.1 | Esquema Supabase completo (sede/caja, RLS por sede, `aal2`) + vinculación online de cajas     | Pendiente                   |
-| F2.2 | Sync: push del outbox por la API, pull con supabase-js + Realtime, stock consolidado por sede | Pendiente                   |
-| S    | **Stock por sede: compras, ajustes, mermas, faltantes** (⛔ bloqueante para producción)       | Pendiente (después de F2.2) |
-| F2.3 | Panel web (lectura): login + MFA, estado de cajas y turnos, reportes, auditoría               | Pendiente                   |
-| F2.4 | Panel web (gestión): precios por sede y masivos, catálogo, importación CSV, usuarios, sedes   | Pendiente                   |
-| F3   | ARCA con punto de venta por sede                                                              | Pendiente                   |
+| #    | Bloque                                                                                      | Estado                      |
+| ---- | ------------------------------------------------------------------------------------------- | --------------------------- |
+| F2.1 | Servidor propio: esquema Postgres + despliegue (a), login panel + MFA (b), vincular PC (c)  | 🚧 (a) hecho, sin desplegar |
+| F2.2 | Sync: push del outbox por la API, pull periódico por la API, stock consolidado por sede     | Pendiente                   |
+| S    | **Stock por sede: compras, ajustes, mermas, faltantes** (⛔ bloqueante para producción)     | Pendiente (después de F2.2) |
+| F2.3 | Panel web (lectura): login + MFA, estado de cajas y turnos, reportes, auditoría             | Pendiente                   |
+| F2.4 | Panel web (gestión): precios por sede y masivos, catálogo, importación CSV, usuarios, sedes | Pendiente                   |
+| F3   | ARCA con punto de venta por sede                                                            | Pendiente                   |
 
 Los bloques viejos 6 (stock), 7 (turnos), 8 (reporte de ítems quitados y ventas canceladas) y 9 (importación CSV) quedaron absorbidos en esta tabla: stock en S, turnos y reporte en el 7 nuevo, CSV en F2.4.
 
@@ -351,7 +371,7 @@ Los bloques viejos 6 (stock), 7 (turnos), 8 (reporte de ítems quitados y ventas
   - Responden 401: sin token, con la publishable key, con la secret key, con la firma alterada y con un token mal formado.
   - `?comercio_id=` devuelve 400.
 
-## Migraciones de Supabase aplicadas en maxiKiosco
+## Migraciones de Supabase aplicadas en maxiKiosco (histórico: Supabase se dejó el 21/12/2026)
 
 | Migración                                      | Contenido                                         |
 | ---------------------------------------------- | ------------------------------------------------- |
@@ -366,27 +386,27 @@ Los bloques viejos 6 (stock), 7 (turnos), 8 (reporte de ítems quitados y ventas
 
 ## Decisiones tomadas
 
-| Tema                   | Decisión                                                                                                                                                                                 |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| React / Tailwind       | React 19 + Tailwind v4 en todo el monorepo                                                                                                                                               |
-| Importes               | Centavos enteros en todas las capas; los decimales solo en los requests a ARCA                                                                                                           |
-| Cantidades             | Milésimas enteras; `subtotal = round(cantidad × precio / 1000)`; productos por `unidad` o `kg`                                                                                           |
-| Porcentajes            | Puntos básicos (1% = 100)                                                                                                                                                                |
-| TypeScript / ESLint    | TS 6.0 y ESLint 9 (typescript-eslint y eslint-config-next aún no soportan TS 7 / ESLint 10)                                                                                              |
-| SQLite local           | rusqlite propio (una conexión, `db_batch` transaccional) en lugar de tauri-plugin-sql                                                                                                    |
-| Escrituras en Supabase | `authenticated` solo lee (RLS). Las escrituras pasan por la API con la secret key vía `apiRoute()`                                                                                       |
-| Supabase dev           | Proyecto remoto maxiKiosco (`kxaygskhpuykrtysklim`); producción será otro proyecto                                                                                                       |
-| Login Fase 1           | PIN local para todos los roles; asistente de primer arranque. Supabase Auth en Fase 2                                                                                                    |
-| PIN                    | Admin/encargado 6–8 dígitos, cajero 4–6; sin repetidos ni secuencias                                                                                                                     |
-| Bloqueo de PIN         | Por caja, 5 intentos, backoff exponencial de 5 a 60 min                                                                                                                                  |
-| Caja                   | F8 libre antes de cobrar; F6 (sobre el tope) y F9 piden PIN de encargado; todo queda auditado                                                                                            |
-| Stock negativo         | Configurable: permitir / avisar (default) / bloquear                                                                                                                                     |
-| Impresora              | Windows RAW en la Fase 1; COM y red cuando se confirme el modelo                                                                                                                         |
-| Datos fiscales         | El asistente no pide CUIT ni condición frente al IVA (varía según el cliente). Los configura el admin junto con ARCA en la Fase 3, que debe contemplar más condiciones (exento, etc.)    |
-| Usuarios               | ABM en el bloque 3 (solo admin). Nadie se desactiva a sí mismo ni se puede quitar el último admin. Altas, cambios de rol, bajas y reseteos de PIN quedan en `eventos_seguridad`          |
-| Multi-sede             | Comercio → sedes → cajas; una PC = una caja vinculada por el admin; `perfil_sedes`, `producto_sede` (precio y stock mínimo propios), stock por sede. Ver "Cambio de alcance: decisiones" |
-| Roles                  | admin, dueño (`duenio`), encargado, cajero. Matriz en `PROJECT_SPEC.md` §4                                                                                                               |
-| Panel web              | Solo dueño y admin, MFA TOTP obligatorio; cajas como usuario técnico de Supabase (rol `caja`)                                                                                            |
-| Stock inicial          | Opcional al crear el producto: movimiento `ajuste` con motivo "stock inicial"                                                                                                            |
-| Balanza                | Sin confirmar si el cliente usa etiquetas. El bloque 4 trae soporte de EAN-13 de balanza (prefijos 20–29, peso o precio embebido) configurable y desactivado por defecto                 |
-| Importación            | CSV de productos en el panel web (F2.4), con previsualización y errores por fila. Export y Excel en la Fase 4                                                                            |
+| Tema                | Decisión                                                                                                                                                                                 |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| React / Tailwind    | React 19 + Tailwind v4 en todo el monorepo                                                                                                                                               |
+| Importes            | Centavos enteros en todas las capas; los decimales solo en los requests a ARCA                                                                                                           |
+| Cantidades          | Milésimas enteras; `subtotal = round(cantidad × precio / 1000)`; productos por `unidad` o `kg`                                                                                           |
+| Porcentajes         | Puntos básicos (1% = 100)                                                                                                                                                                |
+| TypeScript / ESLint | TS 6.0 y ESLint 9 (typescript-eslint y eslint-config-next aún no soportan TS 7 / ESLint 10)                                                                                              |
+| SQLite local        | rusqlite propio (una conexión, `db_batch` transaccional) en lugar de tauri-plugin-sql                                                                                                    |
+| Backend (21/12)     | Postgres + API propia en el VPS del usuario; sin Supabase. Solo la API accede a la base, que filtra por `comercio_id` vía `apiRoute()`                                                   |
+| Base de desarrollo  | Postgres local (`kiosco_dev`); producción en el VPS (`kiosco.salvacastro.com.ar`, provisorio). Backups a Google Drive                                                                    |
+| Login Fase 1        | PIN local para todos los roles; asistente de primer arranque. Login propio del panel (argon2id + TOTP) en Fase 2                                                                         |
+| PIN                 | Admin/encargado 6–8 dígitos, cajero 4–6; sin repetidos ni secuencias                                                                                                                     |
+| Bloqueo de PIN      | Por caja, 5 intentos, backoff exponencial de 5 a 60 min                                                                                                                                  |
+| Caja                | F8 libre antes de cobrar; F6 (sobre el tope) y F9 piden PIN de encargado; todo queda auditado                                                                                            |
+| Stock negativo      | Configurable: permitir / avisar (default) / bloquear                                                                                                                                     |
+| Impresora           | Windows RAW en la Fase 1; COM y red cuando se confirme el modelo                                                                                                                         |
+| Datos fiscales      | El asistente no pide CUIT ni condición frente al IVA (varía según el cliente). Los configura el admin junto con ARCA en la Fase 3, que debe contemplar más condiciones (exento, etc.)    |
+| Usuarios            | ABM en el bloque 3 (solo admin). Nadie se desactiva a sí mismo ni se puede quitar el último admin. Altas, cambios de rol, bajas y reseteos de PIN quedan en `eventos_seguridad`          |
+| Multi-sede          | Comercio → sedes → cajas; una PC = una caja vinculada por el admin; `perfil_sedes`, `producto_sede` (precio y stock mínimo propios), stock por sede. Ver "Cambio de alcance: decisiones" |
+| Roles               | admin, dueño (`duenio`), encargado, cajero. Matriz en `PROJECT_SPEC.md` §4                                                                                                               |
+| Panel web           | Solo dueño y admin, MFA TOTP obligatorio; cajas con token de dispositivo (`dispositivos_caja`)                                                                                           |
+| Stock inicial       | Opcional al crear el producto: movimiento `ajuste` con motivo "stock inicial"                                                                                                            |
+| Balanza             | Sin confirmar si el cliente usa etiquetas. El bloque 4 trae soporte de EAN-13 de balanza (prefijos 20–29, peso o precio embebido) configurable y desactivado por defecto                 |
+| Importación         | CSV de productos en el panel web (F2.4), con previsualización y errores por fila. Export y Excel en la Fase 4                                                                            |

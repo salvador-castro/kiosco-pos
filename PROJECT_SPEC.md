@@ -1,11 +1,11 @@
-# Prompt — Sistema POS para kiosco (Tauri + React + Supabase + Vercel)
+# Prompt — Sistema POS para kiosco (Tauri + React + Next.js + Postgres en VPS propio)
 
 > Pegá todo esto en el agente de VS Code (Claude Code / Copilot en modo agente).
 > Tip: guardalo también como `PROJECT_SPEC.md` en la raíz del repo para que el agente lo pueda releer en cada sesión.
 
 ---
 
-Sos un desarrollador senior full stack. Vamos a construir, por fases, un **sistema de punto de venta (POS) para kioscos en Argentina**: una app de escritorio para Windows 10/11 que se distribuye como instalador `.exe`, con un backend en Vercel y la base de datos en Supabase.
+Sos un desarrollador senior full stack. Vamos a construir, por fases, un **sistema de punto de venta (POS) para kioscos en Argentina**: una app de escritorio para Windows 10/11 que se distribuye como instalador `.exe`, con un backend (Next.js) y la base de datos (Postgres) en un VPS propio.
 
 **Forma de trabajo (obligatoria):**
 1. Antes de escribir código, leé esta especificación completa y devolveme un **plan de la fase actual**: archivos a crear, decisiones técnicas y dudas. Esperá mi OK.
@@ -24,8 +24,8 @@ Sos un desarrollador senior full stack. Vamos a construir, por fases, un **siste
 | UI | **Tailwind CSS v4** + **shadcn/ui** + lucide-react. Diseño moderno, modo claro/oscuro, optimizado para teclado y lector de código de barras |
 | Estado / datos | TanStack Query + Zustand (estado de caja) + React Hook Form + Zod |
 | Base local (offline) | **SQLite** con capa propia en Rust (**rusqlite**, una sola conexión, transacciones reales vía `db_batch`) + **Drizzle ORM** (driver `sqlite-proxy`) en el frontend. Se descartó `tauri-plugin-sql` porque su pool de conexiones no permite transacciones que abarquen varias llamadas desde JS |
-| Base central | **Supabase** (PostgreSQL + Auth + RLS + Vault) |
-| Backend | **Next.js 16 (App Router, React 19) en Vercel**: route handlers para ARCA, sync y operaciones con privilegios. Además, un panel web de administración |
+| Base central | **PostgreSQL 18 en VPS propio** (Ubuntu 24.04), esquema con Drizzle. Sin Supabase desde el 21/12/2026: solo la API accede a la base |
+| Backend | **Next.js 16 (App Router, React 19) en el mismo VPS** (pm2 detrás de nginx + certbot): route handlers para ARCA, sync, autenticación y operaciones con privilegios. Además, un panel web de administración |
 | Compartido | Paquete `shared`: tipos, esquemas Zod, cálculo de precios e IVA |
 | Monorepo | **pnpm workspaces** + Turborepo. Una sola versión de React (19) y Tailwind (v4) en todo el monorepo |
 | Instalador | `tauri build` → NSIS `.exe` + `tauri-plugin-updater` para auto-update |
@@ -39,12 +39,10 @@ kiosco-diego/            # carpeta; el monorepo/paquete raíz se llama kiosco-po
 │  ├─ desktop/          # Tauri 2 + React (caja + admin local)
 │  │  ├─ src/           # React
 │  │  └─ src-tauri/     # Rust: comandos nativos (impresora ESC/POS, etc.)
-│  └─ web/              # Next.js en Vercel: /api/* + panel admin web
+│  └─ web/              # Next.js en el VPS: /api/* + panel admin web + esquema Postgres (db/migrations)
 ├─ packages/
 │  └─ shared/           # tipos, zod, lógica de precios/IVA, constantes
-├─ supabase/
-│  ├─ migrations/       # SQL versionado
-│  └─ seed.sql
+├─ deploy/             # nginx, pm2, deploy.sh y backup-db.sh (rclone → Google Drive)
 ├─ .github/workflows/   # build .exe en Windows + release
 └─ PROJECT_SPEC.md
 ```
@@ -53,29 +51,29 @@ kiosco-diego/            # carpeta; el monorepo/paquete raíz se llama kiosco-po
 
 - **Offline-first:** la caja **siempre** vende contra su SQLite local. Si no hay internet, el kiosco sigue funcionando.
 - **Multi-sede:** **comercio → sedes → cajas.** Ejemplo real: sede Medrano (Caja 1–2), sede Campus (Caja 1–7). El nombre y el número de caja son únicos dentro de la sede.
-  - **Una PC = una caja**, fija en una sede. Al instalar, un admin o dueño **vincula** la PC a sede + caja (Fase 1: asistente local, solo desarrollo; Fase 2: vinculación contra Supabase, ver §3.1). Admin y dueño pueden **revincular** si la PC cambia de lugar.
+  - **Una PC = una caja**, fija en una sede. Al instalar, un admin o dueño **vincula** la PC a sede + caja (Fase 1: asistente local, solo desarrollo; Fase 2: vinculación contra la API, ver §3.1). Admin y dueño pueden **revincular** si la PC cambia de lugar.
   - Cada caja guarda localmente el catálogo del comercio, la configuración por sede de su sede, los usuarios de su sede (más admin y dueño) y sus propias operaciones. Con varias cajas en la misma sede, el stock compartido se consolida al sincronizar; offline cada caja ve sus propios movimientos.
   - **Sin sincronización, cada PC es un comercio aislado:** la operación real con varias PCs empieza en la Fase 2.
 - **Sincronización:**
-  - **Pull** (Supabase → local): catálogo, `producto_sede`, precios, categorías, perfiles de la sede, sedes y cajas, configuración. Incremental por `updated_at > last_pulled_at`, con supabase-js + RLS usando el usuario técnico de la caja, y aviso por **Realtime** para traer cambios al instante si está online.
-  - **Push** (local → Supabase): ventas, ítems, pagos, movimientos de stock, turnos, movimientos de caja, eventos de seguridad. Tabla local `outbox` → `POST /api/sync/push`, con reintentos y backoff.
+  - **Pull** (servidor → local): catálogo, `producto_sede`, precios, categorías, perfiles de la sede, sedes y cajas, configuración. Incremental por `updated_at > last_pulled_at`, con `GET /api/sync/pull` autenticado con el token de la caja, **consultado cada pocos segundos** mientras hay conexión (sin Realtime).
+  - **Push** (local → servidor): ventas, ítems, pagos, movimientos de stock, turnos, movimientos de caja, eventos de seguridad. Tabla local `outbox` → `POST /api/sync/push`, con reintentos y backoff.
   - Los IDs son **UUID v7 generados en el cliente**, para que no haya colisiones entre cajas.
   - Los movimientos de stock son **append-only**: el stock es la suma de los movimientos, así que no hay conflictos al mergear. El servidor es la fuente de verdad para precios y catálogo.
   - Borrado lógico (`deleted_at`) en todo lo que se sincroniza.
-- **Multi-tenant desde el inicio:** todas las tablas llevan `comercio_id` (y `sede_id` / `caja_id` donde corresponde), con **RLS** en Supabase filtrando por el comercio y las sedes del usuario autenticado.
+- **Multi-tenant desde el inicio:** todas las tablas llevan `comercio_id` (y `sede_id` / `caja_id` donde corresponde), filtradas **en la API** por el comercio y las sedes de la sesión (no hay RLS: solo la API se conecta a Postgres).
 - **Seguridad:**
-  - La app desktop usa **solo** la `publishable key` (`sb_publishable_…`) + el JWT de su usuario técnico. La `secret key` (`sb_secret_…`, rol `service_role`) vive **únicamente** en Vercel. No se usan las keys legacy `anon`/`service_role` (deprecadas en 2027).
-  - **Cada caja es un usuario técnico de Supabase Auth** (rol `caja`), creado por la API al vincular la PC:
-    - solo `SELECT` de lo de su sede (catálogo, `producto_sede`, perfiles de su sede, sedes/cajas, config); **ninguna escritura directa** (el push va por la API);
-    - el refresh token vive en el **almacén seguro del SO** (Windows Credential Manager vía el crate `keyring`), nunca en SQLite en texto plano;
-    - las policies que exigen `aal2` (MFA) no aplican al rol `caja`;
-    - se **revoca** al revincular la PC o desde el panel web.
+  - La app desktop **nunca** se conecta a Postgres ni tiene secretos del servidor: habla solo con la API por HTTPS. `DATABASE_URL` y `ARCA_ENCRYPTION_KEY` viven únicamente en el VPS.
+  - **Cada caja vinculada tiene un token de dispositivo** (`dispositivos_caja`), creado por la API al vincular la PC:
+    - solo sirve para el pull de lo de su sede y el push de sus operaciones; ninguna operación de gestión;
+    - en el servidor se guarda solo su SHA-256; en la PC vive en el **almacén seguro del SO** (Windows Credential Manager vía el crate `keyring`), nunca en SQLite en texto plano;
+    - no requiere MFA;
+    - se **revoca** al revincular o reemplazar la PC, o desde el panel web. Una sola PC activa por caja.
   - Los certificados ARCA nunca tocan la app desktop.
-  - Toda operación sensible (facturar, cambios masivos de precio, gestión de usuarios, vinculación) pasa por la API de Vercel, que valida el rol.
+  - Toda operación sensible (facturar, cambios masivos de precio, gestión de usuarios, vinculación) pasa por la API, que valida el rol.
 - **Login:**
   - **En la caja:** todos los roles entran con **PIN local** (hash bcrypt sincronizado; funciona offline). La caja ya sabe su sede y su caja (cabecera "Campus · Caja 3"). **Solo entran los usuarios asignados a esa sede** (`perfil_sedes`); admin y dueño entran en todas.
   - **PIN:** admin, dueño y encargado 6–8 dígitos; cajero 4–6. Sin dígitos repetidos ni secuencias.
-  - **Panel web:** dueño y admin con **Supabase Auth (email + contraseña) + MFA TOTP obligatorio** (`aal2`). El encargado no accede al panel por ahora.
+  - **Panel web:** dueño y admin con **email + contraseña (argon2id) + MFA TOTP obligatorio**; la sesión es un token opaco en una cookie `httpOnly` (en el servidor, solo su SHA-256). El encargado no accede al panel por ahora.
   - **Fase 1 (sin red):** un asistente de primer arranque crea comercio, Sede 1, Caja 1 y admin, y vincula la PC. **Desde la F2.1 ese asistente queda solo para desarrollo** (ver §3.1).
   - **Bloqueo:** 5 PIN fallidos consecutivos **por caja** → bloqueo de 5 min, duplicándose en bloqueos consecutivos (tope 60 min). Cada intento queda en `eventos_seguridad`.
 
@@ -130,9 +128,9 @@ Reglas: siempre queda **al menos un admin activo**; nadie se desactiva a sí mis
 - `F9` (modificar precio): requiere PIN de Encargado/Dueño/Admin.
 - **Auditoría obligatoria** en `eventos_seguridad` (con `sede_id`, `caja_id` y `turno_id`) de cada ítem quitado, venta cancelada, cambio de precio, descuento, apertura manual del cajón, reimpresión, cambio de ajustes y gestión de usuarios, con usuario, producto, cantidad, monto y **quién autorizó**.
 
-Implementar los permisos como **constantes en `shared`** (`can(user, 'venta.anular')`) y reforzarlos con RLS y en la API.
+Implementar los permisos como **constantes en `shared`** (`can(user, 'venta.anular')`) y reforzarlos en la API.
 
-## 5. Modelo de datos (Supabase — adaptar el espejo en SQLite)
+## 5. Modelo de datos (Postgres del servidor — adaptar el espejo en SQLite)
 
 Todas las tablas sincronizables llevan: `id uuid pk`, `comercio_id`, `created_at`, `updated_at`, `deleted_at`, `version int`. Las operativas llevan además `sede_id` y `caja_id`.
 
@@ -142,7 +140,7 @@ Todas las tablas sincronizables llevan: `id uuid pk`, `comercio_id`, `created_at
 
 - `comercios`: razón social, CUIT y condición IVA (opcionales hasta configurar ARCA), domicilio, inicio de actividades, ambiente ARCA (`homologacion` | `produccion`).
 - `sedes`: comercio, nombre (único por comercio), **código corto** para el ticket (`MED`, `CAM`), domicilio, activa. **Datos fiscales propios opcionales** (decisión del 19/12): razón social, CUIT, condición IVA, inicio de actividades y **punto de venta ARCA** (tipo web services). Cada sede puede ser un contribuyente distinto; una sede sin CUIT propio emite con los datos del comercio (`emisorDeSede` en `shared`). El ticket y el Z salen con el emisor de la sede de la caja.
-- `cajas` (antes `terminales`): sede, nombre y número (únicos por sede), último sync, versión de la app, usuario técnico de Supabase vinculado.
+- `cajas` (antes `terminales`): sede, nombre y número (únicos por sede), último sync, versión de la app, PC vinculada (`dispositivos_caja`).
 - `perfiles`: `user_id` (auth.users; null para usuarios solo-PIN), nombre, rol (`admin` | `duenio` | `encargado` | `cajero`), `pin_hash`, activo.
 - `perfil_sedes`: perfil ↔ sede (encargados y cajeros; admin y dueño acceden a todas).
 - `categorias`, `proveedores`.
@@ -158,10 +156,10 @@ Todas las tablas sincronizables llevan: `id uuid pk`, `comercio_id`, `created_at
 - `venta_items`: producto, descripción snapshot, cantidad, precio unitario snapshot, alícuota IVA, subtotal.
 - `venta_pagos`: medio (`efectivo` | `debito` | `credito` | `qr_mp` | `transferencia`), monto, vuelto.
 - `eventos_seguridad`: append-only; sede, caja, turno, perfil, quién autorizó, tipo, detalle.
-- `arca_credenciales`: comercio, **CUIT** (una fila por contribuyente: el de cada sede o el del comercio), certificado y clave privada **cifrados** (Supabase Vault o AES con una key en una env var de Vercel), vencimiento. Se suben y renuevan desde el panel web (admin y dueño), que avisa 30 días antes del vencimiento. **Los certificados nunca se guardan en las PCs** (decisión del 19/12, opción A).
+- `arca_credenciales`: comercio, **CUIT** (una fila por contribuyente: el de cada sede o el del comercio), certificado y clave privada **cifrados** (AES-256-GCM con `ARCA_ENCRYPTION_KEY`, que vive solo en el VPS), vencimiento. Se suben y renuevan desde el panel web (admin y dueño), que avisa 30 días antes del vencimiento. **Los certificados nunca se guardan en las PCs** (decisión del 19/12, opción A).
 - `arca_tokens`: caché del TA de WSAA (token, sign, expiración) por CUIT y servicio.
 
-Generá las migraciones SQL con **RLS habilitado en todas las tablas**, índices (código de barras, `updated_at`, `comercio_id`, `sede_id`) y una vista o función `stock_actual(producto_id, sede_id)`.
+Generá las migraciones con Drizzle (`apps/web/db/migrations`), con índices (código de barras, `updated_at`, `comercio_id`, `sede_id`) y una vista o función `stock_actual(producto_id, sede_id)`.
 
 
 ## 6. Módulos funcionales
@@ -181,7 +179,7 @@ Generá las migraciones SQL con **RLS habilitado en todas las tablas**, índices
 - **Encargado y precios:** puede crear productos y editar los datos descriptivos. Si edita precio, habilitación o stock mínimo, se guarda **siempre como valor propio de su sede** (`producto_sede`), nunca el general.
 - **Producto creado por un encargado:** queda habilitado **solo en su sede**. El precio que carga se guarda como general (es obligatorio) y además como precio propio de su sede; en las demás sedes se crean filas "deshabilitado". El **stock mínimo** que cargue queda **solo como mínimo de su sede** (el general queda en 0). Puede cargar stock inicial en su sede y venderlo en el momento (caso excepcional: lo normal es que la mercadería llegue por envío del dueño). Queda **pendiente de revisión**: dueño y admin tienen la vista "Productos pendientes de revisión" con la acción **revisar**, que lo marca como revisado y permite habilitarlo en otras sedes, ajustar el precio general y quitar el precio propio; la revisión queda como evento (`producto_revisado`).
 - Precio = costo × (1 + margen). Se puede editar cualquiera de los dos y se recalcula el otro, con redondeo configurable (a $10, $50, $100).
-- **Actualización masiva** (Admin y Dueño, desde la caja o el panel web): filtrar por categoría o proveedor → aplicar un % o un monto → elegir el **destino**: **precio general** (afecta a las sedes sin precio propio) o **sedes X e Y** (escribe el precio propio de esas sedes) → **previsualizar** antes/después → confirmar. **Nunca se pisa en silencio un precio propio de sede**: si el destino es el precio general, se muestran las sedes con precio propio y se ofrece aparte quitarlos. Se guarda en `historial_precios` con un `lote_id`; las cajas lo reciben en el próximo pull, con aviso por Realtime si están online.
+- **Actualización masiva** (Admin y Dueño, desde la caja o el panel web): filtrar por categoría o proveedor → aplicar un % o un monto → elegir el **destino**: **precio general** (afecta a las sedes sin precio propio) o **sedes X e Y** (escribe el precio propio de esas sedes) → **previsualizar** antes/después → confirmar. **Nunca se pisa en silencio un precio propio de sede**: si el destino es el precio general, se muestran las sedes con precio propio y se ofrece aparte quitarlos. Se guarda en `historial_precios` con un `lote_id`; las cajas lo reciben en el próximo pull, en segundos si están online.
 
 ### 6.3 Stock
 - Por **sede**. **No hay depósito central:** el dueño compra la mercadería y la distribuye directo a las sedes.
@@ -232,18 +230,19 @@ Generá las migraciones SQL con **RLS habilitado en todas las tablas**, índices
 - Ambiente por comercio: homologación (`wsaahomo` / `wswhomo`) o producción. **Todo el desarrollo y los tests se hacen en homologación.**
 - Para el SOAP: cliente propio liviano (`fetch` + XML con `fast-xml-parser`). No depender de SDKs pagos.
 
-## 8. API de Vercel (además de ARCA)
-- `POST /api/sync/push`: recibe lotes del outbox de una caja autenticada (rol `caja`), valida con Zod, hace upsert idempotente por UUID y devuelve los IDs aceptados y rechazados. `comercio_id`, `sede_id` y `caja_id` salen del usuario técnico, nunca del body.
-- **Pull:** directo con supabase-js + RLS desde la caja (usuario técnico, solo lectura de su sede), más un canal de Realtime para avisar cambios.
+## 8. API (además de ARCA)
+- `POST /api/sync/push`: recibe lotes del outbox de una caja autenticada (rol `caja`), valida con Zod, hace upsert idempotente por UUID y devuelve los IDs aceptados y rechazados. `comercio_id`, `sede_id` y `caja_id` salen del token de la caja, nunca del body.
+- `GET /api/sync/pull?desde=`: lo de la sede de la caja cambiado después de `desde` (token de la caja). La caja lo consulta cada pocos segundos si está online.
+- `POST /api/auth/login`, `POST /api/auth/mfa` (enrolar y verificar TOTP), `POST /api/auth/logout`: sesión del panel y de la pantalla "Vincular esta PC".
 - `GET /api/cajas/disponibles?sede=` (Admin y Dueño): cajas de la sede sin una PC activa vinculada.
-- `POST /api/cajas/vincular` (Admin y Dueño, `aal2`): crea el usuario técnico de la caja y devuelve lo necesario para la descarga inicial. Con `reemplazar: true` sobre una caja ya vinculada, **revoca el dispositivo anterior** y registra `caja_pc_reemplazada`.
-- `POST /api/cajas/:id/revocar` (Admin y Dueño): revoca el usuario técnico de la caja.
+- `POST /api/cajas/vincular` (Admin y Dueño, con MFA): crea el token de dispositivo de la caja y devuelve lo necesario para la descarga inicial. Con `reemplazar: true` sobre una caja ya vinculada, **revoca el dispositivo anterior** y registra `caja_pc_reemplazada`.
+- `POST /api/cajas/:id/revocar` (Admin y Dueño): revoca la PC vinculada a la caja.
 - `POST /api/precios/actualizacion-masiva` (Admin y Dueño).
-- `POST /api/usuarios` (Admin y Dueño): alta de usuarios con la `secret key`.
-- Todas validan el JWT de Supabase y el rol; para dueño y admin exigen `aal2` (MFA).
+- `POST /api/usuarios` (Admin y Dueño): alta de usuarios.
+- Todas se arman con `apiRoute()`: validan la sesión (o el token de la caja) y el rol; las sesiones de dueño y admin exigen MFA verificado.
 
 ## 9. Panel web (`apps/web`)
-- Login con Supabase Auth, **solo Dueño y Admin**, con **MFA TOTP obligatorio** (enrolamiento la primera vez; sin `aal2` no hay acceso).
+- Login propio (email + contraseña), **solo Dueño y Admin**, con **MFA TOTP obligatorio** (enrolamiento la primera vez; sin MFA verificado no hay acceso). Bloqueo por intentos fallidos.
 - Estado de cada sede: cajas, turnos abiertos y **última sincronización** de cada caja.
 - Reportes online: ventas, turnos, arqueos y auditoría por sede, caja y empleado.
 - Precios por sede (individual y masivo), catálogo e **importación CSV**, usuarios y sedes asignadas, sedes y cajas (vinculación y revocación).
@@ -253,14 +252,14 @@ Generá las migraciones SQL con **RLS habilitado en todas las tablas**, índices
 - ESLint + Prettier y `tsc --noEmit` en CI.
 - **Vitest** para `shared` (precios, IVA, redondeos, permisos), sync y la construcción de requests de ARCA (con mocks de los XML de respuesta).
 - Playwright opcional para el flujo de caja.
-- Variables de entorno documentadas en `.env.example` (`.env` y `.env.local` nunca se commitean) (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `ARCA_ENCRYPTION_KEY`, etc.).
-- README con: setup local, cómo vincular el proyecto Supabase remoto de desarrollo (`maxiKiosco`) y aplicar migraciones con `supabase db push --remote` (producción será otro proyecto aparte), cómo buildear el `.exe` y cómo publicar una actualización.
+- Variables de entorno documentadas en `.env.example` (`.env` y `.env.local` nunca se commitean) (`DATABASE_URL`, `ARCA_ENCRYPTION_KEY`, `VITE_API_URL`).
+- README con: setup local, base de desarrollo local, migraciones (`pnpm db:migrate`), despliegue y backups del VPS, cómo buildear el `.exe` y cómo publicar una actualización.
 
 ## 11. Fases
 
-1. **Fase 0 – Setup:** monorepo pnpm, Tauri 2 + React + Tailwind + shadcn, Next.js, paquete `shared`, proyecto Supabase con migraciones base y CI que buildea el `.exe` en `windows-latest`.
+1. **Fase 0 – Setup:** monorepo pnpm, Tauri 2 + React + Tailwind + shadcn, Next.js, paquete `shared`, proyecto Supabase con migraciones base (reemplazado por Postgres propio el 21/12/2026) y CI que buildea el `.exe` en `windows-latest`.
 2. **Fase 1 – MVP local (sin red):** SQLite local, login por PIN, roles, ABM de productos, pantalla de caja completa, ticket no fiscal, **modelo multi-sede (comercio → sedes → cajas) y turnos por empleado**. Lo demás (stock, importación CSV) se reordena detrás del sync para llegar antes al panel web; ver `PROGRESS.md`.
-3. **Fase 2 – Supabase + sync:** esquema completo con sede/caja y RLS por sede, vinculación de cajas (usuario técnico por caja), outbox push / pull con Realtime, panel web con MFA (estado, reportes, precios por sede, catálogo, usuarios, sedes y cajas, importación CSV).
+3. **Fase 2 – Servidor propio + sync:** Postgres y API en el VPS, esquema completo con sede/caja, vinculación de cajas (token de dispositivo por caja), outbox push / pull periódico, panel web con MFA (estado, reportes, precios por sede, catálogo, usuarios, sedes y cajas, importación CSV).
 4. **Fase 3 – ARCA:** WSAA + WSFEv1 en homologación, punto de venta por sede, cola de pendientes, notas de crédito, QR fiscal en el ticket y configuración de certificados.
 5. **Fase 4 – Extras:** reportes avanzados, Mercado Pago QR, exportación, auto-update y hardening.
 
