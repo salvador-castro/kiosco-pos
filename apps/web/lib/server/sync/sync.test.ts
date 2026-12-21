@@ -352,13 +352,14 @@ describe('push: operación de la caja', () => {
 })
 
 describe('pull', () => {
-  it('baja catálogo, usuarios con PIN (sin email) y el stock de las otras cajas de la sede', async () => {
+  it('baja catálogo, usuarios (sin email) y el stock de las otras cajas de la sede', async () => {
     const { todo } = await pullTodo(cajaB)
     expect(todo.comercios).toHaveLength(1)
     expect(todo.sedes).toHaveLength(2)
     expect(todo.productos?.[0]).toMatchObject({ nombre: 'Alfajor', precio_venta: 1000 })
     expect(todo.productos?.[0]).not.toHaveProperty('comercio_id')
-    expect(todo.perfiles?.map((p) => p.nombre).sort()).toEqual(['Admin', 'Cajera'])
+    expect(todo.perfiles?.map((p) => p.nombre).sort()).toEqual(['Admin', 'Cajera', 'Dueño'])
+    expect(todo.perfiles?.find((p) => p.nombre === 'Dueño')).toMatchObject({ pin_hash: null })
     expect(JSON.stringify(todo)).not.toContain('@uno.com')
     expect(todo.config).toEqual([
       expect.objectContaining({ clave: 'descuento_tope_bps', ambito: 'comercio', valor: 500 }),

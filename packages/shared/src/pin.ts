@@ -203,3 +203,9 @@ export function formatRestante(ms: number): string {
   const seg = total % 60
   return `${min}:${String(seg).padStart(2, '0')}`
 }
+
+/**
+ * Stored in a caja for a user without a PIN (panel only): not a bcrypt hash, so it never
+ * verifies, and the login screen doesn't list that user.
+ */
+export const SIN_PIN = '!'

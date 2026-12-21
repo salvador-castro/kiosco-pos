@@ -72,7 +72,9 @@ pub fn run() {
             servidor::servidor_sedes,
             servidor::servidor_vincular,
             servidor::servidor_cerrar_sesion,
-            servidor::dispositivo_estado
+            servidor::dispositivo_estado,
+            servidor::sync_push,
+            servidor::sync_pull
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar la aplicación");

@@ -1,0 +1,75 @@
+/**
+ * One sync round: upload the outbox, then download changes. The transport (Rust commands
+ * in the app, a fake in tests) carries the device token; this side never sees it.
+ */
+import type { Db } from '../db/proxy'
+import { iso } from '../db/repos/comun'
+import {
+  aplicarPull,
+  armarLotePush,
+  guardarSync,
+  leerSync,
+  marcarResultadoPush,
+  type CambioPush,
+  type CambiosPull,
+  type ResultadoAplicar,
+  type ResultadoPush,
+} from './repo'
+
+export interface RespuestaPull {
+  cambios: CambiosPull
+  cursor: string
+  completo: boolean
+}
+
+export interface TransporteSync {
+  push(cambios: CambioPush[]): Promise<ResultadoPush>
+  pull(cursor: string | null): Promise<RespuestaPull>
+}
+
+export interface ResumenSync {
+  enviados: number
+  rechazados: number
+  recibidos: number
+  erroresPull: ResultadoAplicar['errores']
+}
+
+/** Batches / pages per round, so one round never runs forever. */
+const MAX_LOTES = 10
+const MAX_PAGINAS = 40
+
+export async function sincronizar(
+  db: Db,
+  transporte: TransporteSync,
+  ahora: () => Date = () => new Date(),
+): Promise<ResumenSync> {
+  const r: ResumenSync = { enviados: 0, rechazados: 0, recibidos: 0, erroresPull: [] }
+
+  for (let i = 0; i < MAX_LOTES; i++) {
+    const lote = await armarLotePush(db, ahora())
+    if (!lote.cambios.length) break
+    const res = await transporte.push(lote.cambios)
+    await marcarResultadoPush(db, lote, res, ahora())
+    r.enviados += res.aceptados.length
+    r.rechazados += res.rechazados.length
+    if (res.aceptados.length === 0) break // everything left is waiting to retry
+  }
+
+  let cursor = await leerSync(db, 'pull_cursor')
+  for (let i = 0; i < MAX_PAGINAS; i++) {
+    const page = await transporte.pull(cursor)
+    const ap = await aplicarPull(db, page.cambios)
+    r.recibidos += ap.aplicadas
+    r.erroresPull.push(...ap.errores)
+    cursor = page.cursor
+    // The cursor moves only after the page is applied: a crash re-downloads it (idempotent).
+    await guardarSync(db, 'pull_cursor', cursor)
+    if (page.completo) break
+  }
+
+  await db.batch([
+    guardarSync(db, 'ultimo_ok', iso(ahora())),
+    guardarSync(db, 'errores_pull', JSON.stringify(r.erroresPull.slice(0, 20))),
+  ])
+  return r
+}

@@ -4,6 +4,7 @@ import { Navigate, Outlet, useLocation } from 'react-router'
 import { dbInfo, db } from '@/db/client'
 import { cajaLocal } from '@/db/repos/comercio'
 import { auditarCarritoHuerfano } from '@/db/repos/ventas'
+import { useSincronizacion } from '@/sync/use-sincronizacion'
 import { useCarrito } from '@/stores/carrito'
 import { useSesion } from '@/stores/sesion'
 
@@ -36,6 +37,9 @@ export function Arranque() {
     staleTime: Infinity,
     retry: false,
   })
+
+  // Background sync from the moment the caja is known (login screen included).
+  useSincronizacion(arranque.isSuccess ? caja : null)
 
   if (arranque.isPending) return null
   if (arranque.isError) return <ErrorArranque error={String(arranque.error)} />

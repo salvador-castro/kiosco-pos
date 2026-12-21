@@ -57,7 +57,7 @@ export function MovimientoDialog({ turno, onCerrar }: { turno: TurnoAbierto; onC
         motivo,
         autorizadoPor: autorizadoPor?.id ?? null,
       })
-      void queryClient.invalidateQueries({ queryKey: ['pendientes-sync'] })
+      void queryClient.invalidateQueries({ queryKey: ['estado-cola'] })
       toast.success(`${tipo === 'retiro' ? 'Retiro' : 'Ingreso'} de ${formatARS(cts)} registrado`)
       onCerrar()
       void imprimirMovimiento(actor.cajaId, {

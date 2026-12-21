@@ -4,10 +4,11 @@ import {
   puedeIntentarPin,
   resolverIntentoPin,
   ROLES_TODAS_LAS_SEDES,
+  SIN_PIN,
   type EstadoPinCaja,
   type Rol,
 } from '@kiosco/shared'
-import { and, asc, eq, exists, inArray, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, eq, exists, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import type { Db } from '../proxy'
 import { perfiles, perfilSedes, pinEstado } from '../schema'
 import { enSerie, insertEvento, sedesDePerfil, type PinService } from './comun'
@@ -34,6 +35,7 @@ export async function perfilesActivos(
       and(
         eq(perfiles.activo, true),
         isNull(perfiles.deletedAt),
+        ne(perfiles.pinHash, SIN_PIN),
         roles ? inArray(perfiles.rol, [...roles]) : undefined,
         or(
           inArray(perfiles.rol, [...ROLES_TODAS_LAS_SEDES]),

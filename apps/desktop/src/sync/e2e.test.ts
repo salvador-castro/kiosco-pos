@@ -1,0 +1,200 @@
+/**
+ * End to end, without network: two cajas (real SQLite + migrations) sync against the real
+ * server code (apps/web, on PGlite). Every request/response goes through JSON, as over HTTP.
+ */
+import {
+  agregarItem,
+  CARRITO_VACIO,
+  CONFIG_BALANZA_DEFAULT,
+  newId,
+  type ProductoInput,
+} from '@kiosco/shared'
+import { eq } from 'drizzle-orm'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { crearDbPrueba } from '../../../web/db/testing'
+import { cajas, comercios, perfiles, sedes } from '../../../web/lib/server/db/schema'
+import type { DbLike } from '../../../web/lib/server/db/tipo'
+import { descargaInicial, type Dispositivo } from '../../../web/lib/server/panel/vincular'
+import { procesarPull } from '../../../web/lib/server/sync/pull'
+import { procesarPush } from '../../../web/lib/server/sync/push'
+import type { Actor } from '../db/repos/comun'
+import { actualizarProducto, crearProducto } from '../db/repos/productos'
+import { abrirTurno } from '../db/repos/turnos'
+import { buscarParaVenta, registrarVenta, stockDe } from '../db/repos/ventas'
+import { aplicarVinculacion } from '../db/repos/vinculacion-servidor'
+import { productos } from '../db/schema'
+import { createTestDb } from '../db/testing'
+import { sincronizar, type TransporteSync } from './motor'
+import { estadoCola } from './repo'
+
+const json = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T
+
+/** First element, or fail the test. */
+function primero<T>(filas: T[]): T {
+  const f = filas[0]
+  if (f === undefined) throw new Error('sin filas')
+  return f
+}
+
+let server: DbLike
+interface Caja {
+  db: ReturnType<typeof createTestDb>['db']
+  actor: Actor
+  transporte: TransporteSync
+}
+let A: Caja
+let B: Caja
+
+const ALFAJOR: ProductoInput = {
+  nombre: 'Alfajor',
+  categoriaId: null,
+  proveedorId: null,
+  unidadVenta: 'unidad',
+  costo: 50_000,
+  margenBps: null,
+  precioVenta: 80_000,
+  alicuotaIvaBps: 2100,
+  stockMinimo: 0,
+  controlaStock: true,
+  activo: true,
+  codigos: ['7790895000997'],
+  stockInicial: 10_000,
+}
+
+async function caja(dispositivo: Dispositivo, adminId: string): Promise<Caja> {
+  const { db } = createTestDb()
+  const descarga = await descargaInicial(server, dispositivo.comercioId, dispositivo.sedeId)
+  await aplicarVinculacion(
+    db,
+    json({ sedeId: dispositivo.sedeId, cajaId: dispositivo.cajaId, descarga }),
+  )
+  return {
+    db,
+    actor: { perfilId: adminId, cajaId: dispositivo.cajaId, sedeId: dispositivo.sedeId },
+    transporte: {
+      push: async (cambios) => json(await procesarPush(server, dispositivo, json({ cambios }))),
+      pull: async (cursor) => json(await procesarPull(server, dispositivo, cursor)),
+    },
+  }
+}
+
+beforeAll(async () => {
+  ;({ db: server } = await crearDbPrueba())
+  const c = primero(
+    await server
+      .insert(comercios)
+      .values({ razonSocial: 'Kiosco Uno' })
+      .returning({ id: comercios.id }),
+  )
+  const sede = primero(
+    await server
+      .insert(sedes)
+      .values({ comercioId: c.id, nombre: 'Medrano', codigo: 'MED' })
+      .returning({ id: sedes.id }),
+  )
+  const k = await server
+    .insert(cajas)
+    .values([
+      { comercioId: c.id, sedeId: sede.id, nombre: 'Caja 1', numero: 1 },
+      { comercioId: c.id, sedeId: sede.id, nombre: 'Caja 2', numero: 2 },
+    ])
+    .returning({ id: cajas.id })
+  const admin = primero(
+    await server
+      .insert(perfiles)
+      .values({
+        comercioId: c.id,
+        email: 'admin@uno.com',
+        nombre: 'Admin',
+        rol: 'admin',
+        pinHash: '$2b$10$x',
+      })
+      .returning({ id: perfiles.id }),
+  )
+  const disp = (cajaId: string): Dispositivo => ({
+    dispositivoId: newId(),
+    comercioId: c.id,
+    sedeId: sede.id,
+    cajaId,
+  })
+  const [k1, k2] = k
+  if (!k1 || !k2) throw new Error('sin cajas')
+  A = await caja(disp(k1.id), admin.id)
+  B = await caja(disp(k2.id), admin.id)
+}, 30_000)
+
+describe('sincronización de punta a punta', () => {
+  let alfajor = ''
+
+  it('un producto cargado en la caja A llega a la B, con su stock', async () => {
+    alfajor = await crearProducto(A.db, A.actor, ALFAJOR, new Date('2026-12-21T12:00:00.000Z'))
+    const ra = await sincronizar(A.db, A.transporte)
+    expect(ra.rechazados).toBe(0)
+    expect(ra.enviados).toBeGreaterThanOrEqual(4) // producto, código, historial, stock
+    expect((await estadoCola(A.db)).pendientes).toBe(0)
+
+    const rb = await sincronizar(B.db, B.transporte)
+    expect(rb.erroresPull).toEqual([])
+    const r = await buscarParaVenta(B.db, B.actor.sedeId, '7790895000997', CONFIG_BALANZA_DEFAULT)
+    expect(r.tipo).toBe('producto')
+    expect((await stockDe(B.db, B.actor.sedeId, [alfajor])).get(alfajor)).toBe(10_000)
+  })
+
+  it('una venta en la B sube y el stock baja también en la A', async () => {
+    await abrirTurno(B.db, B.actor, { montoInicial: 0 })
+    const r = await buscarParaVenta(B.db, B.actor.sedeId, '7790895000997', CONFIG_BALANZA_DEFAULT)
+    if (r.tipo !== 'producto') throw new Error(r.tipo)
+    const carrito = agregarItem(CARRITO_VACIO, r.producto, 1000, newId).carrito
+    await registrarVenta(B.db, B.actor, {
+      carrito,
+      pagos: [{ medio: 'efectivo', monto: 80_000 }],
+      politicaStock: 'avisar',
+    })
+    const rb = await sincronizar(B.db, B.transporte)
+    expect(rb.rechazados).toBe(0)
+    expect((await estadoCola(B.db)).pendientes).toBe(0)
+
+    const ra = await sincronizar(A.db, A.transporte)
+    expect(ra.erroresPull).toEqual([])
+    expect((await stockDe(A.db, A.actor.sedeId, [alfajor])).get(alfajor)).toBe(9_000)
+  })
+
+  it('si dos cajas editan el mismo producto, gana el cambio más reciente en las dos', async () => {
+    // B edits later than A, but A syncs last: A's older change must not win.
+    await actualizarProducto(
+      B.db,
+      B.actor,
+      alfajor,
+      { ...ALFAJOR, precioVenta: 95_000 },
+      new Date('2026-12-21T13:05:00.000Z'),
+    )
+    await actualizarProducto(
+      A.db,
+      A.actor,
+      alfajor,
+      { ...ALFAJOR, precioVenta: 90_000 },
+      new Date('2026-12-21T13:00:00.000Z'),
+    )
+    await sincronizar(B.db, B.transporte)
+    const ra = await sincronizar(A.db, A.transporte)
+    expect(ra.rechazados).toBe(0)
+    await sincronizar(B.db, B.transporte)
+
+    const precio = async (c: Caja) =>
+      (
+        await c.db
+          .select({ p: productos.precioVenta })
+          .from(productos)
+          .where(eq(productos.id, alfajor))
+          .get()
+      )?.p
+    expect(await precio(A)).toBe(95_000)
+    expect(await precio(B)).toBe(95_000)
+    expect((await estadoCola(A.db)).pendientes).toBe(0)
+  })
+
+  it('sin cambios, una vuelta no trae nada', async () => {
+    const r = await sincronizar(A.db, A.transporte)
+    expect(r).toMatchObject({ enviados: 0, recibidos: 0 })
+  })
+})

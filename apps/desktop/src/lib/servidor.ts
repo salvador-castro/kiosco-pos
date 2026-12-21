@@ -1,5 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import type { RespuestaVinculacion } from '@/db/repos/vinculacion-servidor'
+import type { RespuestaPull } from '@/sync/motor'
+import type { CambioPush, ResultadoPush } from '@/sync/repo'
 
 /**
  * Own server, through Rust (src-tauri/src/servidor.rs). Tokens never reach this side: the
@@ -45,4 +47,7 @@ export const servidor = {
   vincular: (cajaId: string, reemplazar: boolean) =>
     llamar<RespuestaVinculacion>('servidor_vincular', { cajaId, reemplazar }),
   cerrarSesion: () => llamar<null>('servidor_cerrar_sesion'),
+  /** With the device token (keyring, in Rust). */
+  syncPush: (cambios: CambioPush[]) => llamar<ResultadoPush>('sync_push', { cambios }),
+  syncPull: (cursor: string | null) => llamar<RespuestaPull>('sync_pull', { cursor }),
 }

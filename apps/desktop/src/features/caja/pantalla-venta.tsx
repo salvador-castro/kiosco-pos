@@ -24,7 +24,7 @@ import {
   type PagoIngresado,
 } from '@kiosco/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CloudOff, DoorClosed, Inbox, ScanBarcode } from 'lucide-react'
+import { DoorClosed, Inbox, ScanBarcode } from 'lucide-react'
 import { useDeferredValue, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Confirmar } from '@/components/confirmar'
@@ -35,7 +35,6 @@ import { CONFIG_VALORES_DEFAULT, leerConfig } from '@/db/repos/config'
 import type { TurnoAbierto } from '@/db/repos/turnos'
 import {
   buscarParaVenta,
-  pendientesSync,
   registrarCajonManual,
   registrarItemQuitado,
   registrarReimpresion,
@@ -51,6 +50,7 @@ import { cn } from '@/lib/utils'
 import { actualizarCarrito, cancelarCarrito, useCarrito, vaciarCarrito } from '@/stores/carrito'
 import { useSesion } from '@/stores/sesion'
 import { abrirCajon, avisarErrorImpresion, imprimirVenta } from '@/impresion/servicio'
+import { IndicadorSync } from '@/features/sync/indicador-sync'
 import { CierreTurnoDialog } from '@/features/turnos/cierre-dialog'
 import { MovimientoDialog } from '@/features/turnos/movimiento-dialog'
 import { CobroDialog } from './cobro-dialog'
@@ -104,7 +104,6 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
 
   const config = useQuery({ queryKey: ['config'], queryFn: () => leerConfig(db) })
   const cfg = config.data ?? CONFIG_VALORES_DEFAULT
-  const pendientes = useQuery({ queryKey: ['pendientes-sync'], queryFn: () => pendientesSync(db) })
 
   // Name autocomplete (not for barcodes / multiplied codes).
   const texto = useDeferredValue(entrada)
@@ -209,7 +208,7 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
       } else {
         setDialogo({ tipo: 'imprimir', ventaId: r.id, cajon })
       }
-      void queryClient.invalidateQueries({ queryKey: ['pendientes-sync'] })
+      void queryClient.invalidateQueries({ queryKey: ['estado-cola'] })
       void queryClient.invalidateQueries({ queryKey: ['productos'] })
     } catch (e) {
       toast.error(mensajeError(e))
@@ -518,10 +517,7 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
           Turno #{turno.numero} · {turno.abiertoPor} · abierto{' '}
           {antiguedadTurno(new Date(turno.abiertoEn), new Date()).texto}
         </span>
-        <span className="ml-auto flex items-center gap-1.5">
-          <CloudOff className="size-3.5" /> Modo local
-          {pendientes.data ? ` · ${pendientes.data} registros sin sincronizar` : ''}
-        </span>
+        <IndicadorSync className="ml-auto" />
       </footer>
 
       {dialogo?.tipo === 'peso' && (

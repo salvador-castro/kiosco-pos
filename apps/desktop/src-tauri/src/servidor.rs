@@ -43,6 +43,8 @@ pub struct Servidor {
     base: String,
     /// Admin session (Bearer) while linking the PC.
     sesion: Mutex<Option<String>>,
+    /// Device token, read once from the keyring (each read may hit the OS store).
+    dispositivo: Mutex<Option<String>>,
 }
 
 /// http is only accepted for localhost (development); anything else must be https.
@@ -142,12 +144,23 @@ impl Servidor {
             http,
             base,
             sesion: Mutex::new(None),
+            dispositivo: Mutex::new(None),
         })
     }
 
     fn sesion(&self) -> Resultado<String> {
         self.sesion.lock().unwrap().clone().ok_or_else(|| {
             ErrorServidor::local("sin_sesion", "Volvé a ingresar con tu email y contraseña")
+        })
+    }
+
+    fn token_caja(&self) -> Resultado<String> {
+        let mut cache = self.dispositivo.lock().unwrap();
+        if cache.is_none() {
+            *cache = token_dispositivo();
+        }
+        cache.clone().ok_or_else(|| {
+            ErrorServidor::local("sin_vincular", "Esta PC no está vinculada al servidor")
         })
     }
 
@@ -289,6 +302,7 @@ pub async fn servidor_vincular(
         ErrorServidor::local("respuesta", "El servidor no devolvió el token de la caja")
     })?;
     guardar_token_dispositivo(&token)?;
+    *s.dispositivo.lock().unwrap() = Some(token);
     // The admin session was only for linking.
     let _ = s
         .pedir(
@@ -338,6 +352,45 @@ pub async fn dispositivo_estado(estado: Estado<'_>) -> Resultado<Value> {
     }
 }
 
+/// Uploads a batch of the outbox: `{ cambios: [{ id, tabla, fila }] }` →
+/// `{ aceptados, rechazados }`.
+#[tauri::command]
+pub async fn sync_push(estado: Estado<'_>, cambios: Value) -> Resultado<Value> {
+    let s = servidor(&estado)?;
+    let t = s.token_caja()?;
+    s.pedir(
+        reqwest::Method::POST,
+        "/api/sync/push",
+        Some(json!({ "cambios": cambios })),
+        Some(&t),
+    )
+    .await
+}
+
+/// Changes since `cursor` (none: everything): `{ cambios, cursor, completo }`.
+#[tauri::command]
+pub async fn sync_pull(estado: Estado<'_>, cursor: Option<String>) -> Resultado<Value> {
+    let s = servidor(&estado)?;
+    let t = s.token_caja()?;
+    let ruta = match cursor {
+        Some(c) => format!("/api/sync/pull?cursor={}", codificar_query(&c)),
+        None => "/api/sync/pull".to_string(),
+    };
+    s.pedir(reqwest::Method::GET, &ruta, None, Some(&t)).await
+}
+
+/// The cursor is base64url (safe as is); anything else is percent-encoded.
+fn codificar_query(v: &str) -> String {
+    v.bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                (b as char).to_string()
+            }
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -353,6 +406,12 @@ mod tests {
         assert!(validar_base("http://kiosco.ejemplo.com").is_err());
         assert!(validar_base("http://localhost.evil.com").is_err());
         assert!(validar_base("ftp://x").is_err());
+    }
+
+    #[test]
+    fn cursor_en_la_query() {
+        assert_eq!(codificar_query("eyJk-_9"), "eyJk-_9");
+        assert_eq!(codificar_query("a+b/c="), "a%2Bb%2Fc%3D");
     }
 
     #[test]

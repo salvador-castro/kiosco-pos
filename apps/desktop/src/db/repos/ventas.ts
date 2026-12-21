@@ -497,12 +497,6 @@ export function registrarVenta(db: Db, actor: Actor, datos: DatosVenta, now = ne
   })
 }
 
-/** Rows still waiting to be synced (status bar). */
-export async function pendientesSync(db: Db): Promise<number> {
-  const r = await db.get<[number]>(sql`select count(*) from outbox where enviado_en is null`)
-  return r?.[0] ?? 0
-}
-
 // ---------------------------------------------------------------------------
 // Ticket
 // ---------------------------------------------------------------------------

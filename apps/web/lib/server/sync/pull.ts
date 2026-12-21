@@ -5,8 +5,11 @@
  * round reads the rows written by transactions in [desde, hasta), where `hasta` is the
  * oldest transaction still running: everything below it has finished, so a row
  * committed late is never skipped. Pages go table by table, ordered by (cambio_tx, id).
+ *
+ * Every user is sent (rows reference them), without email; those without a PIN arrive with
+ * `pin_hash: null` and can't log into the caja.
  */
-import { and, eq, getTableColumns, isNotNull, sql, type SQL } from 'drizzle-orm'
+import { and, eq, getTableColumns, sql, type SQL } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import { z } from 'zod'
 import { ApiError } from '../auth'
@@ -63,8 +66,6 @@ type Fila = Record<string, unknown>
 function filtro(tabla: TablaPull, cols: Record<string, PgColumn>, caja: Dispositivo): SQL {
   if (tabla === 'comercios') return eq(cols.id!, caja.comercioId)
   const base = eq(cols.comercioId!, caja.comercioId)
-  // Users that can't log into a caja (panel only, no PIN) stay out.
-  if (tabla === 'perfiles') return and(base, isNotNull(cols.pinHash!))!
   // Stock of this sede made by the other cajas (its own it already has).
   if (tabla === 'movimientos_stock') {
     return and(
