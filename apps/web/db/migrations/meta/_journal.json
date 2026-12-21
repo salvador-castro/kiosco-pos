@@ -15,6 +15,20 @@
       "when": 1797864013301,
       "tag": "0001_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797865556721,
+      "tag": "0002_panel",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797865557440,
+      "tag": "0003_eventos_panel_append_only",
+      "breakpoints": true
     }
   ]
 }

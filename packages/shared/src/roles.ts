@@ -22,7 +22,7 @@ const NEGOCIO = ['admin', 'duenio'] as const
 const TECNICO = ['admin'] as const
 
 /**
- * Permission matrix (PROJECT_SPEC §4). Enforced again via RLS and in the Vercel API;
+ * Permission matrix (PROJECT_SPEC §4). Enforced again in the API (apiRoute);
  * this is the single source of truth for the UI and server-side checks.
  * Sede scope (encargado/cajero only in their sedes) is checked separately with
  * `accedeASede`.

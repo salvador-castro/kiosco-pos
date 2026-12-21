@@ -34,6 +34,8 @@ export class ApiError extends Error {
 
 /** A live session: not revoked, not expired, active perfil of a non-deleted comercio. */
 export interface SesionRow extends AuthContext {
+  sesionId: string
+  email: string | null
   /** TOTP verified in this session. */
   mfa: boolean
 }
@@ -66,7 +68,7 @@ function tokenDeSesion(req: Request): { token: string; origen: Origen } {
  * Cookie-authenticated writes must come from our own pages: the browser always sends
  * `Origin` on cross-site POSTs, so it has to match the host the request was sent to.
  */
-function assertMismoOrigen(req: Request): void {
+export function assertMismoOrigen(req: Request): void {
   if (req.method === 'GET' || req.method === 'HEAD') return
   const origin = req.headers.get('origin')
   const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host')
@@ -81,12 +83,18 @@ function assertMismoOrigen(req: Request): void {
   }
 }
 
-export async function requireAuth(req: Request, deps: AuthDeps): Promise<AuthContext> {
+/** The live session of the request, with or without MFA (login steps and logout use it). */
+export async function resolverSesion(req: Request, deps: AuthDeps): Promise<SesionRow> {
   const { token, origen } = tokenDeSesion(req)
   if (token.length > 128) throw new ApiError(401, 'sesion_invalida', 'Sesión inválida o vencida')
   if (origen === 'cookie') assertMismoOrigen(req)
   const sesion = await deps.findSesion(hashToken(token))
   if (!sesion) throw new ApiError(401, 'sesion_invalida', 'Sesión inválida o vencida')
+  return sesion
+}
+
+export async function requireAuth(req: Request, deps: AuthDeps): Promise<AuthContext> {
+  const sesion = await resolverSesion(req, deps)
   if (!sesion.mfa) {
     throw new ApiError(401, 'mfa_requerida', 'Falta verificar el código de la app de autenticación')
   }

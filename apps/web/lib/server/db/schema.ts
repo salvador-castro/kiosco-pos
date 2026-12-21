@@ -37,6 +37,21 @@ export const AMBIENTES_ARCA = ['homologacion', 'produccion'] as const
 export const rolUsuario = pgEnum('rol_usuario', ROLES)
 export const condicionIva = pgEnum('condicion_iva', CONDICIONES_IVA)
 export const ambienteArca = pgEnum('ambiente_arca', AMBIENTES_ARCA)
+
+/** Panel audit (logins, MFA, management). Caja events stay in eventos_seguridad. */
+export const TIPOS_EVENTO_PANEL = [
+  'login_ok',
+  'login_fallido',
+  'login_bloqueado',
+  'mfa_enrolado',
+  'mfa_ok',
+  'mfa_fallido',
+  'logout',
+  'sede_creada',
+  'caja_creada',
+] as const
+export type TipoEventoPanel = (typeof TIPOS_EVENTO_PANEL)[number]
+export const tipoEventoPanel = pgEnum('tipo_evento_panel', TIPOS_EVENTO_PANEL)
 export const tipoEventoSeguridad = pgEnum('tipo_evento_seguridad', TIPOS_EVENTO_SEGURIDAD)
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' })
@@ -227,6 +242,8 @@ export const credenciales = pgTable('credenciales', {
   /** AES-256-GCM ciphertext of the TOTP secret; null until MFA is enrolled. */
   totpSecreto: text('totp_secreto'),
   totpConfirmadoEn: ts('totp_confirmado_en'),
+  /** Last accepted TOTP counter: a code can't be used twice (replay). */
+  totpUltimoContador: integer('totp_ultimo_contador'),
   fallosConsecutivos: integer('fallos_consecutivos').notNull().default(0),
   bloqueadoHasta: ts('bloqueado_hasta'),
   createdAt: ts('created_at').notNull().defaultNow(),
@@ -325,5 +342,24 @@ export const eventosSeguridad = pgTable(
     index('eventos_seguridad_caja_idx').on(t.cajaId, t.ocurridoEn.desc()),
     index('eventos_seguridad_perfil_idx').on(t.comercioId, t.perfilId, t.ocurridoEn.desc()),
     index('eventos_seguridad_turno_idx').on(t.turnoId),
+  ],
+)
+
+/** Panel audit (append-only). perfil_id is null for logins with an unknown email. */
+export const eventosPanel = pgTable(
+  'eventos_panel',
+  {
+    id: id(),
+    comercioId: uuid('comercio_id').references(() => comercios.id, { onDelete: 'restrict' }),
+    perfilId: uuid('perfil_id').references(() => perfiles.id, { onDelete: 'set null' }),
+    tipo: tipoEventoPanel('tipo').notNull(),
+    detalle: jsonb('detalle').notNull().default({}),
+    ip: text('ip'),
+    userAgent: text('user_agent'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('eventos_panel_comercio_idx').on(t.comercioId, t.createdAt.desc()),
+    index('eventos_panel_perfil_idx').on(t.perfilId, t.createdAt.desc()),
   ],
 )

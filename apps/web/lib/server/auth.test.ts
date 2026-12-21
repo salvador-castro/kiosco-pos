@@ -13,6 +13,8 @@ import { COOKIE_SESION, hashToken } from './tokens'
 const COMERCIO = '0193a000-0000-7000-8000-000000000001'
 
 const SESION = {
+  sesionId: 'sesion-1',
+  email: 'ana@demo.com',
   perfilId: 'perfil-1',
   comercioId: COMERCIO,
   rol: 'encargado' as const,

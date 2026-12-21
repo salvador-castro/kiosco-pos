@@ -1,0 +1,22 @@
+import { z } from 'zod'
+import { claveDeEnv } from '@/lib/server/cifrado'
+import { db } from '@/lib/server/db'
+import {
+  contexto,
+  cookieSesion,
+  dbAuthDeps,
+  parseBody,
+  publicRoute,
+  resolverSesion,
+} from '@/lib/server/api'
+import { verificarMfa } from '@/lib/server/panel/sesion'
+
+const schema = z.object({ codigo: z.string().trim().max(12) })
+
+/** Step 2b: 6-digit code → full session (new token in the cookie). */
+export const POST = publicRoute(async (req) => {
+  const sesion = await resolverSesion(req, dbAuthDeps)
+  const { codigo } = await parseBody(req, schema)
+  const { token, expiraEn } = await verificarMfa(db(), sesion, codigo, claveDeEnv(), contexto(req))
+  return Response.json({ ok: true }, { headers: { 'set-cookie': cookieSesion(token, expiraEn) } })
+})

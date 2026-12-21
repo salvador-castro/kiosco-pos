@@ -32,7 +32,7 @@ Reglas para agentes (Claude Code u otros) que trabajen en este repo. Viven acá,
 - **Secretos:**
   - Nunca imprimas valores de `.env*`, de contraseñas ni de tokens. Para inspeccionarlos, mostrá solo el nombre, el largo o el prefijo.
   - Solo se commitea `.env.example`.
-- **`DATABASE_URL` y `ARCA_ENCRYPTION_KEY` viven solo en el servidor** (`apps/web/.env.local` en el VPS). Nunca con prefijo `VITE_` o `NEXT_PUBLIC_`, ni en la app desktop. Las cajas nunca se conectan a Postgres: todo pasa por la API.
+- **`DATABASE_URL` y `ENCRYPTION_KEY` viven solo en el servidor** (`apps/web/.env.local` en el VPS). Nunca con prefijo `VITE_` o `NEXT_PUBLIC_`, ni en la app desktop. Las cajas nunca se conectan a Postgres: todo pasa por la API.
 - **API (`apps/web`):** todo route handler se arma con `apiRoute()` (`lib/server/api.ts`).
   - `comercio_id` y `rol` salen **solo** de la sesión (su perfil). Nunca se aceptan `comercio_id` o `comercioId` del body ni de la query.
   - No hay RLS: toda query filtra o escribe con `auth.comercioId`.

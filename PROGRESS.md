@@ -7,7 +7,7 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 | 0 — Setup               | ✅ Completa                              | 17/11/2026 |
 | Ajustes pre-Fase 1      | ✅ Completos y verificados en maxiKiosco | 18/11/2026 |
 | 1 — MVP local (sin red) | 🚧 En curso: bloque 7 cerrado (19/12)    | —          |
-| 2 — Servidor + sync     | 🚧 F2.1a hecho (21/12), falta desplegar  | —          |
+| 2 — Servidor + sync     | 🚧 F2.1a desplegado, F2.1b hecho (21/12) | —          |
 | 3 — ARCA                | Pendiente                                | —          |
 | 4 — Extras              | Pendiente                                | —          |
 
@@ -24,11 +24,22 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 - `deploy/`: nginx, pm2 (`127.0.0.1:3010`), `deploy.sh` (pull → build → migraciones → reload) y `backup-db.sh` (pg_dump → rclone a Drive, 14 días). Pasos en el README, "Despliegue en el VPS".
 - Se eliminaron `supabase/`, supabase-js, el CLI, el seed y `db:seed:clean`. maxiKiosco queda sin uso (sus datos eran de prueba; no se migran).
 
+**F2.1a desplegado en el VPS (21/12):** DNS, deploy, `admin:crear`, nginx y HTTPS OK (lo hizo el usuario). Backups con rclone a Drive: en curso.
+
+**F2.1b hecho (21/12, falta desplegar y probar en el VPS):**
+
+- Login del panel: `/api/auth/login` (argon2id; 5 fallos seguidos → bloqueo de 15 min; solo admin y dueño), `/api/auth/mfa/enrolar` (QR; secreto TOTP cifrado con AES-256-GCM y `ENCRYPTION_KEY`, ligado al perfil), `/api/auth/mfa/verificar` (rota el token; sesión de 12 h; el mismo código no se puede reusar) y `/api/auth/logout`. Cookie `httpOnly`, `SameSite=Lax`, `Secure` en producción; `Origin` obligatorio en el login y en escrituras con cookie.
+- Auditoría del panel en `eventos_panel` (append-only). Migraciones `0002_panel` y `0003_eventos_panel_append_only`.
+- `GET/POST /api/sedes` y `POST /api/sedes/:id/cajas` (con `sedeSchema` y `cajaSchema` de `shared`; duplicados → 409 con mensaje).
+- Páginas `/login` (3 pasos) y `/` (sedes y cajas, crear sede y caja, salir).
+- Probado: 7 tests con PGlite (bloqueo, rotación de token, replay del código, vencimiento, aislamiento entre comercios) y E2E con `next dev` y Postgres real (login, MFA, CSRF, `comercio_id` rechazado, sede y caja, logout).
+- Renombrado `ARCA_ENCRYPTION_KEY` → `ENCRYPTION_KEY` (cifra el TOTP y, en la Fase 3, los certificados).
+
 **Próximo paso exacto:**
 
-1. **Usuario:** registro DNS A `kiosco.salvacastro.com.ar` → `201.32.130.19`, y seguir el README "Despliegue en el VPS" (deploy key, base, `.env.local`, `deploy.sh`, `admin:crear`, nginx + certbot, rclone + cron). Pegar la salida.
-2. **F2.1b:** login del panel (`/api/auth/login`, enrolar y verificar TOTP, logout, bloqueo por intentos), páginas de login y de sedes/cajas.
-3. **F2.1c:** "Vincular esta PC" en la app (token de dispositivo en `keyring`, descarga inicial, "Reemplazar PC"); asistente solo en desarrollo.
+1. **Usuario:** agregar `ENCRYPTION_KEY` al `.env.local` del VPS, `./deploy/deploy.sh` y probar el panel en `https://kiosco.salvacastro.com.ar/login` (enrolar el TOTP, crear las sedes y cajas reales).
+2. **F2.1c:** "Vincular esta PC" en la app (token de dispositivo en `keyring`, descarga inicial, "Reemplazar PC"); asistente solo en desarrollo.
+3. **Usuario:** terminar los backups a Drive (`rclone config reconnect drive:` → `backup-db.sh` a mano → `crontab`).
 4. **Probar la 0.3.3** (incluye la 0.3.2): con datos fiscales en la sede, el ticket y el Z llevan arriba, en grande, la **razón social de la sede** (sin repetirla abajo); sin datos fiscales, la del comercio. La condición frente al IVA sale de la sede (Monotributo o Responsable inscripto). Decisión del usuario del 21/12 (opción a).
 
 ## Estado anterior (19/12/2026, macOS + Ubuntu)
@@ -313,14 +324,14 @@ Plan original aprobado el 18/11/2026; reordenado el 17/11 por el cambio de alcan
 
 **Después de la Fase 1 (orden para llegar cuanto antes a sync + panel web):**
 
-| #    | Bloque                                                                                      | Estado                      |
-| ---- | ------------------------------------------------------------------------------------------- | --------------------------- |
-| F2.1 | Servidor propio: esquema Postgres + despliegue (a), login panel + MFA (b), vincular PC (c)  | 🚧 (a) hecho, sin desplegar |
-| F2.2 | Sync: push del outbox por la API, pull periódico por la API, stock consolidado por sede     | Pendiente                   |
-| S    | **Stock por sede: compras, ajustes, mermas, faltantes** (⛔ bloqueante para producción)     | Pendiente (después de F2.2) |
-| F2.3 | Panel web (lectura): login + MFA, estado de cajas y turnos, reportes, auditoría             | Pendiente                   |
-| F2.4 | Panel web (gestión): precios por sede y masivos, catálogo, importación CSV, usuarios, sedes | Pendiente                   |
-| F3   | ARCA con punto de venta por sede                                                            | Pendiente                   |
+| #    | Bloque                                                                                      | Estado                       |
+| ---- | ------------------------------------------------------------------------------------------- | ---------------------------- |
+| F2.1 | Servidor propio: esquema Postgres + despliegue (a), login panel + MFA (b), vincular PC (c)  | 🚧 (a) desplegado, (b) hecho |
+| F2.2 | Sync: push del outbox por la API, pull periódico por la API, stock consolidado por sede     | Pendiente                    |
+| S    | **Stock por sede: compras, ajustes, mermas, faltantes** (⛔ bloqueante para producción)     | Pendiente (después de F2.2)  |
+| F2.3 | Panel web (lectura): login + MFA, estado de cajas y turnos, reportes, auditoría             | Pendiente                    |
+| F2.4 | Panel web (gestión): precios por sede y masivos, catálogo, importación CSV, usuarios, sedes | Pendiente                    |
+| F3   | ARCA con punto de venta por sede                                                            | Pendiente                    |
 
 Los bloques viejos 6 (stock), 7 (turnos), 8 (reporte de ítems quitados y ventas canceladas) y 9 (importación CSV) quedaron absorbidos en esta tabla: stock en S, turnos y reporte en el 7 nuevo, CSV en F2.4.
 

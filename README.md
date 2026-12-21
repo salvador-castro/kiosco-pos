@@ -88,6 +88,7 @@ cd ~/kiosco-pos/apps/web
 read -rsp 'Contraseña del rol kiosco: ' PGPW; echo   # no queda en el historial
 umask 077
 printf 'DATABASE_URL=postgres://kiosco:%s@localhost:5432/kiosco\n' "$PGPW" > .env.local
+printf 'ENCRYPTION_KEY=%s\n' "$(openssl rand -base64 32)" >> .env.local
 printf 'localhost:5432:kiosco:kiosco:%s\n' "$PGPW" >> ~/.pgpass
 unset PGPW; umask 022
 # 5. Primer deploy y admin:
@@ -138,6 +139,7 @@ export const POST = apiRoute(
 ```
 
 - `requireAuth`: toma el token de sesión (`Authorization: Bearer …` o la cookie `kiosco_sesion` del panel), lo busca por su SHA-256 en `sesiones` (no revocada, no vencida, perfil activo de un comercio no borrado) y exige MFA verificado. Responde 401. Con cookie, los POST/PUT/DELETE exigen `Origin` del mismo host (CSRF).
+- **Login del panel** (`/api/auth/login` → `/api/auth/mfa/enrolar` la primera vez → `/api/auth/mfa/verificar` → `/api/auth/logout`): contraseña argon2id, TOTP obligatorio con el secreto cifrado (AES-256-GCM, `ENCRYPTION_KEY`), sesión previa al MFA de 10 min y de 12 h después (con token nuevo), 5 fallos seguidos bloquean 15 min. Todo queda en `eventos_panel`. Lógica en `lib/server/panel/sesion.ts`, probada con PGlite.
 - `requirePermiso`: aplica la matriz de `@kiosco/shared` (`can`). Responde 403.
 - Cualquier `comercio_id` o `comercioId` en el body (en cualquier nivel) o en la query se rechaza con **400**.
 - Los errores no controlados devuelven un 500 genérico, sin filtrar detalles.

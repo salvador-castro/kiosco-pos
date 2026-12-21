@@ -62,6 +62,13 @@ describe('migraciones del servidor', () => {
     expect(await err(`update eventos_seguridad set detalle = '{"x":1}'`)).toMatch(/append-only/)
   })
 
+  it('eventos_panel es append-only', async () => {
+    await pg.exec(
+      `insert into eventos_panel (tipo, comercio_id) values ('login_ok', '${COMERCIO}')`,
+    )
+    expect(await err(`update eventos_panel set tipo = 'logout'`)).toMatch(/append-only/)
+  })
+
   it('valida CUIT, código de sede y número de caja', async () => {
     expect(await err(`update comercios set cuit = '20-1111111-2'`)).toMatch(/comercios_cuit_chk/)
     expect(await err(`update sedes set codigo = 'med'`)).toMatch(/sedes_codigo_chk/)

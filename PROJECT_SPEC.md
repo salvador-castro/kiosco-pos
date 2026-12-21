@@ -62,7 +62,7 @@ kiosco-diego/            # carpeta; el monorepo/paquete raíz se llama kiosco-po
   - Borrado lógico (`deleted_at`) en todo lo que se sincroniza.
 - **Multi-tenant desde el inicio:** todas las tablas llevan `comercio_id` (y `sede_id` / `caja_id` donde corresponde), filtradas **en la API** por el comercio y las sedes de la sesión (no hay RLS: solo la API se conecta a Postgres).
 - **Seguridad:**
-  - La app desktop **nunca** se conecta a Postgres ni tiene secretos del servidor: habla solo con la API por HTTPS. `DATABASE_URL` y `ARCA_ENCRYPTION_KEY` viven únicamente en el VPS.
+  - La app desktop **nunca** se conecta a Postgres ni tiene secretos del servidor: habla solo con la API por HTTPS. `DATABASE_URL` y `ENCRYPTION_KEY` viven únicamente en el VPS.
   - **Cada caja vinculada tiene un token de dispositivo** (`dispositivos_caja`), creado por la API al vincular la PC:
     - solo sirve para el pull de lo de su sede y el push de sus operaciones; ninguna operación de gestión;
     - en el servidor se guarda solo su SHA-256; en la PC vive en el **almacén seguro del SO** (Windows Credential Manager vía el crate `keyring`), nunca en SQLite en texto plano;
@@ -156,7 +156,7 @@ Todas las tablas sincronizables llevan: `id uuid pk`, `comercio_id`, `created_at
 - `venta_items`: producto, descripción snapshot, cantidad, precio unitario snapshot, alícuota IVA, subtotal.
 - `venta_pagos`: medio (`efectivo` | `debito` | `credito` | `qr_mp` | `transferencia`), monto, vuelto.
 - `eventos_seguridad`: append-only; sede, caja, turno, perfil, quién autorizó, tipo, detalle.
-- `arca_credenciales`: comercio, **CUIT** (una fila por contribuyente: el de cada sede o el del comercio), certificado y clave privada **cifrados** (AES-256-GCM con `ARCA_ENCRYPTION_KEY`, que vive solo en el VPS), vencimiento. Se suben y renuevan desde el panel web (admin y dueño), que avisa 30 días antes del vencimiento. **Los certificados nunca se guardan en las PCs** (decisión del 19/12, opción A).
+- `arca_credenciales`: comercio, **CUIT** (una fila por contribuyente: el de cada sede o el del comercio), certificado y clave privada **cifrados** (AES-256-GCM con `ENCRYPTION_KEY`, que vive solo en el VPS), vencimiento. Se suben y renuevan desde el panel web (admin y dueño), que avisa 30 días antes del vencimiento. **Los certificados nunca se guardan en las PCs** (decisión del 19/12, opción A).
 - `arca_tokens`: caché del TA de WSAA (token, sign, expiración) por CUIT y servicio.
 
 Generá las migraciones con Drizzle (`apps/web/db/migrations`), con índices (código de barras, `updated_at`, `comercio_id`, `sede_id`) y una vista o función `stock_actual(producto_id, sede_id)`.
@@ -252,7 +252,7 @@ Generá las migraciones con Drizzle (`apps/web/db/migrations`), con índices (c�
 - ESLint + Prettier y `tsc --noEmit` en CI.
 - **Vitest** para `shared` (precios, IVA, redondeos, permisos), sync y la construcción de requests de ARCA (con mocks de los XML de respuesta).
 - Playwright opcional para el flujo de caja.
-- Variables de entorno documentadas en `.env.example` (`.env` y `.env.local` nunca se commitean) (`DATABASE_URL`, `ARCA_ENCRYPTION_KEY`, `VITE_API_URL`).
+- Variables de entorno documentadas en `.env.example` (`.env` y `.env.local` nunca se commitean) (`DATABASE_URL`, `ENCRYPTION_KEY`, `VITE_API_URL`).
 - README con: setup local, base de desarrollo local, migraciones (`pnpm db:migrate`), despliegue y backups del VPS, cómo buildear el `.exe` y cómo publicar una actualización.
 
 ## 11. Fases
