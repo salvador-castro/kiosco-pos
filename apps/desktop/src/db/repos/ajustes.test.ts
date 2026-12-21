@@ -127,8 +127,10 @@ describe('ticket', () => {
       condicionIva: 'monotributo',
       puntoVenta: '6',
     })
-    const conDatos = aTexto(armarTicket(await ventaParaTicket(db, venta.id), { ancho: 48 }), 48)
-    expect(conDatos).toContain('Kiosco Medrano SRL')
+    const lineasConDatos = armarTicket(await ventaParaTicket(db, venta.id), { ancho: 48 })
+    // The sede's razón social replaces the comercio's name at the top.
+    expect(lineasConDatos[0]).toMatchObject({ texto: 'Kiosco Medrano SRL', grande: true })
+    const conDatos = aTexto(lineasConDatos, 48)
     expect(conDatos).toContain('CUIT 20-11111111-2 · Monotributo')
 
     expect(await ultimaVenta(db, actor.cajaId)).toEqual({ id: venta.id, numero: 1 })

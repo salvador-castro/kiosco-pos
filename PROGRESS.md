@@ -29,7 +29,7 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 1. **Usuario:** registro DNS A `kiosco.salvacastro.com.ar` → `201.32.130.19`, y seguir el README "Despliegue en el VPS" (deploy key, base, `.env.local`, `deploy.sh`, `admin:crear`, nginx + certbot, rclone + cron). Pegar la salida.
 2. **F2.1b:** login del panel (`/api/auth/login`, enrolar y verificar TOTP, logout, bloqueo por intentos), páginas de login y de sedes/cajas.
 3. **F2.1c:** "Vincular esta PC" en la app (token de dispositivo en `keyring`, descarga inicial, "Reemplazar PC"); asistente solo en desarrollo.
-4. Pendientes de antes: probar la 0.3.2 y definir el encabezado del ticket (opciones a/b/c del 21/12).
+4. **Probar la 0.3.3** (incluye la 0.3.2): con datos fiscales en la sede, el ticket y el Z llevan arriba, en grande, la **razón social de la sede** (sin repetirla abajo); sin datos fiscales, la del comercio. La condición frente al IVA sale de la sede (Monotributo o Responsable inscripto). Decisión del usuario del 21/12 (opción a).
 
 ## Estado anterior (19/12/2026, macOS + Ubuntu)
 

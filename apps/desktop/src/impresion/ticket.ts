@@ -122,6 +122,14 @@ function fechaCorta(isoFecha: string): string {
  * Issuer block under the trade name: razón social (when it differs), CUIT and VAT
  * condition, fiscal address (when it isn't the sede's, printed below) and start date.
  */
+/**
+ * Big name at the top of the ticket and the Z: the issuer's razón social (the sede's when it
+ * has its own fiscal data, otherwise the comercio's), falling back to the comercio's name.
+ */
+export function tituloEmisor(e: Pick<DatosFiscales, 'razonSocial'>, nombreComercio: string) {
+  return e.razonSocial?.trim() || nombreComercio
+}
+
 export function lineasEmisor(
   e: DatosFiscales,
   nombreComercio: string,
@@ -148,8 +156,9 @@ export function armarTicket(v: VentaTicket, o: OpcionesTicket): Linea[] {
   const out: Linea[] = []
 
   // Header
-  for (const l of envolver(v.comercio.nombre, mitad)) out.push(texto(l, 'centro', { grande: true }))
-  for (const l of lineasEmisor(v.emisor, v.comercio.nombre, ancho, v.sede.domicilio)) {
+  const titulo = tituloEmisor(v.emisor, v.comercio.nombre)
+  for (const l of envolver(titulo, mitad)) out.push(texto(l, 'centro', { grande: true }))
+  for (const l of lineasEmisor(v.emisor, titulo, ancho, v.sede.domicilio)) {
     out.push(texto(l, 'centro'))
   }
   for (const l of envolver(`Sede ${v.sede.nombre}`, ancho)) out.push(texto(l, 'centro'))

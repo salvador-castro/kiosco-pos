@@ -113,6 +113,29 @@ describe('armado', () => {
     ).toBeLessThanOrEqual(ancho)
   })
 
+  it('encabezado: razón social del emisor en grande, sin repetirla; IVA de la sede', () => {
+    const lineas = armarTicket(VENTA, { ...opciones, ancho: 48 })
+    expect(lineas[0]).toMatchObject({ texto: 'Ñandú SRL', grande: true })
+    const textos = lineas.flatMap((l) => (l.tipo === 'texto' ? [l.texto] : []))
+    expect(textos.filter((x) => x.includes('Ñandú SRL'))).toHaveLength(1)
+    expect(textos.some((x) => x.includes('Kiosco Ñandú'))).toBe(false)
+    const t = aTexto(lineas, 48)
+    expect(t).toContain('CUIT 20-11111111-2 · Monotributo')
+    const ri = aTexto(
+      armarTicket(
+        { ...VENTA, emisor: { ...VENTA.emisor, condicionIva: 'responsable_inscripto' } },
+        { ...opciones, ancho: 48 },
+      ),
+      48,
+    )
+    expect(ri).toContain('CUIT 20-11111111-2 · Responsable inscripto')
+    const sinRazon = armarTicket(
+      { ...VENTA, emisor: { ...VENTA.emisor, razonSocial: null } },
+      { ...opciones, ancho: 48 },
+    )
+    expect(sinRazon[0]).toMatchObject({ texto: 'Kiosco Ñandú', grande: true })
+  })
+
   it('contenido: leyenda, número, cantidades, descuento, vuelto, pie', () => {
     const t = aTexto(armarTicket(VENTA, { ...opciones, ancho: 48 }), 48)
     expect(t).toContain('NO VÁLIDO COMO FACTURA')

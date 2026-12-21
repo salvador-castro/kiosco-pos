@@ -121,6 +121,19 @@ describe('Z del turno', () => {
     expect(txt).not.toContain('Firma:')
   })
 
+  it('encabezado: razón social de la sede en grande, o el nombre del comercio', () => {
+    expect(armarZTurno(resumen(), cab, o)[0]).toMatchObject({ texto: 'Kiosco Demo', grande: true })
+    const conSede = armarZTurno(
+      resumen(),
+      { ...cab, emisor: { razonSocial: 'Medrano SRL', cuit: '20111111112' } },
+      o,
+    )
+    expect(conSede[0]).toMatchObject({ texto: 'Medrano SRL', grande: true })
+    const textos = conSede.flatMap((l) => (l.tipo === 'texto' ? [l.texto] : []))
+    expect(textos.filter((x) => x.includes('Medrano SRL'))).toHaveLength(1)
+    expect(textos.some((x) => x.includes('Kiosco Demo'))).toBe(false)
+  })
+
   it('entra en 32 columnas (58 mm)', () => {
     const txt = aTexto(armarZTurno(resumen(), cab, { ...o, ancho: 32 }), 32)
     for (const l of txt.split('\n')) expect([...l].length).toBeLessThanOrEqual(32)
