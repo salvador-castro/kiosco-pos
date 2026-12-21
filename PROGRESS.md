@@ -2,14 +2,14 @@
 
 Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo relevante entre fases). La especificación está en [`PROJECT_SPEC.md`](./PROJECT_SPEC.md); las reglas para agentes, en [`CLAUDE.md`](./CLAUDE.md).
 
-| Fase                    | Estado                                    | Cierre     |
-| ----------------------- | ----------------------------------------- | ---------- |
-| 0 — Setup               | ✅ Completa                               | 17/11/2026 |
-| Ajustes pre-Fase 1      | ✅ Completos y verificados en maxiKiosco  | 18/11/2026 |
-| 1 — MVP local (sin red) | 🚧 En curso: bloque 7 cerrado (19/12)     | —          |
-| 2 — Servidor + sync     | 🚧 F2.1 y F2.2 hechos; falta probar 0.5.0 | —          |
-| 3 — ARCA                | Pendiente                                 | —          |
-| 4 — Extras              | Pendiente                                 | —          |
+| Fase                    | Estado                                     | Cierre     |
+| ----------------------- | ------------------------------------------ | ---------- |
+| 0 — Setup               | ✅ Completa                                | 17/11/2026 |
+| Ajustes pre-Fase 1      | ✅ Completos y verificados en maxiKiosco   | 18/11/2026 |
+| 1 — MVP local (sin red) | 🚧 En curso: bloque 7 cerrado (19/12)      | —          |
+| 2 — Servidor + sync     | 🚧 F2.1 y F2.2 ✅ (0.5.0 probada); sigue S | —          |
+| 3 — ARCA                | Pendiente                                  | —          |
+| 4 — Extras              | Pendiente                                  | —          |
 
 ## ▶ Dónde quedamos (21/12/2026, macOS)
 
@@ -52,13 +52,13 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 - Los movimientos de stock de otras cajas llegan sin `venta_id` (esa venta no está en esta PC): solo importa la cantidad. Los usuarios sin PIN llegan con `pin_hash = '!'` (`SIN_PIN`): no se listan en el login ni pueden entrar.
 - Pie de la pantalla de venta: "Sincronizado", "Enviando · N pendientes", "Sin conexión", "N con error" (el motivo en el tooltip) o "PC desvinculada".
 - Panel: cada caja muestra hace cuánto sincronizó y la versión de su app (sale del User-Agent).
-- Probado: test de punta a punta con dos cajas reales (SQLite) contra el servidor real (PGlite) por JSON (producto de A a B con stock, venta en B que baja el stock en A, edición simultánea donde gana el más reciente en las dos, vuelta sin cambios), tests de la cola y de aplicar, y prueba HTTP contra `next dev` + Postgres. **No probado en la app real.**
+- Probado: test de punta a punta con dos cajas reales (SQLite) contra el servidor real (PGlite) por JSON (producto de A a B con stock, venta en B que baja el stock en A, edición simultánea donde gana el más reciente en las dos, vuelta sin cambios), tests de la cola y de aplicar, y prueba HTTP contra `next dev` + Postgres. ✅ **Probado por el usuario en la app real** (21/12, Ubuntu, 0.5.0 contra el VPS desplegado): vincular, producto, venta, pie "Sincronizado" y "sincronizó hace…" en el panel.
 - Pendiente: pantalla de detalle de errores de sincronización para el admin; compras (S) todavía no sincronizan.
 
 **Próximo paso exacto:**
 
-1. **Usuario:** desplegar en el VPS (`./deploy/deploy.sh`, aplica las migraciones 0005 y 0006) y probar la **0.5.0** en Ubuntu: vincular la PC con la base vacía, cargar un producto, vender y ver en el panel "sincronizó hace…". Con dos PCs (o la notebook y otra), el producto y el stock tienen que aparecer en la otra.
-2. **S (stock):** compras, ajustes y mermas, con su sincronización.
+1. **S (stock):** compras, ajustes y mermas, con su sincronización. Presentar el plan y esperar el OK.
+2. **Usuario:** probar la sincronización con dos PCs (el producto y el stock de una aparecen en la otra).
 3. **Usuario:** terminar los backups a Drive (`rclone config reconnect drive:` → `backup-db.sh` a mano → `crontab`).
 4. **Probar la 0.3.3** (incluye la 0.3.2): con datos fiscales en la sede, el ticket y el Z llevan arriba, en grande, la **razón social de la sede** (sin repetirla abajo); sin datos fiscales, la del comercio. La condición frente al IVA sale de la sede (Monotributo o Responsable inscripto). Decisión del usuario del 21/12 (opción a).
 
@@ -344,14 +344,14 @@ Plan original aprobado el 18/11/2026; reordenado el 17/11 por el cambio de alcan
 
 **Después de la Fase 1 (orden para llegar cuanto antes a sync + panel web):**
 
-| #    | Bloque                                                                                      | Estado                           |
-| ---- | ------------------------------------------------------------------------------------------- | -------------------------------- |
-| F2.1 | Servidor propio: esquema Postgres + despliegue (a), login panel + MFA (b), vincular PC (c)  | 🚧 (a)(b) desplegados, (c) hecho |
-| F2.2 | Sync: push del outbox por la API, pull periódico por la API, stock consolidado por sede     | Pendiente                        |
-| S    | **Stock por sede: compras, ajustes, mermas, faltantes** (⛔ bloqueante para producción)     | Pendiente (después de F2.2)      |
-| F2.3 | Panel web (lectura): login + MFA, estado de cajas y turnos, reportes, auditoría             | Pendiente                        |
-| F2.4 | Panel web (gestión): precios por sede y masivos, catálogo, importación CSV, usuarios, sedes | Pendiente                        |
-| F3   | ARCA con punto de venta por sede                                                            | Pendiente                        |
+| #    | Bloque                                                                                      | Estado                      |
+| ---- | ------------------------------------------------------------------------------------------- | --------------------------- |
+| F2.1 | Servidor propio: esquema Postgres + despliegue (a), login panel + MFA (b), vincular PC (c)  | ✅                          |
+| F2.2 | Sync: push del outbox por la API, pull periódico por la API, stock consolidado por sede     | ✅ (0.5.0 probada, 21/12)   |
+| S    | **Stock por sede: compras, ajustes, mermas, faltantes** (⛔ bloqueante para producción)     | Pendiente (después de F2.2) |
+| F2.3 | Panel web (lectura): login + MFA, estado de cajas y turnos, reportes, auditoría             | Pendiente                   |
+| F2.4 | Panel web (gestión): precios por sede y masivos, catálogo, importación CSV, usuarios, sedes | Pendiente                   |
+| F3   | ARCA con punto de venta por sede                                                            | Pendiente                   |
 
 Los bloques viejos 6 (stock), 7 (turnos), 8 (reporte de ítems quitados y ventas canceladas) y 9 (importación CSV) quedaron absorbidos en esta tabla: stock en S, turnos y reporte en el 7 nuevo, CSV en F2.4.
 
