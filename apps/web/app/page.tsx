@@ -21,7 +21,24 @@ interface Sede {
   nombre: string
   codigo: string
   domicilio: string | null
-  cajas: { id: string; nombre: string; numero: number; pcVinculada: boolean }[]
+  cajas: {
+    id: string
+    nombre: string
+    numero: number
+    pcVinculada: boolean
+    ultimaSync: string | null
+    versionApp: string | null
+  }[]
+}
+
+/** "hace 2 min", "hace 3 h", or the date; never synced → "nunca sincronizó". */
+function haceCuanto(iso: string | null): string {
+  if (!iso) return 'nunca sincronizó'
+  const min = Math.round((Date.now() - new Date(iso).getTime()) / 60_000)
+  if (min < 1) return 'sincronizó recién'
+  if (min < 60) return `sincronizó hace ${min} min`
+  if (min < 24 * 60) return `sincronizó hace ${Math.round(min / 60)} h`
+  return `última sincronización: ${new Date(iso).toLocaleString('es-AR')}`
 }
 
 export default function PanelPage() {
@@ -94,6 +111,19 @@ export default function PanelPage() {
                       <Badge variant={c.pcVinculada ? 'default' : 'outline'}>
                         {c.pcVinculada ? 'PC vinculada' : 'Sin PC'}
                       </Badge>
+                      {c.pcVinculada && (
+                        <span
+                          className="text-xs text-muted-foreground"
+                          title={
+                            c.ultimaSync
+                              ? new Date(c.ultimaSync).toLocaleString('es-AR')
+                              : undefined
+                          }
+                        >
+                          {haceCuanto(c.ultimaSync)}
+                          {c.versionApp ? ` · v${c.versionApp}` : ''}
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>

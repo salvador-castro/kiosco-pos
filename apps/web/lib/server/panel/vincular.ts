@@ -255,8 +255,28 @@ export async function vincularCaja(
   }
 }
 
-/** Last contact of the PC (the panel shows it as "última sincronización"); at most every 30 s. */
-export async function marcarUso(db: DbLike, dispositivoId: string) {
+/** App version from the caja's User-Agent (`KioscoPOS/0.5.0`, set in servidor.rs). */
+export function versionDeUserAgent(ua: string | null): string | null {
+  return /^KioscoPOS\/([0-9A-Za-z.+-]{1,20})$/.exec(ua ?? '')?.[1] ?? null
+}
+
+/**
+ * Last contact of the PC (the panel shows it as "última sincronización"), at most every
+ * 30 s, and its app version (written only when it changes).
+ */
+export async function marcarUso(db: DbLike, caja: Dispositivo, versionApp: string | null) {
+  if (versionApp) {
+    await db
+      .update(cajas)
+      .set({ versionApp })
+      .where(
+        and(eq(cajas.id, caja.cajaId), sql`${cajas.versionApp} is distinct from ${versionApp}`),
+      )
+  }
+  await marcarUltimoUso(db, caja.dispositivoId)
+}
+
+async function marcarUltimoUso(db: DbLike, dispositivoId: string) {
   await db
     .update(dispositivosCaja)
     .set({ ultimoUsoEn: sql`now()` })

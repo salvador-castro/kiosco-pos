@@ -5,7 +5,7 @@ import { cajas, comercios, eventosPanel, perfiles, perfilSedes, sedes } from '..
 import type { DbLike } from '../db/tipo'
 import { hashToken } from '../tokens'
 import type { Contexto } from './sesion'
-import { buscarDispositivo, vincularCaja } from './vincular'
+import { buscarDispositivo, versionDeUserAgent, vincularCaja } from './vincular'
 
 let db: DbLike
 const ctx: Contexto = { ip: null, userAgent: 'test', ahora: new Date('2026-12-21T12:00:00Z') }
@@ -129,5 +129,14 @@ describe('vincular esta PC', () => {
     await expect(
       vincularCaja(db, actor(), datos({ cajaId: ids.cajaOtro }), ctx),
     ).rejects.toMatchObject({ status: 404 })
+  })
+})
+
+describe('versión de la app', () => {
+  it('sale del User-Agent de la caja', () => {
+    expect(versionDeUserAgent('KioscoPOS/0.5.0')).toBe('0.5.0')
+    expect(versionDeUserAgent('Mozilla/5.0')).toBeNull()
+    expect(versionDeUserAgent(null)).toBeNull()
+    expect(versionDeUserAgent('KioscoPOS/0.5.0 <script>')).toBeNull()
   })
 })

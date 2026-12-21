@@ -2,14 +2,14 @@
 
 Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo relevante entre fases). La especificación está en [`PROJECT_SPEC.md`](./PROJECT_SPEC.md); las reglas para agentes, en [`CLAUDE.md`](./CLAUDE.md).
 
-| Fase                    | Estado                                   | Cierre     |
-| ----------------------- | ---------------------------------------- | ---------- |
-| 0 — Setup               | ✅ Completa                              | 17/11/2026 |
-| Ajustes pre-Fase 1      | ✅ Completos y verificados en maxiKiosco | 18/11/2026 |
-| 1 — MVP local (sin red) | 🚧 En curso: bloque 7 cerrado (19/12)    | —          |
-| 2 — Servidor + sync     | 🚧 F2.1 hecho; falta F2.2 (sync)         | —          |
-| 3 — ARCA                | Pendiente                                | —          |
-| 4 — Extras              | Pendiente                                | —          |
+| Fase                    | Estado                                    | Cierre     |
+| ----------------------- | ----------------------------------------- | ---------- |
+| 0 — Setup               | ✅ Completa                               | 17/11/2026 |
+| Ajustes pre-Fase 1      | ✅ Completos y verificados en maxiKiosco  | 18/11/2026 |
+| 1 — MVP local (sin red) | 🚧 En curso: bloque 7 cerrado (19/12)     | —          |
+| 2 — Servidor + sync     | 🚧 F2.1 y F2.2 hechos; falta probar 0.5.0 | —          |
+| 3 — ARCA                | Pendiente                                 | —          |
+| 4 — Extras              | Pendiente                                 | —          |
 
 ## ▶ Dónde quedamos (21/12/2026, macOS)
 
@@ -46,11 +46,19 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 **F2.2a hecho (21/12, solo servidor):** tablas de catálogo y operación en Postgres (migraciones `0005_sync` y `0006_sync_triggers`), claves compuestas `(comercio_id, id)` para que nada apunte a otro comercio, `POST /api/sync/push` (por fila: valida, chequea comercio/sede/caja del token, upsert idempotente; en catálogo, usuarios, sedes, config, turnos y ventas **gana el cambio más reciente** por `updated_at`; un usuario del panel no cambia de rol ni se da de baja desde la caja) y `GET /api/sync/pull` (cursor por id de transacción, `cambio_tx`: no se pierde una fila confirmada tarde; paginado de a 500; usuarios con PIN sin email; stock de las otras cajas de la sede). `dispositivos_caja.ultimo_uso_en` = última sincronización. Decisiones del usuario (21/12): 1A (la caja envía catálogo, gana el más reciente) y 2A (las bases del asistente no se suben: se arranca de cero).
 
+**F2.2b y F2.2c hechos (21/12, versión a probar: 0.5.0):**
+
+- Caja (`src/sync/`): cada 5 s (15 s sin conexión) envía la cola en lotes de 200 leyendo la **fila actual** de cada entrada (una vez por fila aunque tenga varios cambios) y después baja los cambios página por página, guardando el cursor en `sync_state`. Lo que baja no pisa filas con cambios locales sin enviar; si una fila choca en la base local (por ejemplo, un nombre repetido), se aplica el resto y se anota el error. Rechazos del servidor: se reintentan en 30 s, 1 min, 2 min… hasta 30 min, con el motivo a la vista. Llave revocada: deja de sincronizar y avisa ("PC desvinculada"); la caja sigue vendiendo.
+- Los movimientos de stock de otras cajas llegan sin `venta_id` (esa venta no está en esta PC): solo importa la cantidad. Los usuarios sin PIN llegan con `pin_hash = '!'` (`SIN_PIN`): no se listan en el login ni pueden entrar.
+- Pie de la pantalla de venta: "Sincronizado", "Enviando · N pendientes", "Sin conexión", "N con error" (el motivo en el tooltip) o "PC desvinculada".
+- Panel: cada caja muestra hace cuánto sincronizó y la versión de su app (sale del User-Agent).
+- Probado: test de punta a punta con dos cajas reales (SQLite) contra el servidor real (PGlite) por JSON (producto de A a B con stock, venta en B que baja el stock en A, edición simultánea donde gana el más reciente en las dos, vuelta sin cambios), tests de la cola y de aplicar, y prueba HTTP contra `next dev` + Postgres. **No probado en la app real.**
+- Pendiente: pantalla de detalle de errores de sincronización para el admin; compras (S) todavía no sincronizan.
+
 **Próximo paso exacto:**
 
-0. **F2.2b:** motor de sincronización en la caja (push del outbox leyendo la fila actual, pull periódico, aplicar sin pisar cambios locales pendientes).
-1. **Usuario:** desplegar en el VPS (`./deploy/deploy.sh`) y probar la 0.4.0 en Ubuntu con la base local vacía (respaldar `~/.local/share/ar.kiosco.pos`).
-2. **F2.2:** sincronización (push del outbox, pull periódico, catálogo y precios por sede).
+1. **Usuario:** desplegar en el VPS (`./deploy/deploy.sh`, aplica las migraciones 0005 y 0006) y probar la **0.5.0** en Ubuntu: vincular la PC con la base vacía, cargar un producto, vender y ver en el panel "sincronizó hace…". Con dos PCs (o la notebook y otra), el producto y el stock tienen que aparecer en la otra.
+2. **S (stock):** compras, ajustes y mermas, con su sincronización.
 3. **Usuario:** terminar los backups a Drive (`rclone config reconnect drive:` → `backup-db.sh` a mano → `crontab`).
 4. **Probar la 0.3.3** (incluye la 0.3.2): con datos fiscales en la sede, el ticket y el Z llevan arriba, en grande, la **razón social de la sede** (sin repetirla abajo); sin datos fiscales, la del comercio. La condición frente al IVA sale de la sede (Monotributo o Responsable inscripto). Decisión del usuario del 21/12 (opción a).
 

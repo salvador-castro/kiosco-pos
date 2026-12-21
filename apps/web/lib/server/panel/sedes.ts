@@ -24,7 +24,15 @@ export interface SedeConCajas {
   cuit: string | null
   condicionIva: string | null
   puntoVenta: number | null
-  cajas: { id: string; nombre: string; numero: number; pcVinculada: boolean }[]
+  cajas: {
+    id: string
+    nombre: string
+    numero: number
+    pcVinculada: boolean
+    /** Last contact of its PC (push/pull), ISO; null if it never synced. */
+    ultimaSync: string | null
+    versionApp: string | null
+  }[]
 }
 
 /** Postgres unique violation → 409 with a message for the user. */
@@ -63,6 +71,8 @@ export async function listarSedes(db: DbLike, comercioId: string): Promise<SedeC
       nombre: cajas.nombre,
       numero: cajas.numero,
       dispositivo: dispositivosCaja.id,
+      ultimoUso: dispositivosCaja.ultimoUsoEn,
+      versionApp: cajas.versionApp,
     })
     .from(cajas)
     .leftJoin(
@@ -75,11 +85,13 @@ export async function listarSedes(db: DbLike, comercioId: string): Promise<SedeC
     ...s,
     cajas: filasCajas
       .filter((c) => c.sedeId === s.id)
-      .map(({ id, nombre, numero, dispositivo }) => ({
+      .map(({ id, nombre, numero, dispositivo, ultimoUso, versionApp }) => ({
         id,
         nombre,
         numero,
         pcVinculada: dispositivo !== null,
+        ultimaSync: ultimoUso?.toISOString() ?? null,
+        versionApp,
       })),
   }))
 }

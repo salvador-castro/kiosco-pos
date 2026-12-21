@@ -4,7 +4,12 @@ import { connection } from 'next/server'
 import { ApiError, assertSinComercioId, createApiRoute, errorResponse, type AuthDeps } from './auth'
 import { db } from './db'
 import { buscarSesion, type Contexto } from './panel/sesion'
-import { buscarDispositivo, marcarUso, type Dispositivo } from './panel/vincular'
+import {
+  buscarDispositivo,
+  marcarUso,
+  versionDeUserAgent,
+  type Dispositivo,
+} from './panel/vincular'
 import { COOKIE_SESION, hashToken } from './tokens'
 
 export {
@@ -98,7 +103,7 @@ export function cajaRoute(
     }
     for (const key of new URL(req.url).searchParams.keys())
       assertSinComercioId({ [key]: 1 }, 'query')
-    await marcarUso(db(), caja.dispositivoId)
+    await marcarUso(db(), caja, versionDeUserAgent(req.headers.get('user-agent')))
     return handler({ req, caja })
   })
 }
