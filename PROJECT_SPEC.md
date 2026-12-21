@@ -234,7 +234,8 @@ Generá las migraciones con Drizzle (`apps/web/db/migrations`), con índices (c�
 - `POST /api/sync/push`: recibe lotes del outbox de una caja autenticada (rol `caja`), valida con Zod, hace upsert idempotente por UUID y devuelve los IDs aceptados y rechazados. `comercio_id`, `sede_id` y `caja_id` salen del token de la caja, nunca del body.
 - `GET /api/sync/pull?desde=`: lo de la sede de la caja cambiado después de `desde` (token de la caja). La caja lo consulta cada pocos segundos si está online.
 - `POST /api/auth/login`, `POST /api/auth/mfa` (enrolar y verificar TOTP), `POST /api/auth/logout`: sesión del panel y de la pantalla "Vincular esta PC".
-- `GET /api/cajas/disponibles?sede=` (Admin y Dueño): cajas de la sede sin una PC activa vinculada.
+- `GET /api/sedes` (Admin y Dueño): sedes con sus cajas y si cada una tiene una PC vinculada (la app la usa para elegir la caja).
+- `GET /api/caja/yo` (token de la caja): para que la PC confirme que su vinculación sigue vigente.
 - `POST /api/cajas/vincular` (Admin y Dueño, con MFA): crea el token de dispositivo de la caja y devuelve lo necesario para la descarga inicial. Con `reemplazar: true` sobre una caja ya vinculada, **revoca el dispositivo anterior** y registra `caja_pc_reemplazada`.
 - `POST /api/cajas/:id/revocar` (Admin y Dueño): revoca la PC vinculada a la caja.
 - `POST /api/precios/actualizacion-masiva` (Admin y Dueño).

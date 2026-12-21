@@ -1,6 +1,7 @@
 mod db;
 mod impresora;
 mod pin;
+mod servidor;
 
 use db::{
     Db,
@@ -48,6 +49,11 @@ pub fn run() {
                 eprintln!("[db] error al iniciar la base local: {e}");
             }
             app.manage(DbState(state));
+            let servidor = servidor::Servidor::new(&app.package_info().version.to_string());
+            if let Err(e) = &servidor {
+                eprintln!("[servidor] {e}");
+            }
+            app.manage(servidor);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -58,7 +64,15 @@ pub fn run() {
             pin::pin_hash,
             pin::pin_verificar,
             impresora::impresoras_listar,
-            impresora::imprimir_raw
+            impresora::imprimir_raw,
+            servidor::servidor_url,
+            servidor::servidor_login,
+            servidor::servidor_mfa_enrolar,
+            servidor::servidor_mfa_verificar,
+            servidor::servidor_sedes,
+            servidor::servidor_vincular,
+            servidor::servidor_cerrar_sesion,
+            servidor::dispositivo_estado
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar la aplicación");

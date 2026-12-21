@@ -1,0 +1,48 @@
+import { invoke } from '@tauri-apps/api/core'
+import type { RespuestaVinculacion } from '@/db/repos/vinculacion-servidor'
+
+/**
+ * Own server, through Rust (src-tauri/src/servidor.rs). Tokens never reach this side: the
+ * admin session stays in Rust memory and the caja's device token in the OS keyring.
+ */
+export interface ErrorServidor {
+  status: number
+  code: string
+  message: string
+}
+
+export class ErrorDelServidor extends Error {
+  constructor(readonly detalle: ErrorServidor) {
+    super(detalle.message)
+  }
+}
+
+async function llamar<T>(comando: string, args?: Record<string, unknown>): Promise<T> {
+  try {
+    return await invoke<T>(comando, args)
+  } catch (e) {
+    if (e && typeof e === 'object' && 'message' in e && 'code' in e) {
+      throw new ErrorDelServidor(e as ErrorServidor)
+    }
+    throw e
+  }
+}
+
+export interface SedeServidor {
+  id: string
+  nombre: string
+  codigo: string
+  cajas: { id: string; nombre: string; numero: number; pcVinculada: boolean }[]
+}
+
+export const servidor = {
+  url: () => llamar<string>('servidor_url'),
+  login: (email: string, password: string) =>
+    llamar<{ paso: 'enrolar' | 'verificar' }>('servidor_login', { email, password }),
+  mfaEnrolar: () => llamar<{ qr: string; secreto: string }>('servidor_mfa_enrolar'),
+  mfaVerificar: (codigo: string) => llamar<null>('servidor_mfa_verificar', { codigo }),
+  sedes: () => llamar<{ sedes: SedeServidor[] }>('servidor_sedes').then((r) => r.sedes),
+  vincular: (cajaId: string, reemplazar: boolean) =>
+    llamar<RespuestaVinculacion>('servidor_vincular', { cajaId, reemplazar }),
+  cerrarSesion: () => llamar<null>('servidor_cerrar_sesion'),
+}

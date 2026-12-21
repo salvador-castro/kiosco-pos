@@ -7,7 +7,7 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 | 0 — Setup               | ✅ Completa                              | 17/11/2026 |
 | Ajustes pre-Fase 1      | ✅ Completos y verificados en maxiKiosco | 18/11/2026 |
 | 1 — MVP local (sin red) | 🚧 En curso: bloque 7 cerrado (19/12)    | —          |
-| 2 — Servidor + sync     | 🚧 F2.1a desplegado, F2.1b hecho (21/12) | —          |
+| 2 — Servidor + sync     | 🚧 F2.1 hecho; falta F2.2 (sync)         | —          |
 | 3 — ARCA                | Pendiente                                | —          |
 | 4 — Extras              | Pendiente                                | —          |
 
@@ -35,10 +35,19 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 - Probado: 7 tests con PGlite (bloqueo, rotación de token, replay del código, vencimiento, aislamiento entre comercios) y E2E con `next dev` y Postgres real (login, MFA, CSRF, `comercio_id` rechazado, sede y caja, logout).
 - Renombrado `ARCA_ENCRYPTION_KEY` → `ENCRYPTION_KEY` (cifra el TOTP y, en la Fase 3, los certificados).
 
+**F2.1b desplegado (21/12):** el usuario entró al panel en el VPS (login + TOTP + HTTPS OK).
+
+**F2.1c hecho (21/12, versión a probar: 0.4.0; falta desplegar el servidor):**
+
+- Servidor: `POST /api/cajas/vincular` (admin/dueño con MFA; token de dispositivo, solo su SHA-256 en `dispositivos_caja`; 409 `caja_ocupada` o `reemplazar: true`, que revoca la PC anterior; eventos `caja_vinculada` / `caja_pc_reemplazada`), descarga inicial (comercio, sedes, cajas, usuarios con PIN de la sede + admin/dueño, `perfil_sedes`; sin emails), `cajaRoute()` con el token de la caja y `GET /api/caja/yo`. Login y verificación aceptan `x-kiosco-cliente: caja` (token en el cuerpo, sin cookie). Migración `0004_eventos_vinculacion`.
+- App: pantalla "Vincular esta PC" (login, TOTP o enrolamiento, sede, caja, "Reemplazar PC" con confirmación) en `/vincular`; sin caja vinculada, el arranque va ahí. El asistente local (`/setup`) existe solo en desarrollo. Las llamadas van por Rust (`servidor.rs`: reqwest + rustls; la sesión del admin queda en memoria y se revoca al vincular; el token de la caja va a `keyring`). La descarga se escribe en un batch, sin outbox, y solo en una base vacía. CSP sin dominios externos.
+- Probado: 3 tests de vinculación con PGlite, 3 de la descarga en SQLite, 3 de Rust; E2E del servidor con curl como caja (login, MFA, vincular, `/api/caja/yo`, el token de la caja no sirve como sesión, `caja_ocupada`, reemplazo revoca el token viejo) y la descarga real aplicada en SQLite. **No probado en la app real** (el usuario lo prueba en Ubuntu).
+- **Pendiente para F2.2:** la base local de desarrollo (creada con el asistente) no se puede vincular; los productos todavía no bajan del servidor.
+
 **Próximo paso exacto:**
 
-1. **Usuario:** agregar `ENCRYPTION_KEY` al `.env.local` del VPS, `./deploy/deploy.sh` y probar el panel en `https://kiosco.salvacastro.com.ar/login` (enrolar el TOTP, crear las sedes y cajas reales).
-2. **F2.1c:** "Vincular esta PC" en la app (token de dispositivo en `keyring`, descarga inicial, "Reemplazar PC"); asistente solo en desarrollo.
+1. **Usuario:** desplegar en el VPS (`./deploy/deploy.sh`) y probar la 0.4.0 en Ubuntu con la base local vacía (respaldar `~/.local/share/ar.kiosco.pos`).
+2. **F2.2:** sincronización (push del outbox, pull periódico, catálogo y precios por sede).
 3. **Usuario:** terminar los backups a Drive (`rclone config reconnect drive:` → `backup-db.sh` a mano → `crontab`).
 4. **Probar la 0.3.3** (incluye la 0.3.2): con datos fiscales en la sede, el ticket y el Z llevan arriba, en grande, la **razón social de la sede** (sin repetirla abajo); sin datos fiscales, la del comercio. La condición frente al IVA sale de la sede (Monotributo o Responsable inscripto). Decisión del usuario del 21/12 (opción a).
 
@@ -324,14 +333,14 @@ Plan original aprobado el 18/11/2026; reordenado el 17/11 por el cambio de alcan
 
 **Después de la Fase 1 (orden para llegar cuanto antes a sync + panel web):**
 
-| #    | Bloque                                                                                      | Estado                       |
-| ---- | ------------------------------------------------------------------------------------------- | ---------------------------- |
-| F2.1 | Servidor propio: esquema Postgres + despliegue (a), login panel + MFA (b), vincular PC (c)  | 🚧 (a) desplegado, (b) hecho |
-| F2.2 | Sync: push del outbox por la API, pull periódico por la API, stock consolidado por sede     | Pendiente                    |
-| S    | **Stock por sede: compras, ajustes, mermas, faltantes** (⛔ bloqueante para producción)     | Pendiente (después de F2.2)  |
-| F2.3 | Panel web (lectura): login + MFA, estado de cajas y turnos, reportes, auditoría             | Pendiente                    |
-| F2.4 | Panel web (gestión): precios por sede y masivos, catálogo, importación CSV, usuarios, sedes | Pendiente                    |
-| F3   | ARCA con punto de venta por sede                                                            | Pendiente                    |
+| #    | Bloque                                                                                      | Estado                           |
+| ---- | ------------------------------------------------------------------------------------------- | -------------------------------- |
+| F2.1 | Servidor propio: esquema Postgres + despliegue (a), login panel + MFA (b), vincular PC (c)  | 🚧 (a)(b) desplegados, (c) hecho |
+| F2.2 | Sync: push del outbox por la API, pull periódico por la API, stock consolidado por sede     | Pendiente                        |
+| S    | **Stock por sede: compras, ajustes, mermas, faltantes** (⛔ bloqueante para producción)     | Pendiente (después de F2.2)      |
+| F2.3 | Panel web (lectura): login + MFA, estado de cajas y turnos, reportes, auditoría             | Pendiente                        |
+| F2.4 | Panel web (gestión): precios por sede y masivos, catálogo, importación CSV, usuarios, sedes | Pendiente                        |
+| F3   | ARCA con punto de venta por sede                                                            | Pendiente                        |
 
 Los bloques viejos 6 (stock), 7 (turnos), 8 (reporte de ítems quitados y ventas canceladas) y 9 (importación CSV) quedaron absorbidos en esta tabla: stock en S, turnos y reporte en el 7 nuevo, CSV en F2.4.
 

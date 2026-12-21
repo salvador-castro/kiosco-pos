@@ -18,6 +18,7 @@ import { SedesPage } from '@/features/sedes/sedes-page'
 import { SesionLayout } from '@/features/sesion/sesion-layout'
 import { UsuariosPage } from '@/features/usuarios/usuarios-page'
 import { SetupPage } from '@/features/setup/setup-page'
+import { VincularPage } from '@/features/vincular/vincular-page'
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false, retry: false } },
@@ -29,7 +30,9 @@ const router = createHashRouter([
     element: <Arranque />,
     children: [
       { index: true, element: null },
-      { path: 'setup', element: <SetupPage /> },
+      { path: 'vincular', element: <VincularPage /> },
+      // Local wizard (own ids, no server): development only, never in the production build.
+      ...(import.meta.env.DEV ? [{ path: 'setup', element: <SetupPage /> }] : []),
       { path: 'login', element: <LoginPage /> },
       {
         element: <SesionLayout />,

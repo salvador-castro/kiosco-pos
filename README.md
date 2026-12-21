@@ -104,6 +104,8 @@ sudo apt install rclone && rclone config
 crontab -e   # 15 3 * * * $HOME/kiosco-pos/deploy/backup-db.sh >> $HOME/kiosco-backup.log 2>&1
 ```
 
+**Vincular una PC (F2.1c):** en una instalación nueva, la app abre "Vincular esta PC": un admin o el dueño ingresa con su cuenta del panel (email, contraseña y código), elige la sede y la caja, y la PC descarga el comercio, las sedes, las cajas y los usuarios con PIN. El token de la caja queda en el almacén seguro del sistema. "Reemplazar PC" revoca la PC anterior de esa caja. El asistente local queda solo en desarrollo.
+
 **Cada deploy:** `cd ~/kiosco-pos && ./deploy/deploy.sh` (pull, build, migraciones, `pm2 reload`; si algo falla sigue la versión anterior). Logs: `pm2 logs kiosco-web`.
 
 **Restaurar un backup:** bajarlo de Drive (`rclone copy drive:kiosco-pos/backups/<archivo> .`) y `pg_restore --clean --no-owner -h localhost -U kiosco -d kiosco <archivo>`.

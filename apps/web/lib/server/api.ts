@@ -1,10 +1,11 @@
 import 'server-only'
 import { unstable_rethrow } from 'next/navigation'
 import { connection } from 'next/server'
-import { createApiRoute, errorResponse, type AuthDeps } from './auth'
+import { ApiError, assertSinComercioId, createApiRoute, errorResponse, type AuthDeps } from './auth'
 import { db } from './db'
 import { buscarSesion, type Contexto } from './panel/sesion'
-import { COOKIE_SESION } from './tokens'
+import { buscarDispositivo, type Dispositivo } from './panel/vincular'
+import { COOKIE_SESION, hashToken } from './tokens'
 
 export {
   ApiError,
@@ -70,4 +71,33 @@ export function cookieSesion(token: string, expiraEn: Date): string {
 
 export function borrarCookieSesion(): string {
   return cookieSesion('', new Date(0))
+}
+
+/** Header sent by the desktop app (from Rust): tokens go in the JSON body, not in a cookie. */
+export const HEADER_CLIENTE = 'x-kiosco-cliente'
+
+/**
+ * True for the desktop app. Browsers can't send a custom header cross-site without a CORS
+ * preflight, which this API never answers, so it also marks the request as non-CSRF.
+ */
+export const esClienteCaja = (req: Request) => req.headers.get(HEADER_CLIENTE) === 'caja'
+
+/**
+ * Routes called by a linked caja with its device token (Bearer). comercio, sede and caja
+ * come from the device, never from the request.
+ */
+export function cajaRoute(
+  handler: (args: { req: Request; caja: Dispositivo }) => Promise<Response>,
+) {
+  return publicRoute(async (req) => {
+    const match = /^Bearer\s+(\S{1,128})$/i.exec(req.headers.get('authorization') ?? '')
+    if (!match?.[1]) throw new ApiError(401, 'no_autenticado', 'Falta el token de la caja')
+    const caja = await buscarDispositivo(db(), hashToken(match[1]))
+    if (!caja) {
+      throw new ApiError(401, 'dispositivo_revocado', 'Esta PC ya no está vinculada a una caja')
+    }
+    for (const key of new URL(req.url).searchParams.keys())
+      assertSinComercioId({ [key]: 1 }, 'query')
+    return handler({ req, caja })
+  })
 }

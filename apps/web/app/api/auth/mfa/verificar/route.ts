@@ -5,6 +5,7 @@ import {
   contexto,
   cookieSesion,
   dbAuthDeps,
+  esClienteCaja,
   parseBody,
   publicRoute,
   resolverSesion,
@@ -13,10 +14,11 @@ import { verificarMfa } from '@/lib/server/panel/sesion'
 
 const schema = z.object({ codigo: z.string().trim().max(12) })
 
-/** Step 2b: 6-digit code → full session (new token in the cookie). */
+/** Step 2b: 6-digit code → full session (new token: cookie, or body for the desktop app). */
 export const POST = publicRoute(async (req) => {
   const sesion = await resolverSesion(req, dbAuthDeps)
   const { codigo } = await parseBody(req, schema)
   const { token, expiraEn } = await verificarMfa(db(), sesion, codigo, claveDeEnv(), contexto(req))
+  if (esClienteCaja(req)) return Response.json({ ok: true, token })
   return Response.json({ ok: true }, { headers: { 'set-cookie': cookieSesion(token, expiraEn) } })
 })

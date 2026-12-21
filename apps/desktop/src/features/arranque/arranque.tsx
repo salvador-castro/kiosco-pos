@@ -10,8 +10,8 @@ import { useSesion } from '@/stores/sesion'
 const isTauri = '__TAURI_INTERNALS__' in window
 
 /**
- * Root gate: the DB must be open and migrated; with no linked caja the app goes to the
- * first-run wizard, otherwise to the login.
+ * Root gate: the DB must be open and migrated; with no linked caja the app goes to
+ * "Vincular esta PC" (the local wizard only in development), otherwise to the login.
  */
 export function Arranque() {
   const caja = useSesion((s) => s.caja)
@@ -40,8 +40,10 @@ export function Arranque() {
   if (arranque.isPending) return null
   if (arranque.isError) return <ErrorArranque error={String(arranque.error)} />
 
-  if (!caja && pathname !== '/setup') return <Navigate to="/setup" replace />
-  if (caja && (pathname === '/' || pathname === '/setup')) {
+  // No linked caja: "Vincular esta PC" (or, in development, the local wizard).
+  const primerArranque = pathname === '/vincular' || (import.meta.env.DEV && pathname === '/setup')
+  if (!caja && !primerArranque) return <Navigate to="/vincular" replace />
+  if (caja && (pathname === '/' || pathname === '/setup' || pathname === '/vincular')) {
     return <Navigate to="/login" replace />
   }
   return <Outlet />
