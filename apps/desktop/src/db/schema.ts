@@ -14,6 +14,9 @@
  */
 import {
   CONDICIONES_IVA,
+  ESTADOS_FISCALES,
+  ESTADOS_TURNO,
+  ESTADOS_VENTA,
   MEDIOS_PAGO,
   ROLES,
   TIPOS_EVENTO_SEGURIDAD,
@@ -326,7 +329,7 @@ export const historialPrecios = sqliteTable(
 // Operación (en la Fase 2 sube al servidor vía outbox)
 // ---------------------------------------------------------------------------
 
-export const ESTADOS_TURNO = ['abierto', 'cerrado'] as const
+export { ESTADOS_TURNO }
 
 /**
  * A cash shift of ONE user in one caja (several per day). Only its owner (`perfil_id`)
@@ -443,7 +446,7 @@ export const movimientosCaja = sqliteTable(
   ],
 )
 
-export const ESTADOS_FISCALES = ['no_fiscal', 'pendiente', 'autorizado', 'rechazado'] as const
+export { ESTADOS_FISCALES }
 
 export const ventas = sqliteTable(
   'ventas',
@@ -467,9 +470,7 @@ export const ventas = sqliteTable(
     subtotal: integer('subtotal').notNull(),
     descuento: integer('descuento').notNull().default(0),
     total: integer('total').notNull(),
-    estado: text('estado', { enum: ['completada', 'anulada'] })
-      .notNull()
-      .default('completada'),
+    estado: text('estado', { enum: ESTADOS_VENTA }).notNull().default('completada'),
     // Fiscal data (Fase 3). Fase 1 always 'no_fiscal'.
     tipoComprobante: integer('tipo_comprobante'),
     puntoVenta: integer('punto_venta'),
@@ -484,7 +485,7 @@ export const ventas = sqliteTable(
     ...sincronizable,
   },
   (t) => [
-    enumCheck('ventas_estado_chk', 'estado', ['completada', 'anulada']),
+    enumCheck('ventas_estado_chk', 'estado', ESTADOS_VENTA),
     enumCheck('ventas_estado_fiscal_chk', 'estado_fiscal', ESTADOS_FISCALES),
     check('ventas_total_chk', sql`${t.total} = ${t.subtotal} - ${t.descuento}`),
     uniqueIndex('ventas_numero_uq').on(t.cajaId, t.numero),

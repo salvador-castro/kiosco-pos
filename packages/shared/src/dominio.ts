@@ -20,3 +20,14 @@ export type TipoMovimientoStock = (typeof TIPOS_MOVIMIENTO_STOCK)[number]
 /** Settings → Stock: what to do when a sale would leave stock below zero. */
 export const POLITICAS_STOCK_NEGATIVO = ['permitir', 'avisar', 'bloquear'] as const
 export type PoliticaStockNegativo = (typeof POLITICAS_STOCK_NEGATIVO)[number]
+
+/** Cash shift of one user in one caja. */
+export const ESTADOS_TURNO = ['abierto', 'cerrado'] as const
+export type EstadoTurno = (typeof ESTADOS_TURNO)[number]
+
+export const ESTADOS_VENTA = ['completada', 'anulada'] as const
+export type EstadoVenta = (typeof ESTADOS_VENTA)[number]
+
+/** ARCA state of a sale ('no_fiscal' until Fase 3 invoices it). */
+export const ESTADOS_FISCALES = ['no_fiscal', 'pendiente', 'autorizado', 'rechazado'] as const
+export type EstadoFiscal = (typeof ESTADOS_FISCALES)[number]

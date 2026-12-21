@@ -121,4 +121,62 @@ describe('migraciones del servidor', () => {
       `insert into dispositivos_caja (comercio_id, caja_id, token_hash) values ('${COMERCIO}', '${CAJA}', 'h2')`,
     )
   })
+
+  it('cambio_tx marca la transacción que escribió la fila', async () => {
+    const tx = async () =>
+      Number(
+        (await pg.query<{ c: string }>(`select cambio_tx::text c from sedes where id = '${SEDE}'`))
+          .rows[0]!.c,
+      )
+    await pg.exec(`update sedes set domicilio = 'Medrano 951' where id = '${SEDE}'`)
+    const primero = await tx()
+    await pg.exec(`update sedes set domicilio = 'Medrano 952' where id = '${SEDE}'`)
+    expect(primero).toBeGreaterThan(0)
+    expect(await tx()).toBeGreaterThan(primero)
+  })
+
+  it('un updated_at explícito (el de la caja) se respeta; si no, now()', async () => {
+    await pg.exec(
+      `update sedes set domicilio = 'x', updated_at = '2026-01-01T00:00:00Z' where id = '${SEDE}'`,
+    )
+    const r = await pg.query<{ updated_at: Date }>(
+      `select updated_at from sedes where id = '${SEDE}'`,
+    )
+    expect(r.rows[0]!.updated_at.toISOString()).toBe('2026-01-01T00:00:00.000Z')
+    await pg.exec(`update sedes set domicilio = 'y' where id = '${SEDE}'`)
+    const r2 = await pg.query<{ updated_at: Date }>(
+      `select updated_at from sedes where id = '${SEDE}'`,
+    )
+    expect(r2.rows[0]!.updated_at.getFullYear()).toBeGreaterThan(2026 - 1)
+    expect(r2.rows[0]!.updated_at.toISOString()).not.toBe('2026-01-01T00:00:00.000Z')
+  })
+
+  it('las claves compuestas impiden apuntar a filas de otro comercio', async () => {
+    const OTRO = '0193a000-0000-7000-8000-000000000002'
+    await pg.exec(`
+      insert into comercios (id, razon_social) values ('${OTRO}', 'Otro');
+      insert into categorias (id, comercio_id, nombre)
+        values ('0193a000-0000-7000-8000-00000000c001', '${OTRO}', 'Ajena');
+    `)
+    expect(
+      await err(`
+        insert into productos (comercio_id, nombre, precio_venta, categoria_id)
+        values ('${COMERCIO}', 'Alfajor', 100, '0193a000-0000-7000-8000-00000000c001')`),
+    ).toMatch(/productos_categoria_fk/)
+  })
+
+  it('movimientos de stock, historial y renglones de venta son append-only', async () => {
+    const PROD = '0193a000-0000-7000-8000-00000000d001'
+    await pg.exec(`
+      insert into productos (id, comercio_id, nombre, precio_venta) values ('${PROD}', '${COMERCIO}', 'Chicle', 50);
+      insert into movimientos_stock (id, comercio_id, producto_id, sede_id, tipo, cantidad, created_at)
+        values ('0193a000-0000-7000-8000-00000000d101', '${COMERCIO}', '${PROD}', '${SEDE}', 'compra', 1000, now());
+    `)
+    expect(await err(`update movimientos_stock set cantidad = 2000`)).toMatch(/append-only/)
+    await pg.exec(`
+      insert into historial_precios (id, comercio_id, producto_id, precio_nuevo, created_at)
+        values ('0193a000-0000-7000-8000-00000000d201', '${COMERCIO}', '${PROD}', 50, now());
+    `)
+    expect(await err(`update historial_precios set motivo = 'x'`)).toMatch(/append-only/)
+  })
 })

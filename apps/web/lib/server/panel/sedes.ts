@@ -6,6 +6,7 @@ import type { SedeDatos } from '@kiosco/shared'
 import { and, asc, eq, isNull } from 'drizzle-orm'
 import { ApiError } from '../auth'
 import { cajas, dispositivosCaja, eventosPanel, sedes } from '../db/schema'
+import { errorPg } from '../db/errores'
 import type { DbLike } from '../db/tipo'
 
 export interface Actor {
@@ -28,16 +29,12 @@ export interface SedeConCajas {
 
 /** Postgres unique violation → 409 with a message for the user. */
 function duplicado(err: unknown, mensajes: Record<string, string>): never {
-  // postgres.js reports `constraint_name`, PGlite `constraint`; Drizzle may wrap it in `cause`.
-  type ErrPg = { code?: string; constraint_name?: string; constraint?: string; cause?: ErrPg }
-  const e = err as ErrPg
-  const pg = e.cause?.code ? e.cause : e
-  if (pg.code === '23505') {
-    const restriccion = pg.constraint_name ?? pg.constraint ?? ''
+  const pg = errorPg(err)
+  if (pg?.code === '23505') {
     throw new ApiError(
       409,
       'duplicado',
-      mensajes[restriccion] ?? 'Ya existe un registro con esos datos',
+      mensajes[pg.restriccion] ?? 'Ya existe un registro con esos datos',
     )
   }
   throw err

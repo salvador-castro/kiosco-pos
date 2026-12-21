@@ -4,7 +4,7 @@
  * initial download: comercio, sedes, cajas and the users that can log into that caja.
  * "Reemplazar PC" revokes the previous device of the caja first.
  */
-import { and, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import { ApiError } from '../auth'
 import {
   cajas,
@@ -253,4 +253,20 @@ export async function vincularCaja(
     cajaId: caja.id,
     descarga: await descargaInicial(db, actor.comercioId, caja.sedeId),
   }
+}
+
+/** Last contact of the PC (the panel shows it as "última sincronización"); at most every 30 s. */
+export async function marcarUso(db: DbLike, dispositivoId: string) {
+  await db
+    .update(dispositivosCaja)
+    .set({ ultimoUsoEn: sql`now()` })
+    .where(
+      and(
+        eq(dispositivosCaja.id, dispositivoId),
+        or(
+          isNull(dispositivosCaja.ultimoUsoEn),
+          sql`${dispositivosCaja.ultimoUsoEn} < now() - interval '30 seconds'`,
+        ),
+      ),
+    )
 }

@@ -10,26 +10,47 @@
  *  - Money: bigint cents. Quantities: integer thousandths. Percentages: basis points.
  *  - Synced (mutable) tables: created_at/updated_at/deleted_at/version, kept by the
  *    `tocar_fila` trigger (migration 0001). Append-only tables: only created_at.
+ *  - Pull (F2.2): tables the cajas download carry `cambio_tx`, the id of the transaction
+ *    that last wrote the row (trigger `marcar_cambio`, migration 0006). The cursor of
+ *    GET /api/sync/pull is a transaction id, which never misses a row committed late.
+ *  - Rows that reference others of the same comercio use composite foreign keys
+ *    (comercio_id, x_id) → (comercio_id, id): a caja can't point at another comercio's rows.
  *  - Only the API (apps/web) connects to this database: there is no RLS, so every query
  *    filters by the session's comercio_id.
  *
  * Enums come from `@kiosco/shared`, so a new value there shows up in the next migration.
  */
-import { CONDICIONES_IVA, ROLES, TIPOS_EVENTO_SEGURIDAD } from '@kiosco/shared'
+import {
+  CONDICIONES_IVA,
+  ESTADOS_FISCALES,
+  ESTADOS_TURNO,
+  ESTADOS_VENTA,
+  MEDIOS_PAGO,
+  ROLES,
+  TIPOS_EVENTO_SEGURIDAD,
+  TIPOS_MOVIMIENTO_CAJA,
+  TIPOS_MOVIMIENTO_STOCK,
+  UNIDADES_VENTA,
+} from '@kiosco/shared'
 import { sql } from 'drizzle-orm'
 import {
+  bigint,
   boolean,
   check,
   date,
+  foreignKey,
   index,
   integer,
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core'
 
 export const AMBIENTES_ARCA = ['homologacion', 'produccion'] as const
@@ -55,6 +76,13 @@ export const TIPOS_EVENTO_PANEL = [
 export type TipoEventoPanel = (typeof TIPOS_EVENTO_PANEL)[number]
 export const tipoEventoPanel = pgEnum('tipo_evento_panel', TIPOS_EVENTO_PANEL)
 export const tipoEventoSeguridad = pgEnum('tipo_evento_seguridad', TIPOS_EVENTO_SEGURIDAD)
+export const medioPago = pgEnum('medio_pago', MEDIOS_PAGO)
+export const unidadVenta = pgEnum('unidad_venta', UNIDADES_VENTA)
+export const tipoMovimientoStock = pgEnum('tipo_movimiento_stock', TIPOS_MOVIMIENTO_STOCK)
+export const tipoMovimientoCaja = pgEnum('tipo_movimiento_caja', TIPOS_MOVIMIENTO_CAJA)
+export const estadoTurno = pgEnum('estado_turno', ESTADOS_TURNO)
+export const estadoVenta = pgEnum('estado_venta', ESTADOS_VENTA)
+export const estadoFiscal = pgEnum('estado_fiscal', ESTADOS_FISCALES)
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' })
 const id = () => uuid('id').primaryKey().defaultRandom()
@@ -66,6 +94,22 @@ const sincronizable = {
   deletedAt: ts('deleted_at'),
   version: integer('version').notNull().default(1),
 }
+
+/** Transaction that last wrote the row (pull cursor), set by the `marcar_cambio` trigger. */
+const cambioTx = { cambioTx: bigint('cambio_tx', { mode: 'number' }).notNull().default(0) }
+/** Money: bigint cents, read as number (safe up to 2^53). */
+const centavos = (name: string) => bigint(name, { mode: 'number' })
+/** Target of composite foreign keys: (comercio_id, id). */
+const claveComercio = (tabla: string, t: { comercioId: AnyPgColumn; id: AnyPgColumn }) =>
+  unique(`${tabla}_comercio_id_key`).on(t.comercioId, t.id)
+/** Composite FK (comercio_id, col) → parent (comercio_id, id). */
+const fkComercio = (
+  name: string,
+  t: { comercioId: AnyPgColumn },
+  col: AnyPgColumn,
+  padre: { comercioId: AnyPgColumn; id: AnyPgColumn },
+) =>
+  foreignKey({ name, columns: [t.comercioId, col], foreignColumns: [padre.comercioId, padre.id] })
 
 const noVacio = (column: string) => sql.raw(`length(trim(${column})) > 0`)
 const cuitValido = sql.raw(`cuit is null or cuit ~ '^[0-9]{11}$'`)
@@ -88,6 +132,7 @@ export const comercios = pgTable(
     puntoVenta: integer('punto_venta'),
     ambiente: ambienteArca('ambiente').notNull().default('homologacion'),
     ...sincronizable,
+    ...cambioTx,
   },
   (t) => [
     check('comercios_razon_social_chk', noVacio('razon_social')),
@@ -119,8 +164,11 @@ export const sedes = pgTable(
     /** ARCA web-services (RECE) point of sale of this sede. */
     puntoVenta: integer('punto_venta'),
     ...sincronizable,
+    ...cambioTx,
   },
   (t) => [
+    claveComercio('sedes', t),
+    index('sedes_comercio_cambio_idx').on(t.comercioId, t.cambioTx),
     check('sedes_nombre_chk', noVacio('nombre')),
     check('sedes_codigo_chk', sql.raw(`codigo ~ '^[A-Z0-9]{2,4}$'`)),
     check(
@@ -154,8 +202,12 @@ export const cajas = pgTable(
     ultimoSync: ts('ultimo_sync'),
     versionApp: text('version_app'),
     ...sincronizable,
+    ...cambioTx,
   },
   (t) => [
+    claveComercio('cajas', t),
+    fkComercio('cajas_sede_fk', t, t.sedeId, sedes),
+    index('cajas_comercio_cambio_idx').on(t.comercioId, t.cambioTx),
     check('cajas_nombre_chk', noVacio('nombre')),
     check('cajas_numero_chk', sql.raw(`numero between 1 and 99`)),
     uniqueIndex('cajas_nombre_key')
@@ -191,8 +243,11 @@ export const perfiles = pgTable(
     pinHash: text('pin_hash'),
     activo: boolean('activo').notNull().default(true),
     ...sincronizable,
+    ...cambioTx,
   },
   (t) => [
+    claveComercio('perfiles', t),
+    index('perfiles_comercio_cambio_idx').on(t.comercioId, t.cambioTx),
     check('perfiles_nombre_chk', noVacio('nombre')),
     check(
       'perfiles_email_chk',
@@ -222,12 +277,406 @@ export const perfilSedes = pgTable(
       .notNull()
       .references(() => sedes.id, { onDelete: 'restrict' }),
     ...sincronizable,
+    ...cambioTx,
   },
   (t) => [
+    fkComercio('perfil_sedes_perfil_fk', t, t.perfilId, perfiles),
+    fkComercio('perfil_sedes_sede_fk', t, t.sedeId, sedes),
+    index('perfil_sedes_comercio_cambio_idx').on(t.comercioId, t.cambioTx),
     uniqueIndex('perfil_sedes_key')
       .on(t.perfilId, t.sedeId)
       .where(sql`${t.deletedAt} is null`),
     index('perfil_sedes_comercio_updated_idx').on(t.comercioId, t.updatedAt),
+  ],
+)
+
+// ---------------------------------------------------------------------------
+// Catálogo (F2.2: lo editan las cajas y el panel; gana el cambio más reciente)
+// ---------------------------------------------------------------------------
+
+const comercioId = () =>
+  uuid('comercio_id')
+    .notNull()
+    .references(() => comercios.id, { onDelete: 'restrict' })
+
+export const categorias = pgTable(
+  'categorias',
+  {
+    id: id(),
+    comercioId: comercioId(),
+    nombre: text('nombre').notNull(),
+    ...sincronizable,
+    ...cambioTx,
+  },
+  (t) => [
+    claveComercio('categorias', t),
+    check('categorias_nombre_chk', noVacio('nombre')),
+    uniqueIndex('categorias_nombre_key')
+      .on(t.comercioId, sql`lower(${t.nombre})`)
+      .where(sql`${t.deletedAt} is null`),
+    index('categorias_comercio_cambio_idx').on(t.comercioId, t.cambioTx),
+  ],
+)
+
+export const proveedores = pgTable(
+  'proveedores',
+  {
+    id: id(),
+    comercioId: comercioId(),
+    nombre: text('nombre').notNull(),
+    cuit: text('cuit'),
+    telefono: text('telefono'),
+    email: text('email'),
+    notas: text('notas'),
+    ...sincronizable,
+    ...cambioTx,
+  },
+  (t) => [
+    claveComercio('proveedores', t),
+    check('proveedores_nombre_chk', noVacio('nombre')),
+    uniqueIndex('proveedores_nombre_key')
+      .on(t.comercioId, sql`lower(${t.nombre})`)
+      .where(sql`${t.deletedAt} is null`),
+    index('proveedores_comercio_cambio_idx').on(t.comercioId, t.cambioTx),
+  ],
+)
+
+export const productos = pgTable(
+  'productos',
+  {
+    id: id(),
+    comercioId: comercioId(),
+    nombre: text('nombre').notNull(),
+    categoriaId: uuid('categoria_id'),
+    proveedorId: uuid('proveedor_id'),
+    unidadVenta: unidadVenta('unidad_venta').notNull().default('unidad'),
+    costo: centavos('costo').notNull().default(0),
+    margenBps: integer('margen_bps'),
+    /** Final consumer price (IVA included). */
+    precioVenta: centavos('precio_venta').notNull(),
+    alicuotaIvaBps: integer('alicuota_iva_bps').notNull().default(2100),
+    /** Thousandths. */
+    stockMinimo: integer('stock_minimo').notNull().default(0),
+    controlaStock: boolean('controla_stock').notNull().default(true),
+    activo: boolean('activo').notNull().default(true),
+    creadoPor: uuid('creado_por'),
+    /** Created by an encargado: enabled only in their sede until a dueño/admin reviews it. */
+    revisionPendiente: boolean('revision_pendiente').notNull().default(false),
+    ...sincronizable,
+    ...cambioTx,
+  },
+  (t) => [
+    claveComercio('productos', t),
+    fkComercio('productos_categoria_fk', t, t.categoriaId, categorias),
+    fkComercio('productos_proveedor_fk', t, t.proveedorId, proveedores),
+    fkComercio('productos_creado_por_fk', t, t.creadoPor, perfiles),
+    check('productos_nombre_chk', noVacio('nombre')),
+    check('productos_precio_chk', sql`${t.precioVenta} >= 0 and ${t.costo} >= 0`),
+    index('productos_comercio_cambio_idx').on(t.comercioId, t.cambioTx),
+  ],
+)
+
+/** Per-sede values (disabled, own price, own min stock). No row = general values. */
+export const productoSede = pgTable(
+  'producto_sede',
+  {
+    id: id(),
+    comercioId: comercioId(),
+    productoId: uuid('producto_id').notNull(),
+    sedeId: uuid('sede_id').notNull(),
+    habilitado: boolean('habilitado').notNull().default(true),
+    precioVenta: centavos('precio_venta'),
+    stockMinimo: integer('stock_minimo'),
+    ...sincronizable,
+    ...cambioTx,
+  },
+  (t) => [
+    fkComercio('producto_sede_producto_fk', t, t.productoId, productos),
+    fkComercio('producto_sede_sede_fk', t, t.sedeId, sedes),
+    uniqueIndex('producto_sede_key')
+      .on(t.productoId, t.sedeId)
+      .where(sql`${t.deletedAt} is null`),
+    check(
+      'producto_sede_valores_chk',
+      sql`(${t.precioVenta} is null or ${t.precioVenta} >= 0) and (${t.stockMinimo} is null or ${t.stockMinimo} >= 0)`,
+    ),
+    index('producto_sede_comercio_cambio_idx').on(t.comercioId, t.cambioTx),
+  ],
+)
+
+/** Barcodes: unique per comercio among live rows. */
+export const productoCodigos = pgTable(
+  'producto_codigos',
+  {
+    id: id(),
+    comercioId: comercioId(),
+    productoId: uuid('producto_id').notNull(),
+    codigo: text('codigo').notNull(),
+    ...sincronizable,
+    ...cambioTx,
+  },
+  (t) => [
+    fkComercio('producto_codigos_producto_fk', t, t.productoId, productos),
+    check('producto_codigos_codigo_chk', noVacio('codigo')),
+    uniqueIndex('producto_codigos_codigo_key')
+      .on(t.comercioId, t.codigo)
+      .where(sql`${t.deletedAt} is null`),
+    index('producto_codigos_comercio_cambio_idx').on(t.comercioId, t.cambioTx),
+  ],
+)
+
+/** Append-only. sede_id null = general price. */
+export const historialPrecios = pgTable(
+  'historial_precios',
+  {
+    id: uuid('id').primaryKey(),
+    comercioId: comercioId(),
+    productoId: uuid('producto_id').notNull(),
+    sedeId: uuid('sede_id'),
+    precioAnterior: centavos('precio_anterior'),
+    precioNuevo: centavos('precio_nuevo').notNull(),
+    costoAnterior: centavos('costo_anterior'),
+    costoNuevo: centavos('costo_nuevo'),
+    perfilId: uuid('perfil_id'),
+    motivo: text('motivo'),
+    loteId: uuid('lote_id'),
+    createdAt: ts('created_at').notNull(),
+    ...cambioTx,
+  },
+  (t) => [
+    fkComercio('historial_precios_producto_fk', t, t.productoId, productos),
+    fkComercio('historial_precios_sede_fk', t, t.sedeId, sedes),
+    fkComercio('historial_precios_perfil_fk', t, t.perfilId, perfiles),
+    index('historial_precios_producto_idx').on(t.productoId, t.createdAt),
+    index('historial_precios_comercio_cambio_idx').on(t.comercioId, t.cambioTx),
+  ],
+)
+
+/** Settings with `ambito = comercio` (the caja-only ones never leave the PC). */
+export const config = pgTable(
+  'config',
+  {
+    comercioId: comercioId(),
+    clave: text('clave').notNull(),
+    valor: jsonb('valor').notNull(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+    ...cambioTx,
+  },
+  (t) => [
+    primaryKey({ columns: [t.comercioId, t.clave] }),
+    index('config_comercio_cambio_idx').on(t.comercioId, t.cambioTx),
+  ],
+)
+
+// ---------------------------------------------------------------------------
+// Operación (sube de las cajas; cada fila es de una sede y una caja)
+// ---------------------------------------------------------------------------
+
+/** sede_id and caja_id of an operation row, checked against each other. */
+const deCaja = () => ({
+  comercioId: comercioId(),
+  sedeId: uuid('sede_id').notNull(),
+  cajaId: uuid('caja_id').notNull(),
+})
+
+export const turnos = pgTable(
+  'turnos',
+  {
+    id: uuid('id').primaryKey(),
+    ...deCaja(),
+    numero: integer('numero').notNull(),
+    perfilId: uuid('perfil_id').notNull(),
+    abiertoEn: ts('abierto_en').notNull(),
+    montoSugerido: centavos('monto_sugerido'),
+    montoInicial: centavos('monto_inicial').notNull().default(0),
+    diferenciaApertura: centavos('diferencia_apertura').notNull().default(0),
+    motivoDiferenciaApertura: text('motivo_diferencia_apertura'),
+    estado: estadoTurno('estado').notNull().default('abierto'),
+    cerradoEn: ts('cerrado_en'),
+    perfilCierreId: uuid('perfil_cierre_id'),
+    cierreForzado: boolean('cierre_forzado').notNull().default(false),
+    autorizadoCierrePor: uuid('autorizado_cierre_por'),
+    diferencia: centavos('diferencia'),
+    efectivoDejado: centavos('efectivo_dejado'),
+    ...sincronizable,
+  },
+  (t) => [
+    claveComercio('turnos', t),
+    fkComercio('turnos_sede_fk', t, t.sedeId, sedes),
+    fkComercio('turnos_caja_fk', t, t.cajaId, cajas),
+    fkComercio('turnos_perfil_fk', t, t.perfilId, perfiles),
+    fkComercio('turnos_perfil_cierre_fk', t, t.perfilCierreId, perfiles),
+    fkComercio('turnos_autorizado_fk', t, t.autorizadoCierrePor, perfiles),
+    uniqueIndex('turnos_numero_key').on(t.cajaId, t.numero),
+    index('turnos_comercio_sede_idx').on(t.comercioId, t.sedeId, t.abiertoEn.desc()),
+  ],
+)
+
+/** Closing count per payment method (insert-only). */
+export const arqueosCaja = pgTable(
+  'arqueos_caja',
+  {
+    id: uuid('id').primaryKey(),
+    comercioId: comercioId(),
+    turnoId: uuid('turno_id').notNull(),
+    medio: medioPago('medio').notNull(),
+    calculado: centavos('calculado').notNull(),
+    declarado: centavos('declarado').notNull(),
+    contado: boolean('contado').notNull().default(true),
+    createdAt: ts('created_at').notNull(),
+  },
+  (t) => [
+    fkComercio('arqueos_caja_turno_fk', t, t.turnoId, turnos),
+    uniqueIndex('arqueos_caja_turno_medio_key').on(t.turnoId, t.medio),
+  ],
+)
+
+/** Cash withdrawals / deposits (append-only). */
+export const movimientosCaja = pgTable(
+  'movimientos_caja',
+  {
+    id: uuid('id').primaryKey(),
+    ...deCaja(),
+    turnoId: uuid('turno_id').notNull(),
+    tipo: tipoMovimientoCaja('tipo').notNull(),
+    monto: centavos('monto').notNull(),
+    motivo: text('motivo').notNull(),
+    perfilId: uuid('perfil_id').notNull(),
+    autorizadoPor: uuid('autorizado_por'),
+    createdAt: ts('created_at').notNull(),
+  },
+  (t) => [
+    fkComercio('movimientos_caja_sede_fk', t, t.sedeId, sedes),
+    fkComercio('movimientos_caja_caja_fk', t, t.cajaId, cajas),
+    fkComercio('movimientos_caja_turno_fk', t, t.turnoId, turnos),
+    fkComercio('movimientos_caja_perfil_fk', t, t.perfilId, perfiles),
+    fkComercio('movimientos_caja_autorizado_fk', t, t.autorizadoPor, perfiles),
+    check('movimientos_caja_monto_chk', sql`${t.monto} > 0`),
+    index('movimientos_caja_turno_idx').on(t.turnoId),
+  ],
+)
+
+export const ventas = pgTable(
+  'ventas',
+  {
+    id: uuid('id').primaryKey(),
+    ...deCaja(),
+    turnoId: uuid('turno_id').notNull(),
+    perfilId: uuid('perfil_id').notNull(),
+    /** Internal sequential number per caja. */
+    numero: integer('numero').notNull(),
+    fecha: ts('fecha').notNull(),
+    subtotal: centavos('subtotal').notNull(),
+    descuento: centavos('descuento').notNull().default(0),
+    total: centavos('total').notNull(),
+    estado: estadoVenta('estado').notNull().default('completada'),
+    tipoComprobante: integer('tipo_comprobante'),
+    puntoVenta: integer('punto_venta'),
+    numeroComprobante: bigint('numero_comprobante', { mode: 'number' }),
+    cae: text('cae'),
+    caeVencimiento: date('cae_vencimiento', { mode: 'string' }),
+    estadoFiscal: estadoFiscal('estado_fiscal').notNull().default('no_fiscal'),
+    observacionesFiscales: text('observaciones_fiscales'),
+    intentosFiscales: integer('intentos_fiscales').notNull().default(0),
+    clienteDocTipo: integer('cliente_doc_tipo'),
+    clienteDocNro: text('cliente_doc_nro'),
+    ...sincronizable,
+  },
+  (t) => [
+    claveComercio('ventas', t),
+    fkComercio('ventas_sede_fk', t, t.sedeId, sedes),
+    fkComercio('ventas_caja_fk', t, t.cajaId, cajas),
+    fkComercio('ventas_turno_fk', t, t.turnoId, turnos),
+    fkComercio('ventas_perfil_fk', t, t.perfilId, perfiles),
+    check('ventas_total_chk', sql`${t.total} = ${t.subtotal} - ${t.descuento}`),
+    uniqueIndex('ventas_numero_key').on(t.cajaId, t.numero),
+    index('ventas_comercio_fecha_idx').on(t.comercioId, t.fecha.desc()),
+    index('ventas_sede_fecha_idx').on(t.comercioId, t.sedeId, t.fecha.desc()),
+    index('ventas_turno_idx').on(t.turnoId),
+  ],
+)
+
+export const ventaItems = pgTable(
+  'venta_items',
+  {
+    id: uuid('id').primaryKey(),
+    comercioId: comercioId(),
+    ventaId: uuid('venta_id').notNull(),
+    productoId: uuid('producto_id'),
+    descripcion: text('descripcion').notNull(),
+    /** Thousandths. */
+    cantidad: integer('cantidad').notNull(),
+    unidadVenta: unidadVenta('unidad_venta').notNull(),
+    precioUnitario: centavos('precio_unitario').notNull(),
+    precioOriginal: centavos('precio_original'),
+    alicuotaIvaBps: integer('alicuota_iva_bps').notNull(),
+    descuento: centavos('descuento').notNull().default(0),
+    subtotal: centavos('subtotal').notNull(),
+    orden: integer('orden').notNull(),
+    createdAt: ts('created_at').notNull(),
+  },
+  (t) => [
+    fkComercio('venta_items_venta_fk', t, t.ventaId, ventas),
+    fkComercio('venta_items_producto_fk', t, t.productoId, productos),
+    check('venta_items_cantidad_chk', sql`${t.cantidad} > 0`),
+    index('venta_items_venta_idx').on(t.ventaId),
+    index('venta_items_producto_idx').on(t.productoId),
+  ],
+)
+
+export const ventaPagos = pgTable(
+  'venta_pagos',
+  {
+    id: uuid('id').primaryKey(),
+    comercioId: comercioId(),
+    ventaId: uuid('venta_id').notNull(),
+    medio: medioPago('medio').notNull(),
+    monto: centavos('monto').notNull(),
+    vuelto: centavos('vuelto').notNull().default(0),
+    createdAt: ts('created_at').notNull(),
+  },
+  (t) => [
+    fkComercio('venta_pagos_venta_fk', t, t.ventaId, ventas),
+    check('venta_pagos_monto_chk', sql`${t.monto} > 0 and ${t.vuelto} >= 0`),
+    index('venta_pagos_venta_idx').on(t.ventaId),
+  ],
+)
+
+/** Append-only: stock per sede = SUM(cantidad). Pulled by the other cajas of the sede. */
+export const movimientosStock = pgTable(
+  'movimientos_stock',
+  {
+    id: uuid('id').primaryKey(),
+    comercioId: comercioId(),
+    productoId: uuid('producto_id').notNull(),
+    sedeId: uuid('sede_id').notNull(),
+    tipo: tipoMovimientoStock('tipo').notNull(),
+    /** Thousandths, signed. */
+    cantidad: integer('cantidad').notNull(),
+    costoUnitario: centavos('costo_unitario'),
+    motivo: text('motivo'),
+    ventaId: uuid('venta_id'),
+    /** FK when compras sync (S). */
+    compraId: uuid('compra_id'),
+    perfilId: uuid('perfil_id'),
+    /** Null when it doesn't come from a caja (panel). */
+    cajaId: uuid('caja_id'),
+    createdAt: ts('created_at').notNull(),
+    ...cambioTx,
+  },
+  (t) => [
+    fkComercio('movimientos_stock_producto_fk', t, t.productoId, productos),
+    fkComercio('movimientos_stock_sede_fk', t, t.sedeId, sedes),
+    fkComercio('movimientos_stock_venta_fk', t, t.ventaId, ventas),
+    fkComercio('movimientos_stock_perfil_fk', t, t.perfilId, perfiles),
+    fkComercio('movimientos_stock_caja_fk', t, t.cajaId, cajas),
+    check('movimientos_stock_cantidad_chk', sql`${t.cantidad} <> 0`),
+    check(
+      'movimientos_stock_motivo_chk',
+      sql`${t.tipo} not in ('ajuste', 'merma') or length(trim(coalesce(${t.motivo}, ''))) > 0`,
+    ),
+    index('movimientos_stock_sede_cambio_idx').on(t.comercioId, t.sedeId, t.cambioTx),
+    index('movimientos_stock_producto_idx').on(t.comercioId, t.sedeId, t.productoId),
   ],
 )
 
@@ -329,7 +778,6 @@ export const eventosSeguridad = pgTable(
     perfilId: uuid('perfil_id').references(() => perfiles.id, { onDelete: 'set null' }),
     /** Encargado/dueño/admin who authorized with their PIN. */
     autorizadoPor: uuid('autorizado_por').references(() => perfiles.id, { onDelete: 'set null' }),
-    /** FK added with the turnos tables (F2.2). */
     turnoId: uuid('turno_id'),
     tipo: tipoEventoSeguridad('tipo').notNull(),
     detalle: jsonb('detalle').notNull().default({}),
@@ -339,6 +787,7 @@ export const eventosSeguridad = pgTable(
     createdAt: ts('created_at').notNull().defaultNow(),
   },
   (t) => [
+    fkComercio('eventos_seguridad_turno_fk', t, t.turnoId, turnos),
     index('eventos_seguridad_comercio_idx').on(t.comercioId, t.ocurridoEn.desc()),
     index('eventos_seguridad_sede_idx').on(t.comercioId, t.sedeId, t.ocurridoEn.desc()),
     index('eventos_seguridad_caja_idx').on(t.cajaId, t.ocurridoEn.desc()),

@@ -44,8 +44,11 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 - Probado: 3 tests de vinculación con PGlite, 3 de la descarga en SQLite, 3 de Rust; E2E del servidor con curl como caja (login, MFA, vincular, `/api/caja/yo`, el token de la caja no sirve como sesión, `caja_ocupada`, reemplazo revoca el token viejo) y la descarga real aplicada en SQLite. **No probado en la app real** (el usuario lo prueba en Ubuntu).
 - **Pendiente para F2.2:** la base local de desarrollo (creada con el asistente) no se puede vincular; los productos todavía no bajan del servidor.
 
+**F2.2a hecho (21/12, solo servidor):** tablas de catálogo y operación en Postgres (migraciones `0005_sync` y `0006_sync_triggers`), claves compuestas `(comercio_id, id)` para que nada apunte a otro comercio, `POST /api/sync/push` (por fila: valida, chequea comercio/sede/caja del token, upsert idempotente; en catálogo, usuarios, sedes, config, turnos y ventas **gana el cambio más reciente** por `updated_at`; un usuario del panel no cambia de rol ni se da de baja desde la caja) y `GET /api/sync/pull` (cursor por id de transacción, `cambio_tx`: no se pierde una fila confirmada tarde; paginado de a 500; usuarios con PIN sin email; stock de las otras cajas de la sede). `dispositivos_caja.ultimo_uso_en` = última sincronización. Decisiones del usuario (21/12): 1A (la caja envía catálogo, gana el más reciente) y 2A (las bases del asistente no se suben: se arranca de cero).
+
 **Próximo paso exacto:**
 
+0. **F2.2b:** motor de sincronización en la caja (push del outbox leyendo la fila actual, pull periódico, aplicar sin pisar cambios locales pendientes).
 1. **Usuario:** desplegar en el VPS (`./deploy/deploy.sh`) y probar la 0.4.0 en Ubuntu con la base local vacía (respaldar `~/.local/share/ar.kiosco.pos`).
 2. **F2.2:** sincronización (push del outbox, pull periódico, catálogo y precios por sede).
 3. **Usuario:** terminar los backups a Drive (`rclone config reconnect drive:` → `backup-db.sh` a mano → `crontab`).
