@@ -59,8 +59,8 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 1. **S (stock):** compras, ajustes y mermas, con su sincronización. Presentar el plan y esperar el OK.
 2. **Usuario:** probar la sincronización con dos PCs (el producto y el stock de una aparecen en la otra).
-3. **Usuario:** terminar los backups a Drive (`rclone config reconnect drive:` → `backup-db.sh` a mano → `crontab`).
-4. **Probar la 0.3.3** (incluye la 0.3.2): con datos fiscales en la sede, el ticket y el Z llevan arriba, en grande, la **razón social de la sede** (sin repetirla abajo); sin datos fiscales, la del comercio. La condición frente al IVA sale de la sede (Monotributo o Responsable inscripto). Decisión del usuario del 21/12 (opción a).
+3. **Probar el encabezado del ticket** (cambio de la 0.3.3, ya incluido en la 0.5.0): con datos fiscales en la sede, el ticket y el Z llevan arriba, en grande, la **razón social de la sede** (sin repetirla abajo); sin datos fiscales, la del comercio. La condición frente al IVA sale de la sede (Monotributo o Responsable inscripto). Decisión del usuario del 21/12 (opción a).
+4. **Usuario, al final del desarrollo** (decisión del 21/12): terminar los backups a Drive (`rclone config reconnect drive:` → `backup-db.sh` a mano → `crontab`).
 
 ## Estado anterior (19/12/2026, macOS + Ubuntu)
 
