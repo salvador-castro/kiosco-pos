@@ -59,14 +59,13 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 - **Sin internet la app quedaba en blanco** (caja, producto, sugerencias y login): React Query pausa consultas y escrituras cuando el SO dice "sin conexión" (`networkMode: 'online'` por defecto), y acá todo lee la base local. Ahora `networkMode: 'always'` (`src/lib/query-client.ts`, con test). Venía de la Fase 1: nunca se había probado sin red.
 - **Una PC que reemplaza a otra no bajaba el stock de su propia caja** (el pull salteaba los movimientos de la caja que pide). Ahora baja todos los de la sede; la caja los inserta con do-nothing, así que no se cuentan dos veces. Test de punta a punta nuevo.
-- Prueba del usuario con dos PCs: producto, stock, conflicto de precio y panel OK; sin conexión falló por el primer bug. **Falta reprobar con la 0.5.1:** sin internet (vender, buscar, abrir un producto, cerrar sesión y volver a entrar) y desplegar el servidor.
+- Prueba del usuario con dos PCs: producto, stock, conflicto de precio y panel OK; sin conexión falló por el primer bug. ✅ **0.5.1 probada por el usuario** (22/12, dos PCs Ubuntu, servidor desplegado): sin internet busca, vende, abre productos y vuelve a entrar con PIN; al reconectar sincroniza.
 
 **Próximo paso exacto:**
 
-1. **Usuario:** desplegar en el VPS (`./deploy/deploy.sh`, sin migraciones nuevas) y probar la **0.5.1** sin internet en las dos PCs.
-2. **S (stock):** compras, ajustes y mermas, con su sincronización. Presentar el plan y esperar el OK.
-3. **Probar el encabezado del ticket** (cambio de la 0.3.3, ya incluido en la 0.5.0): con datos fiscales en la sede, el ticket y el Z llevan arriba, en grande, la **razón social de la sede** (sin repetirla abajo); sin datos fiscales, la del comercio. La condición frente al IVA sale de la sede (Monotributo o Responsable inscripto). Decisión del usuario del 21/12 (opción a).
-4. **Usuario, al final del desarrollo** (decisión del 21/12): terminar los backups a Drive (`rclone config reconnect drive:` → `backup-db.sh` a mano → `crontab`).
+1. **S (stock):** compras, ajustes y mermas, con su sincronización. Presentar el plan y esperar el OK.
+2. **Probar el encabezado del ticket** (cambio de la 0.3.3, ya incluido en la 0.5.0): con datos fiscales en la sede, el ticket y el Z llevan arriba, en grande, la **razón social de la sede** (sin repetirla abajo); sin datos fiscales, la del comercio. La condición frente al IVA sale de la sede (Monotributo o Responsable inscripto). Decisión del usuario del 21/12 (opción a).
+3. **Usuario, al final del desarrollo** (decisión del 21/12): terminar los backups a Drive (`rclone config reconnect drive:` → `backup-db.sh` a mano → `crontab`).
 
 ## Estado anterior (19/12/2026, macOS + Ubuntu)
 
