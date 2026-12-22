@@ -228,6 +228,7 @@ Generá las migraciones con Drizzle (`apps/web/db/migrations`), con índices (c�
   - Consumidor final sin identificar, salvo que el monto supere el tope vigente de ARCA (dejarlo configurable).
 - **Idempotencia:** si la venta ya tiene CAE, devolverlo sin volver a facturar. Ante timeout o error, consultar con `FECompConsultar` antes de reintentar, para no saltear ni duplicar numeración.
 - **Cola de pendientes:** las ventas offline quedan en `estado_fiscal = 'pendiente'` y se facturan al reconectar, en orden cronológico. Dejar preparado (pero no implementado) el régimen **CAEA** para contingencia.
+- **Impresión de las facturas que salieron después** (pedido del usuario, 22/12): cuando vuelve internet y se autorizan las pendientes, la caja pregunta "¿Imprimir las N facturas que no salieron?" (Sí / No; las que no se imprimen quedan para reimprimir desde el historial). Si hay otro proceso en curso (un cobro, un diálogo abierto, el cierre de turno), la pregunta espera a que la caja quede libre.
 - Ambiente por comercio: homologación (`wsaahomo` / `wswhomo`) o producción. **Todo el desarrollo y los tests se hacen en homologación.**
 - Para el SOAP: cliente propio liviano (`fetch` + XML con `fast-xml-parser`). No depender de SDKs pagos.
 
