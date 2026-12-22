@@ -352,7 +352,7 @@ describe('push: operación de la caja', () => {
 })
 
 describe('pull', () => {
-  it('baja catálogo, usuarios (sin email) y el stock de las otras cajas de la sede', async () => {
+  it('baja catálogo, usuarios (sin email) y el stock de la sede', async () => {
     const { todo } = await pullTodo(cajaB)
     expect(todo.comercios).toHaveLength(1)
     expect(todo.sedes).toHaveLength(2)
@@ -365,8 +365,8 @@ describe('pull', () => {
       expect.objectContaining({ clave: 'descuento_tope_bps', ambito: 'comercio', valor: 500 }),
     ])
     expect(todo.movimientos_stock).toHaveLength(1)
-    // Caja A already has its own movement; Campus doesn't see Medrano's stock.
-    expect((await pullTodo(cajaA)).todo.movimientos_stock).toBeUndefined()
+    // Caja A gets its own movement too (a replaced PC starts empty); Campus doesn't see Medrano.
+    expect((await pullTodo(cajaA)).todo.movimientos_stock).toHaveLength(1)
     expect((await pullTodo(cajaC)).todo.movimientos_stock).toBeUndefined()
     expect((await pullTodo(ajena)).todo.productos).toBeUndefined()
   })

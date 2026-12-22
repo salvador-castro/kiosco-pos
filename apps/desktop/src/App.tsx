@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { ThemeProvider } from 'next-themes'
 import { createHashRouter, Navigate, RouterProvider } from 'react-router'
 import { Toaster } from '@/components/ui/sonner'
@@ -19,10 +19,9 @@ import { SesionLayout } from '@/features/sesion/sesion-layout'
 import { UsuariosPage } from '@/features/usuarios/usuarios-page'
 import { SetupPage } from '@/features/setup/setup-page'
 import { VincularPage } from '@/features/vincular/vincular-page'
+import { crearQueryClient } from '@/lib/query-client'
 
-const queryClient = new QueryClient({
-  defaultOptions: { queries: { refetchOnWindowFocus: false, retry: false } },
-})
+const queryClient = crearQueryClient()
 
 // Hash history: Tauri serves a static bundle, and a reload must land on a valid file.
 const router = createHashRouter([

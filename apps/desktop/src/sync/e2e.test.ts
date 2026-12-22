@@ -44,6 +44,8 @@ interface Caja {
 }
 let A: Caja
 let B: Caja
+let dispB: Dispositivo
+let adminId = ''
 
 const ALFAJOR: ProductoInput = {
   nombre: 'Alfajor',
@@ -119,8 +121,10 @@ beforeAll(async () => {
   })
   const [k1, k2] = k
   if (!k1 || !k2) throw new Error('sin cajas')
+  adminId = admin.id
+  dispB = disp(k2.id)
   A = await caja(disp(k1.id), admin.id)
-  B = await caja(disp(k2.id), admin.id)
+  B = await caja(dispB, admin.id)
 }, 30_000)
 
 describe('sincronización de punta a punta', () => {
@@ -196,5 +200,15 @@ describe('sincronización de punta a punta', () => {
   it('sin cambios, una vuelta no trae nada', async () => {
     const r = await sincronizar(A.db, A.transporte)
     expect(r).toMatchObject({ enviados: 0, recibidos: 0 })
+  })
+
+  it('una PC que reemplaza a otra arranca vacía y baja también el stock de su caja', async () => {
+    // B's sale (its own caja) must count on the new PC too.
+    const nueva = await caja(dispB, adminId)
+    const r = await sincronizar(nueva.db, nueva.transporte)
+    expect(r.erroresPull).toEqual([])
+    expect((await stockDe(nueva.db, nueva.actor.sedeId, [alfajor])).get(alfajor)).toBe(9_000)
+    // And the caja that already had its movements doesn't count them twice.
+    expect((await stockDe(A.db, A.actor.sedeId, [alfajor])).get(alfajor)).toBe(9_000)
   })
 })

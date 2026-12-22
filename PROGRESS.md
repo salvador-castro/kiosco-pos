@@ -44,7 +44,7 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 - Probado: 3 tests de vinculación con PGlite, 3 de la descarga en SQLite, 3 de Rust; E2E del servidor con curl como caja (login, MFA, vincular, `/api/caja/yo`, el token de la caja no sirve como sesión, `caja_ocupada`, reemplazo revoca el token viejo) y la descarga real aplicada en SQLite. **No probado en la app real** (el usuario lo prueba en Ubuntu).
 - **Pendiente para F2.2:** la base local de desarrollo (creada con el asistente) no se puede vincular; los productos todavía no bajan del servidor.
 
-**F2.2a hecho (21/12, solo servidor):** tablas de catálogo y operación en Postgres (migraciones `0005_sync` y `0006_sync_triggers`), claves compuestas `(comercio_id, id)` para que nada apunte a otro comercio, `POST /api/sync/push` (por fila: valida, chequea comercio/sede/caja del token, upsert idempotente; en catálogo, usuarios, sedes, config, turnos y ventas **gana el cambio más reciente** por `updated_at`; un usuario del panel no cambia de rol ni se da de baja desde la caja) y `GET /api/sync/pull` (cursor por id de transacción, `cambio_tx`: no se pierde una fila confirmada tarde; paginado de a 500; usuarios con PIN sin email; stock de las otras cajas de la sede). `dispositivos_caja.ultimo_uso_en` = última sincronización. Decisiones del usuario (21/12): 1A (la caja envía catálogo, gana el más reciente) y 2A (las bases del asistente no se suben: se arranca de cero).
+**F2.2a hecho (21/12, solo servidor):** tablas de catálogo y operación en Postgres (migraciones `0005_sync` y `0006_sync_triggers`), claves compuestas `(comercio_id, id)` para que nada apunte a otro comercio, `POST /api/sync/push` (por fila: valida, chequea comercio/sede/caja del token, upsert idempotente; en catálogo, usuarios, sedes, config, turnos y ventas **gana el cambio más reciente** por `updated_at`; un usuario del panel no cambia de rol ni se da de baja desde la caja) y `GET /api/sync/pull` (cursor por id de transacción, `cambio_tx`: no se pierde una fila confirmada tarde; paginado de a 500; usuarios con PIN sin email; stock de la sede, también el de la propia caja). `dispositivos_caja.ultimo_uso_en` = última sincronización. Decisiones del usuario (21/12): 1A (la caja envía catálogo, gana el más reciente) y 2A (las bases del asistente no se suben: se arranca de cero).
 
 **F2.2b y F2.2c hechos (21/12, versión a probar: 0.5.0):**
 
@@ -55,10 +55,16 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 - Probado: test de punta a punta con dos cajas reales (SQLite) contra el servidor real (PGlite) por JSON (producto de A a B con stock, venta en B que baja el stock en A, edición simultánea donde gana el más reciente en las dos, vuelta sin cambios), tests de la cola y de aplicar, y prueba HTTP contra `next dev` + Postgres. ✅ **Probado por el usuario en la app real** (21/12, Ubuntu, 0.5.0 contra el VPS desplegado): vincular, producto, venta, pie "Sincronizado" y "sincronizó hace…" en el panel.
 - Pendiente: pantalla de detalle de errores de sincronización para el admin; compras (S) todavía no sincronizan.
 
+**Fix 0.5.1 (22/12), encontrado en la prueba con dos PCs (notebook + PC de la oficina, CAMPUS):**
+
+- **Sin internet la app quedaba en blanco** (caja, producto, sugerencias y login): React Query pausa consultas y escrituras cuando el SO dice "sin conexión" (`networkMode: 'online'` por defecto), y acá todo lee la base local. Ahora `networkMode: 'always'` (`src/lib/query-client.ts`, con test). Venía de la Fase 1: nunca se había probado sin red.
+- **Una PC que reemplaza a otra no bajaba el stock de su propia caja** (el pull salteaba los movimientos de la caja que pide). Ahora baja todos los de la sede; la caja los inserta con do-nothing, así que no se cuentan dos veces. Test de punta a punta nuevo.
+- Prueba del usuario con dos PCs: producto, stock, conflicto de precio y panel OK; sin conexión falló por el primer bug. **Falta reprobar con la 0.5.1:** sin internet (vender, buscar, abrir un producto, cerrar sesión y volver a entrar) y desplegar el servidor.
+
 **Próximo paso exacto:**
 
-1. **S (stock):** compras, ajustes y mermas, con su sincronización. Presentar el plan y esperar el OK.
-2. **Usuario:** probar la sincronización con dos PCs (el producto y el stock de una aparecen en la otra).
+1. **Usuario:** desplegar en el VPS (`./deploy/deploy.sh`, sin migraciones nuevas) y probar la **0.5.1** sin internet en las dos PCs.
+2. **S (stock):** compras, ajustes y mermas, con su sincronización. Presentar el plan y esperar el OK.
 3. **Probar el encabezado del ticket** (cambio de la 0.3.3, ya incluido en la 0.5.0): con datos fiscales en la sede, el ticket y el Z llevan arriba, en grande, la **razón social de la sede** (sin repetirla abajo); sin datos fiscales, la del comercio. La condición frente al IVA sale de la sede (Monotributo o Responsable inscripto). Decisión del usuario del 21/12 (opción a).
 4. **Usuario, al final del desarrollo** (decisión del 21/12): terminar los backups a Drive (`rclone config reconnect drive:` → `backup-db.sh` a mano → `crontab`).
 

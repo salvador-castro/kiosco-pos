@@ -66,14 +66,9 @@ type Fila = Record<string, unknown>
 function filtro(tabla: TablaPull, cols: Record<string, PgColumn>, caja: Dispositivo): SQL {
   if (tabla === 'comercios') return eq(cols.id!, caja.comercioId)
   const base = eq(cols.comercioId!, caja.comercioId)
-  // Stock of this sede made by the other cajas (its own it already has).
-  if (tabla === 'movimientos_stock') {
-    return and(
-      base,
-      eq(cols.sedeId!, caja.sedeId),
-      sql`${cols.cajaId} is distinct from ${caja.cajaId}`,
-    )!
-  }
+  // All stock of this sede, this caja's included: a replaced PC starts from an empty base
+  // (the caja inserts movements with do-nothing, so the ones it has are kept).
+  if (tabla === 'movimientos_stock') return and(base, eq(cols.sedeId!, caja.sedeId))!
   return base
 }
 

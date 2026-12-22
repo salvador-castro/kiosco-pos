@@ -642,7 +642,7 @@ export const ventaPagos = pgTable(
   ],
 )
 
-/** Append-only: stock per sede = SUM(cantidad). Pulled by the other cajas of the sede. */
+/** Append-only: stock per sede = SUM(cantidad). Pulled by every caja of the sede. */
 export const movimientosStock = pgTable(
   'movimientos_stock',
   {
