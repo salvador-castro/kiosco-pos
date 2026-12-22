@@ -11,6 +11,7 @@ export * from './roles'
 export * from './sedes'
 export * from './turnos'
 export * from './usuarios'
+export * from './vales'
 export * from './venta'
 
 export const APP_NAME = 'Kiosco POS'

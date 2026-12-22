@@ -13,6 +13,7 @@ import { ventaParaTicket } from '@/db/repos/ventas'
 import type { Actor } from '@/db/repos/comun'
 import { mensajeError } from '@/lib/errores'
 import { aEscPos, armarTicket, aTexto, bytesAbrirCajon, type Linea } from './ticket'
+import { armarComprobanteCobroVale, armarVale, type CobroValeImpresion } from './vale'
 import {
   armarComprobanteMovimiento,
   armarZDiario,
@@ -186,4 +187,16 @@ export const imprimirMovimiento = (cajaId: string, m: MovimientoImpresion) =>
       }),
     m.tipo === 'retiro' ? 'Retiro de efectivo' : 'Ingreso de efectivo',
     { abrirCajon: true },
+  )
+
+/** The vale to sign, from its sale (always printed: the kiosk keeps the signed paper). */
+export const imprimirVale = (ventaId: string) =>
+  imprimirLineas(async (ancho) => armarVale(await ventaParaTicket(db, ventaId), { ancho }), 'Vale')
+
+/** Receipt of a vale payment; opens the drawer when it was paid in cash. */
+export const imprimirCobroVale = (cajaId: string, c: CobroValeImpresion) =>
+  imprimirLineas(
+    async (ancho) => armarComprobanteCobroVale(c, await cabeceraImpresion(db, cajaId), { ancho }),
+    `Pago de vale ${c.numero}`,
+    { abrirCajon: c.medio === 'efectivo' },
   )

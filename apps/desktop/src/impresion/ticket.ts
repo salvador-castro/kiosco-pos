@@ -149,6 +149,28 @@ export function lineasEmisor(
   return out
 }
 
+/** Items ("qty x price ... subtotal"), discount and the big TOTAL (ticket and vale). */
+export function lineasItemsYTotal(v: VentaTicket, ancho: number): Linea[] {
+  const out: Linea[] = []
+  for (const i of v.items) {
+    for (const l of envolver(i.descripcion, ancho)) out.push(texto(l))
+    const detalle =
+      i.unidadVenta === 'kg'
+        ? `  ${formatCantidad(i.cantidad, 'kg')} x ${pesos(i.precioUnitario)}/kg`
+        : `  ${formatCantidad(i.cantidad, 'unidad')} x ${pesos(i.precioUnitario)}`
+    for (const l of columnas(detalle, pesos(i.subtotal), ancho)) out.push(texto(l))
+  }
+  out.push({ tipo: 'separador' })
+  if (v.venta.descuento > 0) {
+    for (const l of columnas('Subtotal', pesos(v.venta.subtotal), ancho)) out.push(texto(l))
+    for (const l of columnas('Descuento', `-${pesos(v.venta.descuento)}`, ancho)) out.push(texto(l))
+  }
+  for (const l of columnas('TOTAL', pesos(v.venta.total), Math.floor(ancho / 2))) {
+    out.push(texto(l, 'izq', { grande: true, negrita: true }))
+  }
+  return out
+}
+
 export function armarTicket(v: VentaTicket, o: OpcionesTicket): Linea[] {
   const { ancho } = o
   const mitad = Math.floor(ancho / 2)
@@ -179,25 +201,7 @@ export function armarTicket(v: VentaTicket, o: OpcionesTicket): Linea[] {
   for (const l of envolver(`${v.caja.nombre} · Atendió: ${v.cajero}`, ancho)) out.push(texto(l))
   out.push({ tipo: 'separador' })
 
-  // Items: description, then "qty x price ... subtotal"
-  for (const i of v.items) {
-    for (const l of envolver(i.descripcion, ancho)) out.push(texto(l))
-    const detalle =
-      i.unidadVenta === 'kg'
-        ? `  ${formatCantidad(i.cantidad, 'kg')} x ${pesos(i.precioUnitario)}/kg`
-        : `  ${formatCantidad(i.cantidad, 'unidad')} x ${pesos(i.precioUnitario)}`
-    for (const l of columnas(detalle, pesos(i.subtotal), ancho)) out.push(texto(l))
-  }
-  out.push({ tipo: 'separador' })
-
-  // Totals
-  if (v.venta.descuento > 0) {
-    for (const l of columnas('Subtotal', pesos(v.venta.subtotal), ancho)) out.push(texto(l))
-    for (const l of columnas('Descuento', `-${pesos(v.venta.descuento)}`, ancho)) out.push(texto(l))
-  }
-  for (const l of columnas('TOTAL', pesos(v.venta.total), mitad)) {
-    out.push(texto(l, 'izq', { grande: true, negrita: true }))
-  }
+  out.push(...lineasItemsYTotal(v, ancho))
   out.push({ tipo: 'blanco' })
 
   // Payments

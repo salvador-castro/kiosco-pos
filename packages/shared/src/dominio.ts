@@ -3,8 +3,28 @@
 export const CONDICIONES_IVA = ['monotributo', 'responsable_inscripto'] as const
 export type CondicionIva = (typeof CONDICIONES_IVA)[number]
 
-export const MEDIOS_PAGO = ['efectivo', 'debito', 'credito', 'qr_mp', 'transferencia'] as const
+/**
+ * `vale`: the customer signs an IOU and pays later (it's still a sale; see vales.ts).
+ * `credito` stays for the data already stored, but the caja no longer offers it.
+ */
+export const MEDIOS_PAGO = [
+  'efectivo',
+  'debito',
+  'credito',
+  'qr_mp',
+  'transferencia',
+  'vale',
+] as const
 export type MedioPago = (typeof MEDIOS_PAGO)[number]
+
+/** Medios offered when charging a sale (no credit card in the kiosk, 22/12). */
+export const MEDIOS_COBRO_VENTA = [
+  'efectivo',
+  'debito',
+  'qr_mp',
+  'transferencia',
+  'vale',
+] as const satisfies readonly MedioPago[]
 
 export const MEDIO_PAGO_LABEL: Record<MedioPago, string> = {
   efectivo: 'Efectivo',
@@ -12,6 +32,7 @@ export const MEDIO_PAGO_LABEL: Record<MedioPago, string> = {
   credito: 'Crédito',
   qr_mp: 'QR Mercado Pago',
   transferencia: 'Transferencia',
+  vale: 'Vale',
 }
 
 export const TIPOS_MOVIMIENTO_STOCK = ['compra', 'venta', 'ajuste', 'anulacion', 'merma'] as const

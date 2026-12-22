@@ -1,7 +1,7 @@
 import {
   formatARS,
   MEDIO_PAGO_LABEL,
-  MEDIOS_PAGO,
+  MEDIOS_COBRO_VENTA,
   parsePesos,
   resolverPagos,
   type MedioPago,
@@ -21,12 +21,12 @@ import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 
 /** Letter shortcuts (the amount input is numeric, so letters never collide). */
-const TECLA_MEDIO: Record<MedioPago, string> = {
+const TECLA_MEDIO: Record<(typeof MEDIOS_COBRO_VENTA)[number], string> = {
   efectivo: 'E',
   debito: 'D',
-  credito: 'C',
   qr_mp: 'Q',
   transferencia: 'T',
+  vale: 'V',
 }
 
 /**
@@ -96,7 +96,7 @@ export function CobroDialog({
         </div>
 
         <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="Medio de pago">
-          {MEDIOS_PAGO.map((m) => (
+          {MEDIOS_COBRO_VENTA.map((m) => (
             <Button
               key={m}
               type="button"
@@ -123,7 +123,7 @@ export function CobroDialog({
           onChange={(e) => {
             // Letters pick the method; only amount characters are kept.
             const letra = e.target.value.slice(-1).toUpperCase()
-            const m = MEDIOS_PAGO.find((x) => TECLA_MEDIO[x] === letra)
+            const m = MEDIOS_COBRO_VENTA.find((x) => TECLA_MEDIO[x] === letra)
             if (m) return setMedio(m)
             setTexto(e.target.value.replace(/[^\d.,$\s]/g, ''))
             setError(null)

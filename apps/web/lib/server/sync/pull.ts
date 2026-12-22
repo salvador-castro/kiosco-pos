@@ -34,6 +34,8 @@ const PG: Record<TablaPull, PgTable> = {
   historial_precios: s.historialPrecios,
   config: s.config,
   movimientos_stock: s.movimientosStock,
+  vales: s.vales,
+  cobros_vale: s.cobrosVale,
 }
 
 /** Server-only columns that never reach a caja. */

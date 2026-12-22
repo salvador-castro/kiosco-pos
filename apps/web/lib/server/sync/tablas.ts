@@ -351,6 +351,37 @@ export const TABLAS_PUSH: Record<string, TablaPush> = {
       created_at: fecha,
     }),
   },
+  vales: {
+    pg: s.vales,
+    modo: 'insertar',
+    alcance: 'caja',
+    campos: z.object({
+      id: uuid,
+      venta_id: uuid,
+      numero: texto(40),
+      sede_id: uuid,
+      caja_id: uuid,
+      perfil_id: uuid,
+      monto: centavos.positive(),
+      created_at: fecha,
+    }),
+  },
+  cobros_vale: {
+    pg: s.cobrosVale,
+    modo: 'insertar',
+    alcance: 'caja',
+    campos: z.object({
+      id: uuid,
+      vale_id: uuid,
+      sede_id: uuid,
+      caja_id: uuid,
+      turno_id: uuid,
+      perfil_id: uuid,
+      medio: z.enum(MEDIOS_PAGO).exclude(['vale']),
+      monto: centavos.positive(),
+      created_at: fecha,
+    }),
+  },
   eventos_seguridad: {
     pg: s.eventosSeguridad,
     modo: 'insertar',
@@ -387,5 +418,7 @@ export const TABLAS_PULL = [
   'historial_precios',
   'config',
   'movimientos_stock',
+  'vales',
+  'cobros_vale',
 ] as const
 export type TablaPull = (typeof TABLAS_PULL)[number]

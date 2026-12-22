@@ -623,6 +623,69 @@ export const movimientosStock = sqliteTable(
   ],
 )
 
+/**
+ * Append-only: a sale (or part of it) the customer signed for and pays later. Synced to
+ * every caja of the comercio, so it can be paid at any of them.
+ */
+export const vales = sqliteTable(
+  'vales',
+  {
+    id: id(),
+    /** The sale (no FK: a vale from another caja arrives without its sale). */
+    ventaId: text('venta_id').notNull(),
+    /** The sale's ticket number (numeroTicket), printed on the signed paper. */
+    numero: text('numero').notNull(),
+    sedeId: text('sede_id')
+      .notNull()
+      .references(() => sedes.id),
+    cajaId: text('caja_id')
+      .notNull()
+      .references(() => cajas.id),
+    perfilId: text('perfil_id')
+      .notNull()
+      .references(() => perfiles.id),
+    /** Amount owed (cents). */
+    monto: integer('monto').notNull(),
+    createdAt: text('created_at').notNull().default(nowIso),
+  },
+  (t) => [
+    check('vales_monto_chk', sql`${t.monto} > 0`),
+    uniqueIndex('vales_venta_uq').on(t.ventaId),
+    index('vales_created_idx').on(t.createdAt),
+  ],
+)
+
+/** Append-only: a payment of a vale; the money comes into the shift where it was paid. */
+export const cobrosVale = sqliteTable(
+  'cobros_vale',
+  {
+    id: id(),
+    valeId: text('vale_id')
+      .notNull()
+      .references(() => vales.id),
+    sedeId: text('sede_id')
+      .notNull()
+      .references(() => sedes.id),
+    cajaId: text('caja_id')
+      .notNull()
+      .references(() => cajas.id),
+    /** Null when it comes from another PC (its shift isn't here). */
+    turnoId: text('turno_id').references(() => turnos.id),
+    perfilId: text('perfil_id')
+      .notNull()
+      .references(() => perfiles.id),
+    medio: text('medio', { enum: MEDIOS_PAGO }).notNull(),
+    monto: integer('monto').notNull(),
+    createdAt: text('created_at').notNull().default(nowIso),
+  },
+  (t) => [
+    enumCheck('cobros_vale_medio_chk', 'medio', MEDIOS_PAGO),
+    check('cobros_vale_monto_chk', sql`${t.monto} > 0 and ${t.medio} <> 'vale'`),
+    index('cobros_vale_vale_idx').on(t.valeId),
+    index('cobros_vale_turno_idx').on(t.turnoId),
+  ],
+)
+
 /** Append-only security/audit log (PIN attempts, removed items, cancellations, overrides). */
 export const eventosSeguridad = sqliteTable(
   'eventos_seguridad',

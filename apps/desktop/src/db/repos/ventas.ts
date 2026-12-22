@@ -5,6 +5,7 @@ import {
   evaluarStock,
   leerEtiquetaBalanza,
   newId,
+  numeroTicket,
   resolverPagos,
   subtotalLinea,
   totales,
@@ -27,6 +28,7 @@ import {
   productoCodigos,
   productos,
   stockActual,
+  vales,
   ventaItems,
   ventaPagos,
   ventas,
@@ -422,6 +424,30 @@ export function registrarVenta(db: Db, actor: Actor, datos: DatosVenta, now = ne
           createdAt: ts,
         }) satisfies typeof ventaPagos.$inferInsert,
     )
+    // The part left owed becomes a vale, numbered like the ticket (it's printed to sign).
+    const montoVale = pagos.pagos
+      .filter((p) => p.medio === 'vale')
+      .reduce((acc, p) => acc + p.monto, 0)
+    let vale: typeof vales.$inferInsert | null = null
+    if (montoVale > 0) {
+      const caja = await db
+        .select({ numero: cajas.numero, sedeCodigo: sedes.codigo })
+        .from(cajas)
+        .innerJoin(sedes, eq(sedes.id, cajas.sedeId))
+        .where(eq(cajas.id, actor.cajaId))
+        .get()
+      if (!caja) throw new ErrorNegocio('La caja no existe')
+      vale = {
+        id: newId(),
+        ventaId: venta.id,
+        numero: numeroTicket(caja.sedeCodigo, caja.numero, venta.numero),
+        sedeId: actor.sedeId,
+        cajaId: actor.cajaId,
+        perfilId: actor.perfilId,
+        monto: montoVale,
+        createdAt: ts,
+      }
+    }
     const movimientos = carrito.items
       .filter((i) => i.controlaStock)
       .map(
@@ -490,10 +516,20 @@ export function registrarVenta(db: Db, actor: Actor, datos: DatosVenta, now = ne
         db.insert(movimientosStock).values(m),
         insertOutbox(db, 'movimientos_stock', m.id, movimientosStock, m, now),
       ]),
+      ...(vale
+        ? [db.insert(vales).values(vale), insertOutbox(db, 'vales', vale.id, vales, vale, now)]
+        : []),
       ...eventos,
       db.delete(carritoActual).where(eq(carritoActual.cajaId, actor.cajaId)),
     ])
-    return { id: venta.id, numero: venta.numero, total: venta.total, vuelto: pagos.vuelto }
+    return {
+      id: venta.id,
+      numero: venta.numero,
+      total: venta.total,
+      vuelto: pagos.vuelto,
+      /** Set when part of the sale was left on a vale (print it to sign). */
+      valeId: vale?.id ?? null,
+    }
   })
 }
 

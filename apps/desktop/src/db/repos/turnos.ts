@@ -37,6 +37,7 @@ import {
   arqueosCaja,
   cajas,
   carritoActual,
+  cobrosVale,
   sedes,
   eventosSeguridad,
   movimientosCaja,
@@ -207,6 +208,11 @@ async function datosCalculo(
     .innerJoin(ventas, eq(ventas.id, ventaPagos.ventaId))
     .where(and(eq(ventas.turnoId, turnoId), eq(ventas.estado, 'completada')))
     .groupBy(ventaPagos.medio)
+  const vales = await db
+    .select({ medio: cobrosVale.medio, monto: sql<number>`sum(${cobrosVale.monto})` })
+    .from(cobrosVale)
+    .where(eq(cobrosVale.turnoId, turnoId))
+    .groupBy(cobrosVale.medio)
   const autorizador = alias(perfiles, 'autorizador')
   const movimientosFilas = await db
     .select({
@@ -226,6 +232,7 @@ async function datosCalculo(
   return {
     montoInicial: turno.montoInicial,
     cobrosPorMedio: Object.fromEntries(cobros.map((c) => [c.medio, c.monto])),
+    cobrosVale: Object.fromEntries(vales.map((c) => [c.medio, c.monto])),
     movimientos: movimientosFilas,
     movimientosFilas,
   }
@@ -552,6 +559,8 @@ export interface ResumenTurno {
   }
   ventas: { cantidad: number; total: number; descuentos: number }
   cobrosPorMedio: Partial<Record<MedioPago, number>>
+  /** Vale payments received in the shift, per medio. */
+  cobrosVale: Partial<Record<MedioPago, number>>
   movimientos: MovimientoCajaFila[]
   /** Expected per medio (cash: before the closing withdrawal). */
   calculado: Record<MedioPago, number>
@@ -628,6 +637,7 @@ export async function resumenTurno(db: Db, turnoId: string): Promise<ResumenTurn
     turno,
     ventas: v ?? { cantidad: 0, total: 0, descuentos: 0 },
     cobrosPorMedio: datos.cobrosPorMedio,
+    cobrosVale: datos.cobrosVale ?? {},
     movimientos: datos.movimientosFilas,
     calculado: calculadoPorMedio(sinCierre),
     arqueo: arqueo.sort((a, b) => orden(a.medio) - orden(b.medio)),
@@ -686,7 +696,7 @@ export async function listarTurnos(
   filas.sort((a, b) => b.abiertoEn.localeCompare(a.abiertoEn))
   const ids = filas.map((t) => t.id)
   if (!ids.length) return []
-  const [vs, pagos, movs, cont] = await Promise.all([
+  const [vs, pagos, pagosVale, movs, cont] = await Promise.all([
     db
       .select({
         turnoId: ventas.turnoId,
@@ -709,6 +719,15 @@ export async function listarTurnos(
       .groupBy(ventas.turnoId, ventaPagos.medio),
     db
       .select({
+        turnoId: cobrosVale.turnoId,
+        medio: cobrosVale.medio,
+        monto: sql<number>`sum(${cobrosVale.monto})`,
+      })
+      .from(cobrosVale)
+      .where(inArray(cobrosVale.turnoId, ids))
+      .groupBy(cobrosVale.turnoId, cobrosVale.medio),
+    db
+      .select({
         turnoId: movimientosCaja.turnoId,
         tipo: movimientosCaja.tipo,
         monto: sql<number>`sum(${movimientosCaja.monto})`,
@@ -727,6 +746,9 @@ export async function listarTurnos(
       ventas: { cantidad: v?.cantidad ?? 0, total: v?.total ?? 0, descuentos: v?.descuentos ?? 0 },
       cobrosPorMedio: Object.fromEntries(
         pagos.filter((p) => p.turnoId === turno.id).map((p) => [p.medio, p.monto]),
+      ),
+      cobrosVale: Object.fromEntries(
+        pagosVale.filter((p) => p.turnoId === turno.id).map((p) => [p.medio, p.monto]),
       ),
       retiros: m('retiro') + m('retiro_cierre'),
       ingresos: m('ingreso'),

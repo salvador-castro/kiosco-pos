@@ -38,6 +38,7 @@ const resumen = (cambios: Partial<ResumenTurno['turno']> = {}): ResumenTurno => 
   },
   ventas: { cantidad: 3, total: 240_000, descuentos: 0 },
   cobrosPorMedio: { efectivo: 160_000, debito: 80_000 },
+  cobrosVale: {},
   movimientos: [
     {
       id: 'm1',
@@ -58,7 +59,7 @@ const resumen = (cambios: Partial<ResumenTurno['turno']> = {}): ResumenTurno => 
       createdAt: '',
     },
   ],
-  calculado: { efectivo: 200_000, debito: 80_000, credito: 0, qr_mp: 0, transferencia: 0 },
+  calculado: { efectivo: 200_000, debito: 80_000, credito: 0, qr_mp: 0, transferencia: 0, vale: 0 },
   arqueo: [
     { medio: 'efectivo', calculado: 200_000, declarado: 199_000, contado: true },
     { medio: 'debito', calculado: 80_000, declarado: 80_000, contado: false },

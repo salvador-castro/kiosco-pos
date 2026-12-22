@@ -50,6 +50,8 @@ const LOCALES: Record<string, SQLiteTable> = {
   venta_pagos: s.ventaPagos,
   movimientos_stock: s.movimientosStock,
   eventos_seguridad: s.eventosSeguridad,
+  vales: s.vales,
+  cobros_vale: s.cobrosVale,
 }
 
 /** What the server sends, in dependency order (same list as apps/web sync/tablas.ts). */
@@ -67,10 +69,12 @@ export const TABLAS_PULL = [
   'historial_precios',
   'config',
   'movimientos_stock',
+  'vales',
+  'cobros_vale',
 ] as const
 
 /** Never updated once written: a pulled copy is inserted once. */
-const SOLO_AGREGAR = new Set(['historial_precios', 'movimientos_stock'])
+const SOLO_AGREGAR = new Set(['historial_precios', 'movimientos_stock', 'vales', 'cobros_vale'])
 
 type Fila = Record<string, unknown>
 type Columnas = Record<string, SQLiteColumn>
@@ -224,6 +228,8 @@ function aLocal(tabla: string, t: SQLiteTable, fila: Fila): Fila {
   if (tabla === 'config') v.valor = valorConfigSql(v.valor)
   // Another caja's movement: its sale/purchase isn't in this PC; only the quantity matters.
   if (tabla === 'movimientos_stock') Object.assign(v, { ventaId: null, compraId: null })
+  // A pulled vale payment's shift isn't in this PC (the ones made here are already local).
+  if (tabla === 'cobros_vale') v.turnoId = null
   return v
 }
 

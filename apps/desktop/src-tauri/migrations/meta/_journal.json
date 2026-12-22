@@ -57,6 +57,13 @@
       "when": 1797705754489,
       "tag": "0007_sedes_fiscal",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797945636867,
+      "tag": "0008_vales",
+      "breakpoints": true
     }
   ]
 }

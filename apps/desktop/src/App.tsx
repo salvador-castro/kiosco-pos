@@ -18,6 +18,7 @@ import { SedesPage } from '@/features/sedes/sedes-page'
 import { SesionLayout } from '@/features/sesion/sesion-layout'
 import { UsuariosPage } from '@/features/usuarios/usuarios-page'
 import { SetupPage } from '@/features/setup/setup-page'
+import { ValesPage } from '@/features/vales/vales-page'
 import { VincularPage } from '@/features/vincular/vincular-page'
 import { crearQueryClient } from '@/lib/query-client'
 
@@ -37,6 +38,8 @@ const router = createHashRouter([
         element: <SesionLayout />,
         children: [
           { path: 'caja', element: <CajaPage /> },
+          // Any user can charge a vale (decision of 22/12).
+          { path: 'vales', element: <ValesPage /> },
           ...[
             { path: 'productos', element: <ProductosPage /> },
             { path: 'productos/nuevo', element: <ProductoPage /> },

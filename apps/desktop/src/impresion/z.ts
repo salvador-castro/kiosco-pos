@@ -33,7 +33,7 @@ export interface OpcionesZ {
 
 const signo = (n: number) => (n > 0 ? `+${pesos(n)}` : n < 0 ? `-${pesos(-n)}` : pesos(0))
 
-function cabecera(c: CabeceraImpresion, titulo: string, ancho: number): Linea[] {
+export function cabecera(c: CabeceraImpresion, titulo: string, ancho: number): Linea[] {
   const mitad = Math.floor(ancho / 2)
   return [
     ...envolver(tituloEmisor(c.emisor, c.comercio), mitad).map((l) =>
@@ -58,6 +58,8 @@ const MOVIMIENTO_LABEL = {
   ingreso: 'Ingresos',
   retiro_cierre: 'Retiro al cierre',
 } as const
+
+const sumar = (xs: [unknown, number][]) => xs.reduce((s, [, v]) => s + v, 0)
 
 function totalMovimientos(movs: MovimientoCajaFila[], tipo: MovimientoCajaFila['tipo']) {
   return movs.filter((m) => m.tipo === tipo).reduce((s, m) => s + m.monto, 0)
@@ -100,6 +102,17 @@ export function armarZTurno(r: ResumenTurno, cab: CabeceraImpresion, o: Opciones
     out.push(...fila(`  ${MEDIO_PAGO_LABEL[medio]}`, pesos(monto), ancho))
   }
 
+  // Vales: what was left owed (not money) and what was paid of earlier vales (money).
+  const cobrosVale = Object.entries(r.cobrosVale) as [MedioPago, number][]
+  if (r.cobrosPorMedio.vale || cobrosVale.length) {
+    out.push({ tipo: 'separador' }, texto('VALES', 'izq', { negrita: true }))
+    out.push(...fila('Quedaron en vale', pesos(r.cobrosPorMedio.vale ?? 0), ancho))
+    out.push(...fila('Pagos de vales', pesos(sumar(cobrosVale)), ancho))
+    for (const [medio, monto] of cobrosVale) {
+      out.push(...fila(`  ${MEDIO_PAGO_LABEL[medio]}`, pesos(monto), ancho))
+    }
+  }
+
   // Cash flow
   const ingresos = totalMovimientos(r.movimientos, 'ingreso')
   const retiros = totalMovimientos(r.movimientos, 'retiro')
@@ -114,6 +127,9 @@ export function armarZTurno(r: ResumenTurno, cab: CabeceraImpresion, o: Opciones
     }
   }
   out.push(...fila('+ Cobros en efectivo', pesos(r.cobrosPorMedio.efectivo ?? 0), ancho))
+  if (r.cobrosVale.efectivo) {
+    out.push(...fila('+ Pagos de vales en efectivo', pesos(r.cobrosVale.efectivo), ancho))
+  }
   if (ingresos) out.push(...fila(`+ ${MOVIMIENTO_LABEL.ingreso}`, pesos(ingresos), ancho))
   if (retiros) out.push(...fila(`- ${MOVIMIENTO_LABEL.retiro}`, pesos(retiros), ancho))
   out.push(...fila('= Debería haber', pesos(r.calculado.efectivo), ancho, { negrita: true }))
@@ -175,6 +191,7 @@ export function armarZDiario(
     return out
   }
   const porMedio = new Map<MedioPago, number>()
+  let pagosVales = 0
   let cantidad = 0
   let total = 0
   let diferencias = 0
@@ -188,6 +205,7 @@ export function armarZDiario(
     for (const [m, v] of Object.entries(r.cobrosPorMedio) as [MedioPago, number][]) {
       porMedio.set(m, (porMedio.get(m) ?? 0) + v)
     }
+    pagosVales += sumar(Object.entries(r.cobrosVale) as [MedioPago, number][])
     const rango = `${hora(t.abiertoEn)}-${t.cerradoEn ? hora(t.cerradoEn) : 'abierto'}`
     out.push(
       ...envolver(
@@ -203,6 +221,7 @@ export function armarZDiario(
   out.push(...fila('Ventas', String(cantidad), ancho))
   out.push(...fila('Total vendido', pesos(total), ancho, { negrita: true }))
   for (const [m, v] of porMedio) out.push(...fila(`  ${MEDIO_PAGO_LABEL[m]}`, pesos(v), ancho))
+  if (pagosVales) out.push(...fila('Pagos de vales', pesos(pagosVales), ancho))
   out.push(...fila('Diferencias de arqueo', signo(diferencias), ancho, { negrita: true }))
   if (abiertos)
     out.push(texto(`Atención: ${abiertos} turno(s) sin cerrar.`, 'izq', { negrita: true }))

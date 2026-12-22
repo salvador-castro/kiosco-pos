@@ -179,4 +179,31 @@ describe('migraciones del servidor', () => {
     `)
     expect(await err(`update historial_precios set motivo = 'x'`)).toMatch(/append-only/)
   })
+
+  it('vales y sus pagos: append-only, marcan cambio_tx y un pago no puede ser otro vale', async () => {
+    const T = '0193a000-0000-7000-8000-00000000e001'
+    const V = '0193a000-0000-7000-8000-00000000e002'
+    const VALE = '0193a000-0000-7000-8000-00000000e003'
+    await pg.exec(`
+      insert into turnos (id, comercio_id, sede_id, caja_id, numero, perfil_id, abierto_en)
+        values ('${T}', '${COMERCIO}', '${SEDE}', '${CAJA}', 1, '${PERFIL}', now());
+      insert into ventas (id, comercio_id, sede_id, caja_id, turno_id, perfil_id, numero, fecha, subtotal, total)
+        values ('${V}', '${COMERCIO}', '${SEDE}', '${CAJA}', '${T}', '${PERFIL}', 1, now(), 700, 700);
+      insert into venta_pagos (id, comercio_id, venta_id, medio, monto, created_at)
+        values ('0193a000-0000-7000-8000-00000000e004', '${COMERCIO}', '${V}', 'vale', 700, now());
+      insert into vales (id, comercio_id, sede_id, caja_id, venta_id, numero, perfil_id, monto, created_at)
+        values ('${VALE}', '${COMERCIO}', '${SEDE}', '${CAJA}', '${V}', 'MED-C01-000001', '${PERFIL}', 700, now());
+      insert into cobros_vale (id, comercio_id, sede_id, caja_id, vale_id, turno_id, perfil_id, medio, monto, created_at)
+        values ('0193a000-0000-7000-8000-00000000e005', '${COMERCIO}', '${SEDE}', '${CAJA}', '${VALE}', '${T}', '${PERFIL}', 'efectivo', 300, now());
+    `)
+    const r = await pg.query<{ tx: string }>(`select cambio_tx::text as tx from vales`)
+    expect(Number(r.rows[0]!.tx)).toBeGreaterThan(0)
+    expect(await err(`update vales set monto = 1`)).toMatch(/append-only/)
+    expect(await err(`update cobros_vale set monto = 1`)).toMatch(/append-only/)
+    expect(
+      await err(`
+        insert into cobros_vale (id, comercio_id, sede_id, caja_id, vale_id, turno_id, perfil_id, medio, monto, created_at)
+        values ('0193a000-0000-7000-8000-00000000e006', '${COMERCIO}', '${SEDE}', '${CAJA}', '${VALE}', '${T}', '${PERFIL}', 'vale', 300, now())`),
+    ).toMatch(/cobros_vale_monto_chk/)
+  })
 })

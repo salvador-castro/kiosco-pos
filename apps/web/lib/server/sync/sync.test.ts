@@ -349,6 +349,55 @@ describe('push: operación de la caja', () => {
     })
     expect(r2.rechazados[0]).toMatchObject({ codigo: 'ajeno' })
   })
+
+  it('vales: de una venta de su caja; el pago, en un turno de su caja; bajan a todas', async () => {
+    const vale = uid()
+    const fila = {
+      id: vale,
+      venta_id: venta,
+      numero: 'MED-C01-000001',
+      sede_id: cajaA.sedeId,
+      caja_id: cajaA.cajaId,
+      perfil_id: cajero,
+      monto: 700,
+      created_at: T0,
+    }
+    // Another caja can't claim a vale of A's sale.
+    const ajeno = await push(cajaB, {
+      tabla: 'vales',
+      fila: { ...fila, id: uid(), sede_id: cajaB.sedeId, caja_id: cajaB.cajaId },
+    })
+    expect(ajeno.rechazados[0]).toMatchObject({ codigo: 'ajeno' })
+    expect((await push(cajaA, { tabla: 'vales', fila })).rechazados).toEqual([])
+
+    const cobro = (caja: Dispositivo, extra: Record<string, unknown> = {}) => ({
+      tabla: 'cobros_vale',
+      fila: {
+        id: uid(),
+        vale_id: vale,
+        sede_id: caja.sedeId,
+        caja_id: caja.cajaId,
+        turno_id: turno,
+        perfil_id: cajero,
+        medio: 'efectivo',
+        monto: 300,
+        created_at: T1,
+        ...extra,
+      },
+    })
+    // B's payment must be in a shift of B (here it uses A's).
+    expect((await push(cajaB, cobro(cajaB))).rechazados[0]).toMatchObject({ codigo: 'ajeno' })
+    expect((await push(cajaA, cobro(cajaA, { medio: 'vale' }))).rechazados[0]).toMatchObject({
+      codigo: 'invalido',
+    })
+    expect((await push(cajaA, cobro(cajaA))).rechazados).toEqual([])
+
+    // Every caja of the comercio gets them (a vale is paid anywhere); another comercio, no.
+    const { todo } = await pullTodo(cajaC)
+    expect(todo.vales).toEqual([expect.objectContaining({ id: vale, monto: 700 })])
+    expect(todo.cobros_vale).toEqual([expect.objectContaining({ vale_id: vale, monto: 300 })])
+    expect((await pullTodo(ajena)).todo.vales).toBeUndefined()
+  })
 })
 
 describe('pull', () => {

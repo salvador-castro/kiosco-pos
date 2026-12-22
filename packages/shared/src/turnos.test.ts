@@ -36,7 +36,22 @@ describe('efectivo calculado', () => {
       credito: 0,
       qr_mp: 300_000,
       transferencia: 0,
+      vale: 0,
     })
+  })
+  it('vales: lo que quedó debiendo no es plata; lo que pagan de vales entra al turno', () => {
+    const conVales: DatosCalculoTurno = {
+      ...datos,
+      cobrosPorMedio: { ...datos.cobrosPorMedio, vale: 700_000 },
+      cobrosVale: { efectivo: 200_000, transferencia: 150_000 },
+    }
+    expect(efectivoCalculado(conVales)).toBe(3_580_000 + 200_000)
+    const c = calculadoPorMedio(conVales)
+    expect(c).toMatchObject({ efectivo: 3_780_000, transferencia: 150_000, vale: 700_000 })
+    // The vale is never a line to count at closing.
+    const r = resolverArqueo(c, { efectivo: 3_780_000 })
+    expect(r.lineas.map((l) => l.medio)).toEqual(['efectivo', 'debito', 'qr_mp', 'transferencia'])
+    expect(r.diferencia).toBe(0)
   })
 })
 

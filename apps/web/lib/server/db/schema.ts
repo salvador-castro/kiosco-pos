@@ -680,6 +680,62 @@ export const movimientosStock = pgTable(
   ],
 )
 
+/** Append-only: a sale (or part of it) signed for and paid later. Pulled by every caja. */
+export const vales = pgTable(
+  'vales',
+  {
+    id: uuid('id').primaryKey(),
+    ...deCaja(),
+    ventaId: uuid('venta_id').notNull(),
+    /** The sale's ticket number, printed on the signed paper. */
+    numero: text('numero').notNull(),
+    perfilId: uuid('perfil_id').notNull(),
+    monto: centavos('monto').notNull(),
+    createdAt: ts('created_at').notNull(),
+    ...cambioTx,
+  },
+  (t) => [
+    claveComercio('vales', t),
+    fkComercio('vales_sede_fk', t, t.sedeId, sedes),
+    fkComercio('vales_caja_fk', t, t.cajaId, cajas),
+    fkComercio('vales_venta_fk', t, t.ventaId, ventas),
+    fkComercio('vales_perfil_fk', t, t.perfilId, perfiles),
+    check('vales_monto_chk', sql`${t.monto} > 0`),
+    uniqueIndex('vales_venta_key').on(t.ventaId),
+    index('vales_cambio_idx').on(t.comercioId, t.cambioTx),
+  ],
+)
+
+/**
+ * Append-only: a payment of a vale, in the shift of the caja that charged it. Not checked
+ * against what's owed here: two cajas offline may both charge it, and the money is real.
+ */
+export const cobrosVale = pgTable(
+  'cobros_vale',
+  {
+    id: uuid('id').primaryKey(),
+    ...deCaja(),
+    valeId: uuid('vale_id').notNull(),
+    turnoId: uuid('turno_id').notNull(),
+    perfilId: uuid('perfil_id').notNull(),
+    medio: medioPago('medio').notNull(),
+    monto: centavos('monto').notNull(),
+    createdAt: ts('created_at').notNull(),
+    ...cambioTx,
+  },
+  (t) => [
+    fkComercio('cobros_vale_vale_fk', t, t.valeId, vales),
+    fkComercio('cobros_vale_sede_fk', t, t.sedeId, sedes),
+    fkComercio('cobros_vale_caja_fk', t, t.cajaId, cajas),
+    fkComercio('cobros_vale_turno_fk', t, t.turnoId, turnos),
+    fkComercio('cobros_vale_perfil_fk', t, t.perfilId, perfiles),
+    // ::text: the enum value 'vale' is added in the same migration (can't be used there yet).
+    check('cobros_vale_monto_chk', sql`${t.monto} > 0 and ${t.medio}::text <> 'vale'`),
+    index('cobros_vale_vale_idx').on(t.valeId),
+    index('cobros_vale_cambio_idx').on(t.comercioId, t.cambioTx),
+  ],
+)
+
 // ---------------------------------------------------------------------------
 // Autenticación (nunca se sincroniza a las cajas)
 // ---------------------------------------------------------------------------

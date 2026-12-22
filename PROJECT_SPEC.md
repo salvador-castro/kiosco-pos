@@ -155,7 +155,8 @@ Todas las tablas sincronizables llevan: `id uuid pk`, `comercio_id`, `created_at
 - `movimientos_caja`: retiros e ingresos de efectivo del turno.
 - `ventas`: sede, caja, turno, usuario, **número interno por caja**, fecha, subtotal, descuento, total, estado (`completada` | `anulada`), **datos fiscales**: tipo de comprobante (C/B/A, NC), punto de venta, número, CAE, vencimiento del CAE, `estado_fiscal` (`pendiente` | `autorizado` | `rechazado` | `no_fiscal`), observaciones de ARCA, `intentos`.
 - `venta_items`: producto, descripción snapshot, cantidad, precio unitario snapshot, alícuota IVA, subtotal.
-- `venta_pagos`: medio (`efectivo` | `debito` | `credito` | `qr_mp` | `transferencia`), monto, vuelto.
+- `venta_pagos`: medio (`efectivo` | `debito` | `credito` | `qr_mp` | `transferencia` | `vale`), monto, vuelto. La caja ya no ofrece `credito` (22/12): queda solo por los datos guardados.
+- `vales` (append-only): la parte de una venta que se firmó para pagar después (`venta_id`, `numero` = número del ticket, monto). `cobros_vale` (append-only): cada pago, con medio, monto y el turno de la caja que lo cobró. Los dos bajan a todas las cajas del comercio.
 - `eventos_seguridad`: append-only; sede, caja, turno, perfil, quién autorizó, tipo, detalle.
 - `arca_credenciales`: comercio, **CUIT** (una fila por contribuyente: el de cada sede o el del comercio), certificado y clave privada **cifrados** (AES-256-GCM con `ENCRYPTION_KEY`, que vive solo en el VPS), vencimiento. Se suben y renuevan desde el panel web (admin y dueño), que avisa 30 días antes del vencimiento. **Los certificados nunca se guardan en las PCs** (decisión del 19/12, opción A).
 - `arca_tokens`: caché del TA de WSAA (token, sign, expiración) por CUIT y servicio.
@@ -172,6 +173,7 @@ Generá las migraciones con Drizzle (`apps/web/db/migrations`), con índices (c�
 - Cobro con uno o varios medios de pago, cálculo de vuelto, y elección de comprobante (consumidor final por defecto, con opción de CUIT/DNI del cliente).
 - Al confirmar: se guarda localmente, se descuenta stock, se encola en `outbox`, se intenta facturar en ARCA y se imprime el ticket.
 - Indicador visible de estado: online/offline, ventas pendientes de sincronizar y pendientes de CAE.
+- **Vales** (decisión del 22/12): medio de pago "Vale" para lo que el cliente (un empleado o un conocido) se lleva y paga después. **Es una venta** (se factura con la regla general en la Fase 3); no se elige a la persona: firma el vale impreso (número del ticket, detalle, lo que pagó, lo que debe, firma y aclaración) y el kiosco lo guarda. Cualquier usuario cobra un vale desde "Vales" (total o parcial, con cualquier medio menos vale): el dinero entra a su turno abierto y al arqueo; el Z muestra "Quedaron en vale" y "Pagos de vales". Sin límite de monto. Se cobra en cualquier caja del comercio.
 
 ### 6.2 Productos y precios
 - ABM con validación Zod. Catálogo a nivel comercio; por sede (`producto_sede`): habilitado, precio propio opcional y stock mínimo propio.

@@ -112,6 +112,12 @@ async function validarAlcance(
   }
   if (def.alcance === 'venta') await ventaOTurnoDeLaCaja(db, caja, 'venta', String(fila.venta_id))
   if (def.alcance === 'turno') await ventaOTurnoDeLaCaja(db, caja, 'turno', String(fila.turno_id))
+  // A vale belongs to a sale of this caja; a vale payment, to a shift of this caja (the
+  // vale itself may be from any caja of the comercio: the composite FK checks that).
+  if (tabla === 'vales') await ventaOTurnoDeLaCaja(db, caja, 'venta', String(fila.venta_id))
+  if (tabla === 'cobros_vale') {
+    await ventaOTurnoDeLaCaja(db, caja, 'turno', String(fila.turno_id))
+  }
   if (tabla === 'perfiles') {
     // Panel accounts (with email): a caja can change their name or PIN, not their role,
     // nor disable or delete them (only from the panel).

@@ -41,6 +41,9 @@ import { mensajeError } from '@/lib/errores'
 import { cn } from '@/lib/utils'
 import { useSesion } from '@/stores/sesion'
 
+/** Credit card is no longer offered (22/12); an old one, not declared, counts as expected. */
+const MEDIOS_A_DECLARAR = MEDIOS_NO_EFECTIVO.filter((m) => m !== 'credito')
+
 const vacio = (t: string) => t.trim() === ''
 
 /**
@@ -272,7 +275,7 @@ export function CierreTurnoDialog({
               <legend className="px-1 text-xs text-muted-foreground">
                 Otros medios (opcional: el cierre del posnet, QR, etc.)
               </legend>
-              {MEDIOS_NO_EFECTIVO.map((m) => (
+              {MEDIOS_A_DECLARAR.map((m) => (
                 <CampoMonto
                   key={m}
                   id={`cierre-${m}`}

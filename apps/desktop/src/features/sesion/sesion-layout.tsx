@@ -5,6 +5,7 @@ import {
   ChartColumn,
   Lock,
   Package,
+  ReceiptText,
   Settings,
   ShoppingCart,
   Store,
@@ -32,6 +33,7 @@ interface ItemMenu {
 
 const MENU: ItemMenu[] = [
   { to: '/caja', label: 'Caja', icono: ShoppingCart },
+  { to: '/vales', label: 'Vales', icono: ReceiptText },
   { to: '/productos', label: 'Productos', icono: Package, permiso: 'catalogo.abm' },
   { to: '/categorias', label: 'Categorías', icono: Tags, permiso: 'catalogo.abm' },
   { to: '/proveedores', label: 'Proveedores', icono: Building2, permiso: 'catalogo.abm' },

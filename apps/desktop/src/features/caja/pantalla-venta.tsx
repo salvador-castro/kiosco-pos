@@ -49,7 +49,7 @@ import { mensajeError } from '@/lib/errores'
 import { cn } from '@/lib/utils'
 import { actualizarCarrito, cancelarCarrito, useCarrito, vaciarCarrito } from '@/stores/carrito'
 import { useSesion } from '@/stores/sesion'
-import { abrirCajon, avisarErrorImpresion, imprimirVenta } from '@/impresion/servicio'
+import { abrirCajon, avisarErrorImpresion, imprimirVale, imprimirVenta } from '@/impresion/servicio'
 import { IndicadorSync } from '@/features/sync/indicador-sync'
 import { CierreTurnoDialog } from '@/features/turnos/cierre-dialog'
 import { MovimientoDialog } from '@/features/turnos/movimiento-dialog'
@@ -208,6 +208,8 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
       } else {
         setDialogo({ tipo: 'imprimir', ventaId: r.id, cajon })
       }
+      // The vale is always printed: it's the paper the customer signs.
+      if (r.valeId) imprimirValeVenta(r.id)
       void queryClient.invalidateQueries({ queryKey: ['estado-cola'] })
       void queryClient.invalidateQueries({ queryKey: ['productos'] })
     } catch (e) {
@@ -219,6 +221,12 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
   const imprimirTicket = (ventaId: string, cajon: boolean, reimpresion = false) => {
     void imprimirVenta(ventaId, { abrirCajon: cajon, reimpresion }).then((r) => {
       if (!r.ok) avisarErrorImpresion(r, () => imprimirTicket(ventaId, false, reimpresion))
+    })
+  }
+
+  const imprimirValeVenta = (ventaId: string) => {
+    void imprimirVale(ventaId).then((r) => {
+      if (!r.ok) avisarErrorImpresion(r, () => imprimirValeVenta(ventaId))
     })
   }
 

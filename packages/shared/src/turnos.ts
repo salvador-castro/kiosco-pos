@@ -3,7 +3,9 @@
  * and (later) the web reports.
  *
  * - Expected cash = opening amount + cash payments (amount applied to the sale, change
- *   already deducted) + deposits − withdrawals (including the closing withdrawal).
+ *   already deducted) + cash paid for vales + deposits − withdrawals (including the closing
+ *   withdrawal).
+ * - The part of a sale left on a vale isn't money: it's not counted at closing.
  * - Closing count is BLIND: the user declares before seeing the expected amounts. Cash is
  *   mandatory; any other medio is optional (not declared → declared = expected, `contado`
  *   false, no difference).
@@ -13,8 +15,11 @@
 import { MEDIOS_PAGO, type MedioPago } from './dominio'
 import type { Centavos } from './money'
 
-export type MedioNoEfectivo = Exclude<MedioPago, 'efectivo'>
-export const MEDIOS_NO_EFECTIVO = MEDIOS_PAGO.filter((m): m is MedioNoEfectivo => m !== 'efectivo')
+/** Money medios counted at closing besides cash (a vale is a debt, not money). */
+export type MedioNoEfectivo = Exclude<MedioPago, 'efectivo' | 'vale'>
+export const MEDIOS_NO_EFECTIVO = MEDIOS_PAGO.filter(
+  (m): m is MedioNoEfectivo => m !== 'efectivo' && m !== 'vale',
+)
 
 export const TIPOS_MOVIMIENTO_CAJA = ['retiro', 'ingreso', 'retiro_cierre'] as const
 export type TipoMovimientoCaja = (typeof TIPOS_MOVIMIENTO_CAJA)[number]
@@ -30,6 +35,8 @@ export interface DatosCalculoTurno {
   montoInicial: Centavos
   /** Sum of `venta_pagos.monto` per medio for the shift's completed sales. */
   cobrosPorMedio: Partial<Record<MedioPago, Centavos>>
+  /** Payments of vales received in the shift, per medio (money that came in). */
+  cobrosVale?: Partial<Record<MedioPago, Centavos>>
   movimientos: readonly MovimientoCajaMonto[]
 }
 
@@ -39,19 +46,26 @@ const esMonto = (v: unknown): v is Centavos =>
 export function efectivoCalculado({
   montoInicial,
   cobrosPorMedio,
+  cobrosVale = {},
   movimientos,
 }: DatosCalculoTurno): Centavos {
-  let total = montoInicial + (cobrosPorMedio.efectivo ?? 0)
+  let total = montoInicial + (cobrosPorMedio.efectivo ?? 0) + (cobrosVale.efectivo ?? 0)
   for (const m of movimientos) total += m.tipo === 'ingreso' ? m.monto : -m.monto
   return total
 }
 
-/** Expected amount per medio: cash with the drawer movements, the rest = what was charged. */
+/**
+ * Expected amount per medio: cash with the drawer movements, the rest = what was charged
+ * (sales + vale payments). `vale` = what was left owed (informative, never counted).
+ */
 export function calculadoPorMedio(datos: DatosCalculoTurno): Record<MedioPago, Centavos> {
-  const r = Object.fromEntries(MEDIOS_PAGO.map((m) => [m, datos.cobrosPorMedio[m] ?? 0])) as Record<
-    MedioPago,
-    Centavos
-  >
+  const vale = datos.cobrosVale ?? {}
+  const r = Object.fromEntries(
+    MEDIOS_PAGO.map((m) => [
+      m,
+      (datos.cobrosPorMedio[m] ?? 0) + (m === 'vale' ? 0 : (vale[m] ?? 0)),
+    ]),
+  ) as Record<MedioPago, Centavos>
   r.efectivo = efectivoCalculado(datos)
   return r
 }

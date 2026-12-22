@@ -26,6 +26,7 @@ import { productos } from '../db/schema'
 import { createTestDb } from '../db/testing'
 import { sincronizar, type TransporteSync } from './motor'
 import { estadoCola } from './repo'
+import { cobrarVale, listarVales } from '../db/repos/vales'
 
 const json = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T
 
@@ -210,5 +211,29 @@ describe('sincronización de punta a punta', () => {
     expect((await stockDe(nueva.db, nueva.actor.sedeId, [alfajor])).get(alfajor)).toBe(9_000)
     // And the caja that already had its movements doesn't count them twice.
     expect((await stockDe(A.db, A.actor.sedeId, [alfajor])).get(alfajor)).toBe(9_000)
+  })
+
+  it('un vale hecho en la caja A se cobra en la B y queda pagado en las dos', async () => {
+    await abrirTurno(A.db, A.actor, { montoInicial: 0 })
+    const r = await buscarParaVenta(A.db, A.actor.sedeId, '7790895000997', CONFIG_BALANZA_DEFAULT)
+    if (r.tipo !== 'producto') throw new Error(r.tipo)
+    await registrarVenta(A.db, A.actor, {
+      carrito: agregarItem(CARRITO_VACIO, r.producto, 1000, newId).carrito,
+      pagos: [{ medio: 'vale', monto: r.producto.precioVenta }],
+      politicaStock: 'avisar',
+    })
+    expect((await sincronizar(A.db, A.transporte)).rechazados).toBe(0)
+
+    expect((await sincronizar(B.db, B.transporte)).erroresPull).toEqual([])
+    const [vale] = await listarVales(B.db, { estado: 'pendientes' })
+    if (!vale) throw new Error('el vale no llegó a la B')
+    expect(vale.pendiente).toBe(r.producto.precioVenta)
+    await cobrarVale(B.db, B.actor, { valeId: vale.id, monto: vale.pendiente, medio: 'efectivo' })
+    expect((await sincronizar(B.db, B.transporte)).rechazados).toBe(0)
+
+    expect((await sincronizar(A.db, A.transporte)).erroresPull).toEqual([])
+    expect(await listarVales(A.db, { estado: 'pendientes' })).toEqual([])
+    expect(await listarVales(A.db, { estado: 'pagados' })).toHaveLength(1)
+    expect(await listarVales(B.db, { estado: 'pendientes' })).toEqual([])
   })
 })
