@@ -17,11 +17,13 @@ export const MEDIOS_PAGO = [
 ] as const
 export type MedioPago = (typeof MEDIOS_PAGO)[number]
 
-/** Medios offered when charging a sale (no credit card in the kiosk, 22/12). */
+/**
+ * Medios offered when charging a sale: no credit card in the kiosk (22/12); no QR
+ * Mercado Pago (24/12, `qr_mp` stays in the enum only for data already stored).
+ */
 export const MEDIOS_COBRO_VENTA = [
   'efectivo',
   'debito',
-  'qr_mp',
   'transferencia',
   'vale',
 ] as const satisfies readonly MedioPago[]

@@ -5,6 +5,7 @@ import { MEDIOS_COBRO_VALE, pendienteVale, validarCobroVale } from './vales'
 describe('vales', () => {
   it('la caja ya no ofrece crédito; un vale no se paga con otro vale', () => {
     expect(MEDIOS_COBRO_VENTA).not.toContain('credito')
+    expect(MEDIOS_COBRO_VENTA).not.toContain('qr_mp')
     expect(MEDIOS_COBRO_VENTA).toContain('vale')
     expect(MEDIOS_COBRO_VALE).not.toContain('vale')
   })

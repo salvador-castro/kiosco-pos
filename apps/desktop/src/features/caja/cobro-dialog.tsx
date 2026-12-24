@@ -24,7 +24,6 @@ import { cn } from '@/lib/utils'
 const TECLA_MEDIO: Record<(typeof MEDIOS_COBRO_VENTA)[number], string> = {
   efectivo: 'E',
   debito: 'D',
-  qr_mp: 'Q',
   transferencia: 'T',
   vale: 'V',
 }
@@ -95,7 +94,7 @@ export function CobroDialog({
           <p className="text-4xl font-semibold tabular-nums">{formatARS(total)}</p>
         </div>
 
-        <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="Medio de pago">
+        <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Medio de pago">
           {MEDIOS_COBRO_VENTA.map((m) => (
             <Button
               key={m}
