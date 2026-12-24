@@ -22,7 +22,7 @@ import { actualizarProducto, crearProducto } from '../db/repos/productos'
 import { abrirTurno } from '../db/repos/turnos'
 import { buscarParaVenta, registrarVenta, stockDe } from '../db/repos/ventas'
 import { aplicarVinculacion } from '../db/repos/vinculacion-servidor'
-import { productos } from '../db/schema'
+import { productos, ventas } from '../db/schema'
 import { createTestDb } from '../db/testing'
 import { sincronizar, type TransporteSync } from './motor'
 import { estadoCola } from './repo'
@@ -260,5 +260,34 @@ describe('sincronización de punta a punta', () => {
     })
     expect(venta.numero).toBe(2) // B already sold #1
     expect((await sincronizar(nueva.db, nueva.transporte)).rechazados).toBe(0)
+  })
+  it('una venta hecha con una versión anterior (sin los últimos números) se renumera y sube', async () => {
+    const nueva = await caja(dispB, adminId)
+    // Products come down, but an app before 0.6.2 ignored the caja's last numbers.
+    await sincronizar(nueva.db, {
+      push: nueva.transporte.push,
+      pull: async (c) => ({ ...(await nueva.transporte.pull(c)), ultimos: undefined }),
+    })
+    await abrirTurno(nueva.db, nueva.actor, { montoInicial: 0 })
+    const r = await buscarParaVenta(
+      nueva.db,
+      nueva.actor.sedeId,
+      '7790895000997',
+      CONFIG_BALANZA_DEFAULT,
+    )
+    if (r.tipo !== 'producto') throw new Error(r.tipo)
+    const venta = await registrarVenta(nueva.db, nueva.actor, {
+      carrito: agregarItem(CARRITO_VACIO, r.producto, 1000, newId).carrito,
+      pagos: [{ medio: 'vale', monto: r.producto.precioVenta }],
+      politicaStock: 'avisar',
+    })
+    expect(venta.numero).toBe(1) // the server already has #1 and #2 of this caja
+    expect((await sincronizar(nueva.db, nueva.transporte)).rechazados).toBeGreaterThan(0)
+    expect((await sincronizar(nueva.db, nueva.transporte)).rechazados).toBe(0)
+    expect(await estadoCola(nueva.db)).toMatchObject({ pendientes: 0, conError: 0 })
+    const [v] = await nueva.db.select().from(ventas).where(eq(ventas.id, venta.id))
+    expect(v?.numero).toBe(3)
+    const [vale] = await listarVales(nueva.db, { estado: 'pendientes', busqueda: '000003' })
+    expect(vale?.numero).toMatch(/-000003$/)
   })
 })

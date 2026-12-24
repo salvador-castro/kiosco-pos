@@ -7,7 +7,7 @@
  * - Pull never overwrites a row with a local change not yet sent: that change goes up
  *   first and the server decides ("last change wins").
  */
-import { SIN_PIN } from '@kiosco/shared'
+import { numeroTicket, SIN_PIN } from '@kiosco/shared'
 import {
   and,
   asc,
@@ -300,48 +300,78 @@ export interface UltimosNumeros {
 
 /**
  * Stores the server's highest shift / sale numbers of this caja, so new ones follow them.
- * A shift opened here before knowing them (a PC that replaced another one) may have taken
- * a number the server already has: it was never accepted, so it gets the next free one
- * and is retried right away. Returns how many were renumbered.
+ * A shift or sale made here before knowing them (a PC that replaced another one) may have
+ * taken a number the server already has. The server never accepted it, so it gets the next
+ * free one (a sale's vale too; its printed ticket keeps the old number, a reprint shows the
+ * new one) and everything waiting is retried right away. Returns how many were renumbered.
  */
 export async function aplicarUltimosNumeros(db: Db, u: UltimosNumeros): Promise<number> {
   await db.batch([
     guardarSync(db, CLAVE_ULTIMO_SERVIDOR.turnos, String(u.turno)),
     guardarSync(db, CLAVE_ULTIMO_SERVIDOR.ventas, String(u.venta)),
   ])
-  const sinSubir = db
-    .select({ id: s.outbox.entidadId })
-    .from(s.outbox)
-    .where(and(eq(s.outbox.tabla, 'turnos'), isNull(s.outbox.enviadoEn)))
-  const choques = await db
+  const sinSubir = (tabla: 'turnos' | 'ventas') =>
+    db
+      .select({ id: s.outbox.entidadId })
+      .from(s.outbox)
+      .where(and(eq(s.outbox.tabla, tabla), isNull(s.outbox.enviadoEn)))
+
+  const turnos = await db
     .select({ id: s.turnos.id, cajaId: s.turnos.cajaId })
     .from(s.turnos)
-    .where(and(lte(s.turnos.numero, u.turno), inArray(s.turnos.id, sinSubir)))
+    .where(and(lte(s.turnos.numero, u.turno), inArray(s.turnos.id, sinSubir('turnos'))))
     .orderBy(asc(s.turnos.numero))
-  const primero = choques[0]
-  if (!primero) return 0
-  const [maxLocal] = await db
-    .select({ n: max(s.turnos.numero) })
-    .from(s.turnos)
-    .where(eq(s.turnos.cajaId, primero.cajaId))
-  let siguiente = Math.max(u.turno, maxLocal?.n ?? 0) + 1
-  const ids = choques.map((c) => c.id)
-  await db.batch([
+  const ventas = await db
+    .select({
+      id: s.ventas.id,
+      cajaId: s.ventas.cajaId,
+      cajaNumero: s.cajas.numero,
+      sedeCodigo: s.sedes.codigo,
+    })
+    .from(s.ventas)
+    .innerJoin(s.cajas, eq(s.cajas.id, s.ventas.cajaId))
+    .innerJoin(s.sedes, eq(s.sedes.id, s.ventas.sedeId))
+    .where(and(lte(s.ventas.numero, u.venta), inArray(s.ventas.id, sinSubir('ventas'))))
+    .orderBy(asc(s.ventas.numero))
+  if (!turnos.length && !ventas.length) return 0
+
+  const ops = []
+  if (turnos[0]) {
+    const [m] = await db
+      .select({ n: max(s.turnos.numero) })
+      .from(s.turnos)
+      .where(eq(s.turnos.cajaId, turnos[0].cajaId))
+    let n = Math.max(u.turno, m?.n ?? 0) + 1
+    for (const t of turnos) {
+      ops.push(db.update(s.turnos).set({ numero: n++ }).where(eq(s.turnos.id, t.id)))
+    }
+  }
+  if (ventas[0]) {
+    const [m] = await db
+      .select({ n: max(s.ventas.numero) })
+      .from(s.ventas)
+      .where(eq(s.ventas.cajaId, ventas[0].cajaId))
+    let n = Math.max(u.venta, m?.n ?? 0) + 1
+    for (const v of ventas) {
+      const numero = n++
+      ops.push(
+        db.update(s.ventas).set({ numero }).where(eq(s.ventas.id, v.id)),
+        db
+          .update(s.vales)
+          .set({ numero: numeroTicket(v.sedeCodigo, v.cajaNumero, numero) })
+          .where(eq(s.vales.ventaId, v.id)),
+      )
+    }
+  }
+  // Their items, payments and stock movements failed only because the parent was missing.
+  ops.push(
     db
       .update(s.outbox)
       .set({ intentos: 0, ultimoError: null, proximoIntentoEn: null })
-      .where(
-        and(
-          eq(s.outbox.tabla, 'turnos'),
-          inArray(s.outbox.entidadId, ids),
-          isNull(s.outbox.enviadoEn),
-        ),
-      ),
-    ...choques.map((c) =>
-      db.update(s.turnos).set({ numero: siguiente++ }).where(eq(s.turnos.id, c.id)),
-    ),
-  ])
-  return choques.length
+      .where(isNull(s.outbox.enviadoEn)),
+  )
+  await db.batch(ops as [(typeof ops)[number], ...typeof ops])
+  return turnos.length + ventas.length
 }
 
 // ---------------------------------------------------------------------------
