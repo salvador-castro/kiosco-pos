@@ -127,6 +127,9 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 6. **Factura A** a otro Responsable Inscripto (pedir CUIT del cliente en la caja): ¿la necesitan en Campus desde el primer día?
 7. **Consumidor final sin identificar:** ARCA exige identificar al comprador desde cierto monto por comprobante (hay que confirmar el valor vigente; cambió varias veces). Hoy no hay ningún control. ¿Lo agrego como tope que frena la venta y pide los datos del cliente?
 8. **Crear usuarios y PIN desde el panel:** hoy el PIN se hashea en la caja (bcrypt, en Rust) y nunca pasa por el servidor. Para hacerlo desde el panel, el PIN viajaría por HTTPS y el servidor lo hashearía (una dependencia nueva). ¿Lo querés, o alcanza con crearlos en la caja?
+9. **Mercado Pago QR** (Fase 4): necesita una cuenta de Mercado Pago del comercio y sus credenciales de producción (access token, user id y una "caja" o punto de venta de MP por sede). ¿Lo usan o lo van a usar? Si sí, ¿un QR fijo por caja (el cliente escanea y paga el monto que carga la caja) o el QR dinámico en pantalla? El token viviría solo en el servidor, como el certificado de ARCA.
+
+**Hecho sin el usuario (noche del 24/12):** facturación en el servidor y en la caja (0.8.0), estado de las cajas (0.8.1), y en el panel: reportes, edición de productos y precios masivos, usuarios, stock por sede con faltantes, productos a revisar, exportación a CSV y encabezados de seguridad. Todo con tests y la CI en verde. **Lo que queda necesita respuestas (preguntas 1 a 9) o acciones del usuario (pasos de abajo).**
 
 **Próximo paso exacto:**
 
