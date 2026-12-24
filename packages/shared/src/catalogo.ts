@@ -9,7 +9,8 @@ import { normalizarCuit, validarCuit } from './cuit'
 /** IVA rates offered in the UI (basis points). 21% is the default. */
 export const ALICUOTAS_IVA_BPS = [0, 1050, 2100, 2700] as const
 
-export const CODIGO_BARRAS_MIN = 4
+/** 1–3 digits too: internal short codes typed by hand (e.g. café chico = 6). */
+export const CODIGO_BARRAS_MIN = 1
 export const CODIGO_BARRAS_MAX = 14
 
 /** Returns an error message (Spanish) or null. Format only: see `gtinValido` for checksum. */

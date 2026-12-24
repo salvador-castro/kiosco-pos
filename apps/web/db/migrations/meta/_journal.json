@@ -64,6 +64,13 @@
       "when": 1797945777146,
       "tag": "0008_vales_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798087264433,
+      "tag": "0009_panel_productos",
+      "breakpoints": true
     }
   ]
 }

@@ -11,8 +11,9 @@ describe('códigos de barras', () => {
   it('formato', () => {
     expect(validarCodigoBarras('7790895000997')).toBeNull()
     expect(validarCodigoBarras('1234')).toBeNull()
-    expect(validarCodigoBarras('123')).toMatch(/entre 4 y 14/)
-    expect(validarCodigoBarras('123456789012345')).toMatch(/entre 4 y 14/)
+    expect(validarCodigoBarras('6')).toBeNull()
+    expect(validarCodigoBarras('')).toMatch(/números/)
+    expect(validarCodigoBarras('123456789012345')).toMatch(/entre 1 y 14/)
     expect(validarCodigoBarras('77908950009a7')).toMatch(/números/)
   })
 
@@ -53,7 +54,8 @@ describe('productoSchema', () => {
 
   it('rechaza códigos repetidos, inválidos, precio 0 y alícuotas raras', () => {
     expect(errores({ ...BASE, codigos: ['1234', '1234'] })).toEqual(['codigos'])
-    expect(errores({ ...BASE, codigos: ['12'] })).toEqual(['codigos.0'])
+    expect(errores({ ...BASE, codigos: ['12a'] })).toEqual(['codigos.0'])
+    expect(errores({ ...BASE, codigos: ['12'] })).toBeUndefined()
     expect(errores({ ...BASE, precioVenta: 0 })).toEqual(['precioVenta'])
     expect(errores({ ...BASE, alicuotaIvaBps: 1900 })).toEqual(['alicuotaIvaBps'])
     expect(errores({ ...BASE, costo: 10.5 })).toEqual(['costo'])

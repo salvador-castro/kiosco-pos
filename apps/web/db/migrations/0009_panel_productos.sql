@@ -1,0 +1,1 @@
+ALTER TYPE "public"."tipo_evento_panel" ADD VALUE 'productos_importados';

@@ -1,20 +1,14 @@
 'use client'
 
-import { ROL_LABEL, type Rol } from '@kiosco/shared'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Encabezado, type Me } from '@/components/panel/encabezado'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api, esSinSesion, mensajeDeError } from '@/lib/cliente'
-
-interface Me {
-  perfil: { nombre: string; rol: Rol }
-  comercio: { razonSocial: string }
-  permisos: string[]
-}
 
 interface Sede {
   id: string
@@ -63,11 +57,6 @@ export default function PanelPage() {
     void cargar()
   }, [cargar])
 
-  async function salir() {
-    await api('/api/auth/logout', { body: {} }).catch(() => {})
-    router.replace('/login')
-  }
-
   if (error) return <p className="p-6 text-destructive">{error}</p>
   if (!me || !sedes) return <p className="p-6 text-muted-foreground">Cargando…</p>
 
@@ -75,17 +64,7 @@ export default function PanelPage() {
 
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 p-6">
-      <header className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold">{me.comercio.razonSocial}</h1>
-          <p className="text-sm text-muted-foreground">
-            {me.perfil.nombre} · {ROL_LABEL[me.perfil.rol]}
-          </p>
-        </div>
-        <Button variant="outline" onClick={salir}>
-          Salir
-        </Button>
-      </header>
+      <Encabezado me={me} />
 
       <section className="flex flex-col gap-4">
         <h2 className="text-lg font-medium">Sedes y cajas</h2>
