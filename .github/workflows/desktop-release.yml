@@ -57,7 +57,6 @@ jobs:
           projectPath: apps/desktop
           tauriScript: pnpm tauri
           args: ${{ env.HAY_FIRMA == 'true' && '--bundles nsis --config src-tauri/tauri.updater.conf.json' || '--bundles nsis' }}
-          includeUpdaterJson: ${{ env.HAY_FIRMA == 'true' }}
           uploadWorkflowArtifacts: true
           # Empty unless the run was triggered by a tag → no release on branch pushes.
           tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
