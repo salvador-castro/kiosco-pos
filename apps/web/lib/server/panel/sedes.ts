@@ -156,3 +156,116 @@ export async function crearCaja(
     })
   }
 }
+
+export interface SedeBasica {
+  nombre: string
+  codigo: string
+  domicilio: string | null
+}
+
+/** Edits a sede's name, code and address. Fiscal data is managed separately (not touched). */
+export async function editarSede(
+  db: DbLike,
+  actor: Actor,
+  sedeId: string,
+  d: SedeBasica,
+): Promise<{ id: string }> {
+  const [sede] = await db
+    .select({ id: sedes.id })
+    .from(sedes)
+    .where(
+      and(eq(sedes.id, sedeId), eq(sedes.comercioId, actor.comercioId), isNull(sedes.deletedAt)),
+    )
+  if (!sede) throw new ApiError(404, 'sede_inexistente', 'La sede no existe')
+  try {
+    await db
+      .update(sedes)
+      .set(d)
+      .where(and(eq(sedes.id, sedeId), eq(sedes.comercioId, actor.comercioId)))
+    await db.insert(eventosPanel).values({
+      tipo: 'sede_editada',
+      comercioId: actor.comercioId,
+      perfilId: actor.perfilId,
+      detalle: { sedeId, nombre: d.nombre, codigo: d.codigo },
+    })
+    return { id: sedeId }
+  } catch (err) {
+    duplicado(err, {
+      sedes_nombre_key: `Ya hay una sede llamada ${d.nombre}`,
+      sedes_codigo_key: `El código ${d.codigo} ya lo usa otra sede`,
+    })
+  }
+}
+
+async function cajaDelComercio(db: DbLike, actor: Actor, cajaId: string) {
+  const [caja] = await db
+    .select({ id: cajas.id, sedeId: cajas.sedeId, nombre: cajas.nombre, numero: cajas.numero })
+    .from(cajas)
+    .where(
+      and(eq(cajas.id, cajaId), eq(cajas.comercioId, actor.comercioId), isNull(cajas.deletedAt)),
+    )
+  if (!caja) throw new ApiError(404, 'caja_inexistente', 'La caja no existe')
+  return caja
+}
+
+/** Edits a caja's name and number. `d` validated with cajaSchema. */
+export async function editarCaja(
+  db: DbLike,
+  actor: Actor,
+  cajaId: string,
+  d: { nombre: string; numero: number },
+): Promise<{ id: string }> {
+  await cajaDelComercio(db, actor, cajaId)
+  try {
+    await db
+      .update(cajas)
+      .set(d)
+      .where(and(eq(cajas.id, cajaId), eq(cajas.comercioId, actor.comercioId)))
+    await db.insert(eventosPanel).values({
+      tipo: 'caja_editada',
+      comercioId: actor.comercioId,
+      perfilId: actor.perfilId,
+      detalle: { cajaId, nombre: d.nombre, numero: d.numero },
+    })
+    return { id: cajaId }
+  } catch (err) {
+    duplicado(err, {
+      cajas_nombre_key: `Ya hay una caja llamada ${d.nombre} en esta sede`,
+      cajas_numero_key: `La caja número ${d.numero} ya existe en esta sede`,
+    })
+  }
+}
+
+/**
+ * Soft-deletes a caja. A caja with a PC still linked must be unlinked first (so its token
+ * is revoked and it can't keep syncing). Its past sales and shifts stay.
+ */
+export async function eliminarCaja(
+  db: DbLike,
+  actor: Actor,
+  cajaId: string,
+  ahora = new Date(),
+): Promise<void> {
+  const caja = await cajaDelComercio(db, actor, cajaId)
+  const [dispositivo] = await db
+    .select({ id: dispositivosCaja.id })
+    .from(dispositivosCaja)
+    .where(and(eq(dispositivosCaja.cajaId, cajaId), isNull(dispositivosCaja.revocadoEn)))
+  if (dispositivo) {
+    throw new ApiError(
+      409,
+      'caja_con_pc',
+      'La caja tiene una PC vinculada. Desvinculala antes de eliminarla.',
+    )
+  }
+  await db
+    .update(cajas)
+    .set({ deletedAt: ahora })
+    .where(and(eq(cajas.id, cajaId), eq(cajas.comercioId, actor.comercioId)))
+  await db.insert(eventosPanel).values({
+    tipo: 'caja_eliminada',
+    comercioId: actor.comercioId,
+    perfilId: actor.perfilId,
+    detalle: { cajaId, sedeId: caja.sedeId, nombre: caja.nombre, numero: caja.numero },
+  })
+}

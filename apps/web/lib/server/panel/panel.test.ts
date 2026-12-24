@@ -7,7 +7,7 @@ import { hashPassword } from '../credenciales'
 import { comercios, credenciales, eventosPanel, perfiles, sesiones } from '../db/schema'
 import type { DbLike } from '../db/tipo'
 import { hashToken } from '../tokens'
-import { crearCaja, crearSede, listarSedes } from './sedes'
+import { crearCaja, crearSede, editarCaja, editarSede, eliminarCaja, listarSedes } from './sedes'
 import {
   BLOQUEO_MS,
   buscarSesion,
@@ -177,6 +177,46 @@ describe('sedes y cajas', () => {
       expect.objectContaining({ nombre: 'Caja 1', pcVinculada: false }),
     ])
     expect(await listarSedes(db, otroComercioId)).toEqual([])
+  })
+
+  it('edita una sede y una caja, y elimina una caja sin PC', async () => {
+    const a = { comercioId, perfilId: (await db.select().from(perfiles).limit(1))[0]!.id }
+    const { id: sedeId } = await crearSede(db, a, {
+      nombre: 'Flores',
+      codigo: 'FLO',
+      domicilio: null,
+      razonSocial: null,
+      cuit: null,
+      condicionIva: null,
+      inicioActividades: null,
+      puntoVenta: null,
+    })
+    const { id: cajaId } = await crearCaja(db, a, sedeId, { nombre: 'Caja 1', numero: 1 })
+    await editarSede(db, a, sedeId, {
+      nombre: 'Flores Norte',
+      codigo: 'FLN',
+      domicilio: 'Rivadavia 1',
+    })
+    await editarCaja(db, a, cajaId, { nombre: 'Principal', numero: 2 })
+    const sede = (await listarSedes(db, comercioId)).find((x) => x.id === sedeId)
+    expect(sede).toMatchObject({ nombre: 'Flores Norte', codigo: 'FLN', domicilio: 'Rivadavia 1' })
+    expect(sede!.cajas).toEqual([expect.objectContaining({ nombre: 'Principal', numero: 2 })])
+    await eliminarCaja(db, a, cajaId)
+    expect((await listarSedes(db, comercioId)).find((x) => x.id === sedeId)!.cajas).toEqual([])
+    await expect(editarCaja(db, a, cajaId, { nombre: 'X', numero: 3 })).rejects.toMatchObject({
+      status: 404,
+    })
+  })
+
+  it('no edita sedes de otro comercio', async () => {
+    const ajena = (await listarSedes(db, comercioId))[0]!
+    await expect(
+      editarSede(db, { comercioId: otroComercioId, perfilId: 'x' }, ajena.id, {
+        nombre: 'Hack',
+        codigo: 'HCK',
+        domicilio: null,
+      }),
+    ).rejects.toMatchObject({ status: 404 })
   })
 
   it('no deja crear cajas en la sede de otro comercio', async () => {

@@ -1,5 +1,6 @@
 'use client'
 
+import { Pencil, Trash2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { type Me } from '@/components/panel/encabezado'
@@ -72,6 +73,8 @@ export default function SedesPage() {
   const [me, setMe] = useState<Me | null>(null)
   const [sedes, setSedes] = useState<Sede[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [editandoSede, setEditandoSede] = useState<string | null>(null)
+  const [editandoCaja, setEditandoCaja] = useState<string | null>(null)
 
   const cargar = useCallback(async () => {
     try {
@@ -94,6 +97,23 @@ export default function SedesPage() {
 
   const gestiona = me.permisos.includes('sedes.gestionar')
 
+  async function eliminarCaja(s: Sede, c: Sede['cajas'][number]) {
+    if (
+      !window.confirm(
+        `¿Eliminar la caja #${c.numero} “${c.nombre}” de ${s.nombre}? Sus ventas y turnos quedan guardados.`,
+      )
+    ) {
+      return
+    }
+    try {
+      await api(`/api/sedes/${s.id}/cajas/${c.id}`, { method: 'DELETE' })
+      setEditandoCaja(null)
+      await cargar()
+    } catch (e) {
+      setError(mensajeDeError(e))
+    }
+  }
+
   return (
     <Shell me={me} titulo="Sedes y cajas">
       <section className="flex flex-col gap-4">
@@ -103,19 +123,36 @@ export default function SedesPage() {
         {sedes.map((s) => (
           <Card key={s.id}>
             <CardHeader>
-              <CardTitle>
-                {s.nombre} <Badge variant="secondary">{s.codigo}</Badge>
-              </CardTitle>
-              {s.domicilio && <CardDescription>{s.domicilio}</CardDescription>}
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <CardTitle>
+                    {s.nombre} <Badge variant="secondary">{s.codigo}</Badge>
+                  </CardTitle>
+                  {s.domicilio && <CardDescription>{s.domicilio}</CardDescription>}
+                </div>
+                {gestiona && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setEditandoSede((v) => (v === s.id ? null : s.id))}
+                  >
+                    <Pencil className="size-4" />
+                    Editar
+                  </Button>
+                )}
+              </div>
+              {editandoSede === s.id && (
+                <EditarSede sede={s} alGuardar={cargar} onCerrar={() => setEditandoSede(null)} />
+              )}
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
               {s.cajas.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Sin cajas.</p>
               ) : (
-                <ul className="flex flex-col gap-1 text-sm">
+                <ul className="flex flex-col gap-2 text-sm">
                   {s.cajas.map((c) => (
-                    <li key={c.id} className="flex flex-col gap-0.5">
-                      <div className="flex items-center gap-2">
+                    <li key={c.id} className="flex flex-col gap-1">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono">#{c.numero}</span> {c.nombre}
                         <Badge variant={c.pcVinculada ? 'default' : 'outline'}>
                           {c.pcVinculada ? 'PC vinculada' : 'Sin PC'}
@@ -133,7 +170,34 @@ export default function SedesPage() {
                             {c.versionApp ? ` · v${c.versionApp}` : ''}
                           </span>
                         )}
+                        {gestiona && (
+                          <span className="ml-auto flex items-center gap-1">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setEditandoCaja((v) => (v === c.id ? null : c.id))}
+                            >
+                              <Pencil className="size-4" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="text-destructive"
+                              onClick={() => void eliminarCaja(s, c)}
+                            >
+                              <Trash2 className="size-4" />
+                            </Button>
+                          </span>
+                        )}
                       </div>
+                      {editandoCaja === c.id && (
+                        <EditarCaja
+                          sede={s}
+                          caja={c}
+                          alGuardar={cargar}
+                          onCerrar={() => setEditandoCaja(null)}
+                        />
+                      )}
                       {c.estadoCola && <EstadoCola e={c.estadoCola} />}
                     </li>
                   ))}
@@ -152,14 +216,19 @@ export default function SedesPage() {
 function useFormulario(alCrear: () => Promise<void>) {
   const [error, setError] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
-  async function enviar(e: FormEvent<HTMLFormElement>, ruta: string, body: unknown) {
+  async function enviar(
+    e: FormEvent<HTMLFormElement>,
+    ruta: string,
+    body: unknown,
+    method = 'POST',
+  ) {
     e.preventDefault()
     const form = e.currentTarget
     setError(null)
     setEnviando(true)
     try {
-      await api(ruta, { body })
-      form.reset()
+      await api(ruta, { method, body })
+      if (method === 'POST') form.reset()
       await alCrear()
     } catch (err) {
       setError(mensajeDeError(err))
@@ -259,6 +328,135 @@ function NuevaCaja({ sede, alCrear }: { sede: Sede; alCrear: () => Promise<void>
       </div>
       <Button type="submit" size="sm" variant="secondary" disabled={enviando}>
         Agregar
+      </Button>
+      {error && <p className="w-full text-sm text-destructive">{error}</p>}
+    </form>
+  )
+}
+
+function EditarSede({
+  sede,
+  alGuardar,
+  onCerrar,
+}: {
+  sede: Sede
+  alGuardar: () => Promise<void>
+  onCerrar: () => void
+}) {
+  const { error, enviando, enviar } = useFormulario(async () => {
+    await alGuardar()
+    onCerrar()
+  })
+  return (
+    <form
+      className="mt-3 grid gap-3 rounded-lg border border-border bg-background p-3 sm:grid-cols-[2fr_1fr_3fr_auto] sm:items-end"
+      onSubmit={(e) => {
+        const f = new FormData(e.currentTarget)
+        void enviar(
+          e,
+          `/api/sedes/${sede.id}`,
+          { nombre: f.get('nombre'), codigo: f.get('codigo'), domicilio: f.get('domicilio') },
+          'PATCH',
+        )
+      }}
+    >
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`es-nombre-${sede.id}`} className="text-xs">
+          Nombre
+        </Label>
+        <Input id={`es-nombre-${sede.id}`} name="nombre" required defaultValue={sede.nombre} />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`es-codigo-${sede.id}`} className="text-xs">
+          Código
+        </Label>
+        <Input
+          id={`es-codigo-${sede.id}`}
+          name="codigo"
+          required
+          maxLength={4}
+          defaultValue={sede.codigo}
+        />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`es-dom-${sede.id}`} className="text-xs">
+          Domicilio
+        </Label>
+        <Input id={`es-dom-${sede.id}`} name="domicilio" defaultValue={sede.domicilio ?? ''} />
+      </div>
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" disabled={enviando}>
+          Guardar
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={onCerrar}>
+          Cancelar
+        </Button>
+      </div>
+      {error && <p className="text-sm text-destructive sm:col-span-4">{error}</p>}
+    </form>
+  )
+}
+
+function EditarCaja({
+  sede,
+  caja,
+  alGuardar,
+  onCerrar,
+}: {
+  sede: Sede
+  caja: Sede['cajas'][number]
+  alGuardar: () => Promise<void>
+  onCerrar: () => void
+}) {
+  const { error, enviando, enviar } = useFormulario(async () => {
+    await alGuardar()
+    onCerrar()
+  })
+  return (
+    <form
+      className="flex flex-wrap items-end gap-2 rounded-lg border border-border bg-background p-3"
+      onSubmit={(e) => {
+        const f = new FormData(e.currentTarget)
+        void enviar(
+          e,
+          `/api/sedes/${sede.id}/cajas/${caja.id}`,
+          { nombre: f.get('nombre'), numero: f.get('numero') },
+          'PATCH',
+        )
+      }}
+    >
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`ec-nombre-${caja.id}`} className="text-xs">
+          Nombre
+        </Label>
+        <Input
+          id={`ec-nombre-${caja.id}`}
+          name="nombre"
+          required
+          defaultValue={caja.nombre}
+          className="w-40"
+        />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`ec-numero-${caja.id}`} className="text-xs">
+          Número
+        </Label>
+        <Input
+          id={`ec-numero-${caja.id}`}
+          name="numero"
+          type="number"
+          min={1}
+          max={99}
+          required
+          defaultValue={caja.numero}
+          className="w-20"
+        />
+      </div>
+      <Button type="submit" size="sm" disabled={enviando}>
+        Guardar
+      </Button>
+      <Button type="button" size="sm" variant="ghost" onClick={onCerrar}>
+        Cancelar
       </Button>
       {error && <p className="w-full text-sm text-destructive">{error}</p>}
     </form>

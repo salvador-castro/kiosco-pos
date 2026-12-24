@@ -53,15 +53,21 @@ const datosFiscales = {
     }),
 }
 
+/** Name, code and address — the sede fields edited from the panel (fiscal data is separate). */
+export const sedeBasicaSchema = z.object({
+  nombre: z.string().trim().min(1, 'Ingresá el nombre de la sede').max(60),
+  codigo: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9]{2,4}$/, 'El código lleva de 2 a 4 letras o números (ej.: CAM)'),
+  domicilio: z.string().trim().max(200).transform(vacioANull),
+})
+export type SedeBasicaInput = z.input<typeof sedeBasicaSchema>
+
 export const sedeSchema = z
   .object({
-    nombre: z.string().trim().min(1, 'Ingresá el nombre de la sede').max(60),
-    codigo: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .regex(/^[A-Z0-9]{2,4}$/, 'El código lleva de 2 a 4 letras o números (ej.: CAM)'),
-    domicilio: z.string().trim().max(200).transform(vacioANull),
+    ...sedeBasicaSchema.shape,
     ...datosFiscales,
   })
   .superRefine((s, ctx) => {

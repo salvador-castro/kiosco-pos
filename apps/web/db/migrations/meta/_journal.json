@@ -127,6 +127,13 @@
       "when": 1798112545674,
       "tag": "0017_venta_anulada",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798114261904,
+      "tag": "0018_crud_sedes_cajas",
+      "breakpoints": true
     }
   ]
 }
