@@ -176,6 +176,31 @@ export async function listarCertificados(db: DbLike, comercioId: string) {
   }))
 }
 
+/**
+ * Delete a stored certificate (CUIT + environment) of the comercio. A sede that invoices
+ * with that CUIT will stop being able to until another one is loaded; the UI warns first.
+ */
+export async function eliminarCertificado(
+  db: DbLike,
+  comercioId: string,
+  cuit: string,
+  ambiente: AmbienteArca,
+): Promise<void> {
+  const borradas = await db
+    .delete(arcaCertificados)
+    .where(
+      and(
+        eq(arcaCertificados.comercioId, comercioId),
+        eq(arcaCertificados.cuit, cuit),
+        eq(arcaCertificados.ambiente, ambiente),
+      ),
+    )
+    .returning({ cuit: arcaCertificados.cuit })
+  if (borradas.length === 0) {
+    throw new ApiError(404, 'certificado_inexistente', 'Ese certificado no existe')
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Ticket de acceso (WSAA)
 // ---------------------------------------------------------------------------

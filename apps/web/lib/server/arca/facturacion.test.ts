@@ -20,7 +20,9 @@ import type { DbLike } from '../db/tipo'
 import { ArcaError } from './soap'
 import {
   crearComprobantesPendientes,
+  eliminarCertificado,
   guardarCertificado,
+  listarCertificados,
   procesarPendientes,
   type ClienteArca,
 } from './facturacion'
@@ -243,6 +245,23 @@ describe('certificados', () => {
     await expect(
       guardarCertificado(db, { comercioId, perfilId }, { ...v, ambiente: 'homologacion' }, clave),
     ).rejects.toMatchObject({ code: 'certificado_vencido' })
+  })
+
+  it('elimina un certificado cargado', async () => {
+    const OTRO_CUIT = '30714415749'
+    const c = certificado(OTRO_CUIT)
+    await guardarCertificado(
+      db,
+      { comercioId, perfilId },
+      { ...c, ambiente: 'homologacion' },
+      clave,
+    )
+    expect((await listarCertificados(db, comercioId)).some((x) => x.cuit === OTRO_CUIT)).toBe(true)
+    await eliminarCertificado(db, comercioId, OTRO_CUIT, 'homologacion')
+    expect((await listarCertificados(db, comercioId)).some((x) => x.cuit === OTRO_CUIT)).toBe(false)
+    await expect(
+      eliminarCertificado(db, comercioId, OTRO_CUIT, 'homologacion'),
+    ).rejects.toMatchObject({ status: 404 })
   })
 })
 

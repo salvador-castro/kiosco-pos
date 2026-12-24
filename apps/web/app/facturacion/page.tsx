@@ -1,12 +1,20 @@
 'use client'
 
-import { formatARS, formatCuit, NOMBRE_COMPROBANTE, type TipoComprobante } from '@kiosco/shared'
+import {
+  CONDICION_IVA_LABEL,
+  CONDICIONES_IVA,
+  formatARS,
+  formatCuit,
+  NOMBRE_COMPROBANTE,
+  type TipoComprobante,
+} from '@kiosco/shared'
 import { useCallback, useEffect, useState } from 'react'
 import { useMe } from '@/components/panel/encabezado'
 import { Shell } from '@/components/panel/shell'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api, mensajeDeError } from '@/lib/cliente'
 
@@ -18,6 +26,9 @@ interface Estado {
     id: string
     nombre: string
     cuit: string | null
+    razonSocial: string | null
+    condicionIva: string | null
+    inicioActividades: string | null
     puntoVenta: number | null
     facturacionDesde: string | null
     faltan: string[]
@@ -49,6 +60,7 @@ export default function FacturacionPage() {
   const [estado, setEstado] = useState<Estado | null>(null)
   const [errorCarga, setErrorCarga] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
+  const [fiscalDe, setFiscalDe] = useState<string | null>(null)
 
   const cargar = useCallback(async () => {
     try {
@@ -137,50 +149,73 @@ export default function FacturacionPage() {
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
               {estado.sedes.map((s) => (
-                <div key={s.id} className="flex flex-wrap items-center gap-3 border-b pb-3">
-                  <div className="min-w-48 flex-1">
-                    <div className="font-medium">{s.nombre}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {s.cuit ? `CUIT ${formatCuit(s.cuit)}` : 'Sin CUIT'}
-                      {s.puntoVenta ? ` · Punto de venta ${s.puntoVenta}` : ''}
+                <div key={s.id} className="flex flex-col gap-2 border-b pb-3">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="min-w-48 flex-1">
+                      <div className="font-medium">{s.nombre}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {s.cuit ? `CUIT ${formatCuit(s.cuit)}` : 'Sin CUIT'}
+                        {s.puntoVenta ? ` · Punto de venta ${s.puntoVenta}` : ''}
+                      </div>
+                      {s.faltan.length > 0 && (
+                        <div className="text-xs text-destructive">Falta: {s.faltan.join(', ')}</div>
+                      )}
                     </div>
-                    {s.faltan.length > 0 && (
-                      <div className="text-xs text-destructive">Falta: {s.faltan.join(', ')}</div>
+                    {s.facturacionDesde ? (
+                      <Badge>Factura desde {fecha(s.facturacionDesde)}</Badge>
+                    ) : (
+                      <Badge variant="secondary">No factura</Badge>
+                    )}
+                    {puede && s.faltan.length > 0 && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setFiscalDe((v) => (v === s.id ? null : s.id))}
+                      >
+                        {fiscalDe === s.id ? 'Cancelar' : 'Cargar datos fiscales'}
+                      </Button>
+                    )}
+                    {puede && (
+                      <Button
+                        size="sm"
+                        variant={s.facturacionDesde ? 'outline' : 'default'}
+                        disabled={!s.facturacionDesde && s.faltan.length > 0}
+                        onClick={() => {
+                          const activa = !s.facturacionDesde
+                          if (
+                            activa &&
+                            !window.confirm(
+                              `Desde ahora, cada venta de ${s.nombre} se factura ante ARCA (${AMBIENTE_LABEL[estado.ambiente]}). ¿Activar?`,
+                            )
+                          )
+                            return
+                          void accion(
+                            () => api(`/api/arca/sedes/${s.id}`, { body: { activa } }),
+                            activa
+                              ? `${s.nombre} factura desde ahora`
+                              : `${s.nombre} ya no factura`,
+                          )
+                        }}
+                      >
+                        {s.facturacionDesde ? 'Dejar de facturar' : 'Activar'}
+                      </Button>
                     )}
                   </div>
-                  {s.facturacionDesde ? (
-                    <Badge>Factura desde {fecha(s.facturacionDesde)}</Badge>
-                  ) : (
-                    <Badge variant="secondary">No factura</Badge>
-                  )}
-                  {puede && (
-                    <Button
-                      size="sm"
-                      variant={s.facturacionDesde ? 'outline' : 'default'}
-                      disabled={!s.facturacionDesde && s.faltan.length > 0}
-                      onClick={() => {
-                        const activa = !s.facturacionDesde
-                        if (
-                          activa &&
-                          !window.confirm(
-                            `Desde ahora, cada venta de ${s.nombre} se factura ante ARCA (${AMBIENTE_LABEL[estado.ambiente]}). ¿Activar?`,
-                          )
-                        )
-                          return
-                        void accion(
-                          () => api(`/api/arca/sedes/${s.id}`, { body: { activa } }),
-                          activa ? `${s.nombre} factura desde ahora` : `${s.nombre} ya no factura`,
-                        )
+                  {fiscalDe === s.id && (
+                    <FiscalSede
+                      sede={s}
+                      cuitSugerido={estado.certificados[0]?.cuit ?? ''}
+                      onHecho={() => {
+                        setFiscalDe(null)
+                        setAviso(`Datos fiscales de ${s.nombre} guardados`)
+                        void cargar()
                       }}
-                    >
-                      {s.facturacionDesde ? 'Dejar de facturar' : 'Activar'}
-                    </Button>
+                    />
                   )}
                 </div>
               ))}
               <p className="text-xs text-muted-foreground">
-                Razón social, CUIT, condición frente al IVA y punto de venta se cargan en Sedes y
-                cajas → Datos fiscales.
+                También podés cargar estos datos en Sedes y cajas → Datos fiscales.
               </p>
             </CardContent>
           </Card>
@@ -264,6 +299,107 @@ export default function FacturacionPage() {
   )
 }
 
+/** Inline fiscal-data editor for a sede, shown next to its "Falta…" on Facturación. */
+function FiscalSede({
+  sede,
+  cuitSugerido,
+  onHecho,
+}: {
+  sede: Estado['sedes'][number]
+  cuitSugerido: string
+  onHecho: () => void
+}) {
+  const [razonSocial, setRazonSocial] = useState(sede.razonSocial ?? '')
+  const [cuit, setCuit] = useState(sede.cuit ?? cuitSugerido)
+  const [condicionIva, setCondicionIva] = useState(sede.condicionIva ?? '')
+  const [puntoVenta, setPuntoVenta] = useState(sede.puntoVenta ? String(sede.puntoVenta) : '')
+  const [inicioActividades, setInicio] = useState(sede.inicioActividades ?? '')
+  const [error, setError] = useState<string | null>(null)
+  const [enviando, setEnviando] = useState(false)
+
+  async function guardar(e: React.FormEvent) {
+    e.preventDefault()
+    setError(null)
+    setEnviando(true)
+    try {
+      await api(`/api/sedes/${sede.id}/fiscal`, {
+        method: 'PATCH',
+        body: {
+          razonSocial,
+          cuit,
+          condicionIva,
+          inicioActividades: inicioActividades || null,
+          puntoVenta,
+        },
+      })
+      onHecho()
+    } catch (err) {
+      setError(mensajeDeError(err))
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  return (
+    <form
+      className="grid gap-3 rounded-lg border bg-background p-3 sm:grid-cols-2"
+      onSubmit={(e) => void guardar(e)}
+    >
+      <p className="text-xs text-muted-foreground sm:col-span-2">
+        Datos del emisor para facturar en esta sede. El CUIT viene del certificado; ajustá lo que
+        haga falta.
+      </p>
+      <div className="flex flex-col gap-1">
+        <Label className="text-xs">Razón social</Label>
+        <Input value={razonSocial} onChange={(e) => setRazonSocial(e.target.value)} />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label className="text-xs">CUIT</Label>
+        <Input
+          inputMode="numeric"
+          value={cuit}
+          onChange={(e) => setCuit(e.target.value)}
+          placeholder="33714415749"
+        />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label className="text-xs">Condición frente al IVA</Label>
+        <select
+          className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+          value={condicionIva}
+          onChange={(e) => setCondicionIva(e.target.value)}
+        >
+          <option value="">Sin especificar</option>
+          {CONDICIONES_IVA.map((c) => (
+            <option key={c} value={c}>
+              {CONDICION_IVA_LABEL[c]}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label className="text-xs">Punto de venta</Label>
+        <Input
+          inputMode="numeric"
+          value={puntoVenta}
+          onChange={(e) => setPuntoVenta(e.target.value)}
+          placeholder="1"
+        />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label className="text-xs">Inicio de actividades</Label>
+        <Input type="date" value={inicioActividades} onChange={(e) => setInicio(e.target.value)} />
+      </div>
+      <div className="flex items-end gap-2">
+        <Button type="submit" size="sm" disabled={enviando}>
+          Guardar
+        </Button>
+      </div>
+      {error && <p className="text-sm text-destructive sm:col-span-2">{error}</p>}
+    </form>
+  )
+}
+
 function Certificados({
   estado,
   puede,
@@ -293,6 +429,23 @@ function Certificados({
       setMsg(mensajeDeError(e))
     }
   }
+  async function eliminar(c: Estado['certificados'][number]) {
+    if (
+      !window.confirm(
+        `¿Eliminar el certificado de ${formatCuit(c.cuit)} (${AMBIENTE_LABEL[c.ambiente]})? Una sede que facture con ese CUIT dejará de poder hacerlo hasta cargar otro.`,
+      )
+    )
+      return
+    try {
+      await api(`/api/arca/certificado?cuit=${encodeURIComponent(c.cuit)}&ambiente=${c.ambiente}`, {
+        method: 'DELETE',
+      })
+      setMsg(`Certificado de ${formatCuit(c.cuit)} eliminado`)
+      await alGuardar()
+    } catch (e) {
+      setMsg(mensajeDeError(e))
+    }
+  }
   return (
     <Card>
       <CardHeader>
@@ -309,11 +462,18 @@ function Certificados({
         {estado.certificados.map((c) => {
           const dias = diasHasta(c.validoHasta)
           return (
-            <div key={`${c.cuit}-${c.ambiente}`} className="text-sm">
-              <span className="font-medium">CUIT {formatCuit(c.cuit)}</span> ·{' '}
-              {AMBIENTE_LABEL[c.ambiente]} · vence {fecha(c.validoHasta)}{' '}
-              {dias < 30 && <Badge variant="destructive">Vence en {dias} días</Badge>}
-              <div className="text-xs text-muted-foreground">{c.sujeto}</div>
+            <div key={`${c.cuit}-${c.ambiente}`} className="flex items-start gap-3 text-sm">
+              <div className="flex-1">
+                <span className="font-medium">CUIT {formatCuit(c.cuit)}</span> ·{' '}
+                {AMBIENTE_LABEL[c.ambiente]} · vence {fecha(c.validoHasta)}{' '}
+                {dias < 30 && <Badge variant="destructive">Vence en {dias} días</Badge>}
+                <div className="text-xs text-muted-foreground">{c.sujeto}</div>
+              </div>
+              {puede && (
+                <Button size="sm" variant="ghost" onClick={() => void eliminar(c)}>
+                  Eliminar
+                </Button>
+              )}
             </div>
           )
         })}
