@@ -82,6 +82,9 @@ export const TIPOS_EVENTO_PANEL = [
   'arca_facturacion_cambiada',
   'precios_actualizados',
   'producto_editado',
+  'usuario_desactivado',
+  'usuario_reactivado',
+  'usuario_sedes_cambiadas',
 ] as const
 export type TipoEventoPanel = (typeof TIPOS_EVENTO_PANEL)[number]
 export const tipoEventoPanel = pgEnum('tipo_evento_panel', TIPOS_EVENTO_PANEL)

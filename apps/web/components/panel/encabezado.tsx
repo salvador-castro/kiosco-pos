@@ -9,7 +9,7 @@ import { api, esSinSesion, mensajeDeError } from '@/lib/cliente'
 import { cn } from '@/lib/utils'
 
 export interface Me {
-  perfil: { nombre: string; rol: Rol }
+  perfil: { id: string; nombre: string; rol: Rol }
   comercio: { razonSocial: string }
   permisos: string[]
 }
@@ -20,6 +20,7 @@ const SECCIONES = [
   { ruta: '/compras', nombre: 'Compras y envíos' },
   { ruta: '/facturacion', nombre: 'Facturación' },
   { ruta: '/reportes', nombre: 'Reportes' },
+  { ruta: '/usuarios', nombre: 'Usuarios' },
 ] as const
 
 /** Session of the panel: redirects to /login when there's none. */
