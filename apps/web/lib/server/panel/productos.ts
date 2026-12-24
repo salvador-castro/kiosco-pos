@@ -40,15 +40,16 @@ export interface ProductoPanel {
 }
 
 /**
- * First 200 live products, by name; `busqueda` matches the name or a code prefix and
- * `pendientes` keeps only the ones waiting for review.
- */
-export async function listarProductosPanel(
+/** Default page size for the panel product list. */
+export const PRODUCTOS_POR_PAGINA = 50
+
+/** The shared filter of the panel product list (name or code prefix, pending review). */
+function condicionesProductos(
   db: DbLike,
   comercioId: string,
-  busqueda = '',
-  { pendientes = false } = {},
-): Promise<ProductoPanel[]> {
+  busqueda: string,
+  pendientes: boolean,
+) {
   const b = busqueda.trim().replace(/[\\%_]/g, (c) => `\\${c}`)
   const conCodigo = db
     .select({ id: productoCodigos.productoId })
@@ -60,6 +61,38 @@ export async function listarProductosPanel(
         ilike(productoCodigos.codigo, `${b}%`),
       ),
     )
+  return and(
+    eq(productos.comercioId, comercioId),
+    isNull(productos.deletedAt),
+    b ? or(ilike(productos.nombre, `%${b}%`), inArray(productos.id, conCodigo)) : undefined,
+    pendientes ? eq(productos.revisionPendiente, true) : undefined,
+  )
+}
+
+/** How many products match the filter (for pagination). */
+export async function contarProductosPanel(
+  db: DbLike,
+  comercioId: string,
+  busqueda = '',
+  { pendientes = false } = {},
+): Promise<number> {
+  const [r] = await db
+    .select({ n: sql<number>`count(*)::int`.mapWith(Number) })
+    .from(productos)
+    .where(condicionesProductos(db, comercioId, busqueda, pendientes))
+  return r?.n ?? 0
+}
+
+/**
+ * One page of live products, by name; `busqueda` matches the name or a code prefix and
+ * `pendientes` keeps only the ones waiting for review.
+ */
+export async function listarProductosPanel(
+  db: DbLike,
+  comercioId: string,
+  busqueda = '',
+  { pendientes = false, pagina = 0, porPagina = 200 } = {},
+): Promise<ProductoPanel[]> {
   const filas = await db
     .select({
       id: productos.id,
@@ -76,16 +109,10 @@ export async function listarProductosPanel(
       categorias,
       and(eq(categorias.comercioId, comercioId), eq(categorias.id, productos.categoriaId)),
     )
-    .where(
-      and(
-        eq(productos.comercioId, comercioId),
-        isNull(productos.deletedAt),
-        b ? or(ilike(productos.nombre, `%${b}%`), inArray(productos.id, conCodigo)) : undefined,
-        pendientes ? eq(productos.revisionPendiente, true) : undefined,
-      ),
-    )
+    .where(condicionesProductos(db, comercioId, busqueda, pendientes))
     .orderBy(asc(productos.nombre))
-    .limit(200)
+    .limit(porPagina)
+    .offset(Math.max(0, pagina) * porPagina)
   const codigos = filas.length
     ? await db
         .select({ productoId: productoCodigos.productoId, codigo: productoCodigos.codigo })

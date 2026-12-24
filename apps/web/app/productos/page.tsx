@@ -56,12 +56,23 @@ export default function ProductosPage() {
   const [editando, setEditando] = useState<string | null>(null)
 
   const [pendientes, setPendientes] = useState(false)
-  const cargar = useCallback(async (b: string, soloPendientes = false) => {
+  const [pagina, setPagina] = useState(0)
+  const [total, setTotal] = useState(0)
+  const [porPagina, setPorPagina] = useState(50)
+  const cargar = useCallback(async (b: string, soloPendientes = false, p = 0) => {
     try {
-      const r = await api<{ productos: Producto[] }>(
-        `/api/productos?busqueda=${encodeURIComponent(b)}${soloPendientes ? '&pendientes=1' : ''}`,
+      const r = await api<{
+        productos: Producto[]
+        total: number
+        porPagina: number
+      }>(
+        `/api/productos?busqueda=${encodeURIComponent(b)}${
+          soloPendientes ? '&pendientes=1' : ''
+        }&pagina=${p}`,
       )
       setProductos(r.productos)
+      setTotal(r.total)
+      setPorPagina(r.porPagina)
       setErrorLista(null)
     } catch (e) {
       setErrorLista(mensajeDeError(e))
@@ -69,9 +80,9 @@ export default function ProductosPage() {
   }, [])
 
   useEffect(() => {
-    const t = setTimeout(() => void cargar(busqueda, pendientes), 250)
+    const t = setTimeout(() => void cargar(busqueda, pendientes, pagina), 250)
     return () => clearTimeout(t)
-  }, [busqueda, pendientes, cargar])
+  }, [busqueda, pendientes, pagina, cargar])
 
   if (error) return <p className="p-6 text-destructive">{error}</p>
   if (!me) return <p className="p-6 text-muted-foreground">Cargando…</p>
@@ -111,7 +122,10 @@ export default function ProductosPage() {
             <input
               type="checkbox"
               checked={pendientes}
-              onChange={(e) => setPendientes(e.target.checked)}
+              onChange={(e) => {
+                setPagina(0)
+                setPendientes(e.target.checked)
+              }}
             />
             Pendientes de revisión
           </label>
@@ -119,7 +133,10 @@ export default function ProductosPage() {
             className="max-w-xs"
             placeholder="Buscar por nombre o código"
             value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
+            onChange={(e) => {
+              setPagina(0)
+              setBusqueda(e.target.value)
+            }}
           />
         </div>
         {errorLista && <p className="text-sm text-destructive">{errorLista}</p>}
@@ -167,11 +184,31 @@ export default function ProductosPage() {
                 ))}
               </tbody>
             </table>
-            {productos.length === 200 && (
-              <p className="p-2 text-xs text-muted-foreground">
-                Se muestran los primeros 200. Buscá para encontrar el resto.
-              </p>
-            )}
+          </div>
+        )}
+        {total > 0 && (
+          <div className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
+            <span>
+              {pagina * porPagina + 1}–{Math.min(total, (pagina + 1) * porPagina)} de {total}
+            </span>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={pagina === 0}
+                onClick={() => setPagina((p) => Math.max(0, p - 1))}
+              >
+                Anterior
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={(pagina + 1) * porPagina >= total}
+                onClick={() => setPagina((p) => p + 1)}
+              >
+                Siguiente
+              </Button>
+            </div>
           </div>
         )}
       </section>

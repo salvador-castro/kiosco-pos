@@ -15,7 +15,12 @@ import {
 import type { DbLike } from '../db/tipo'
 import { procesarPull } from '../sync/pull'
 import { csvProductos } from '@kiosco/shared'
-import { exportarProductos, importarProductos, listarProductosPanel } from './productos'
+import {
+  contarProductosPanel,
+  exportarProductos,
+  importarProductos,
+  listarProductosPanel,
+} from './productos'
 
 let db: DbLike
 let actor: { comercioId: string; perfilId: string }
@@ -85,6 +90,13 @@ describe('importación de productos desde el panel', () => {
       'Café chico',
     ])
     expect((await listarProductosPanel(db, actor.comercioId, 'coca')).length).toBe(1)
+    // Conteo y paginación: 2 productos, páginas de 1 en 1.
+    expect(await contarProductosPanel(db, actor.comercioId)).toBe(2)
+    expect(await contarProductosPanel(db, actor.comercioId, 'coca')).toBe(1)
+    const p0 = await listarProductosPanel(db, actor.comercioId, '', { pagina: 0, porPagina: 1 })
+    const p1 = await listarProductosPanel(db, actor.comercioId, '', { pagina: 1, porPagina: 1 })
+    expect(p0.map((p) => p.nombre)).toEqual(['Café chico'])
+    expect(p1.map((p) => p.nombre)).toEqual(['Coca 500'])
   })
 
   it('importar dos veces no duplica: nombre y código ya usados son errores', async () => {
