@@ -1,0 +1,6125 @@
+{
+  "id": "b23ab287-b9b3-4d5d-b264-0bc153f94734",
+  "prevId": "8a9cdbbf-3c2e-441d-a1a6-ca9f75985561",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.arca_certificados": {
+      "name": "arca_certificados",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cuit": {
+          "name": "cuit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ambiente": {
+          "name": "ambiente",
+          "type": "ambiente_arca",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cert_pem": {
+          "name": "cert_pem",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key_cifrada": {
+          "name": "key_cifrada",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sujeto": {
+          "name": "sujeto",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valido_desde": {
+          "name": "valido_desde",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valido_hasta": {
+          "name": "valido_hasta",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "perfil_id": {
+          "name": "perfil_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "arca_certificados_cuit_key": {
+          "name": "arca_certificados_cuit_key",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cuit",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "ambiente",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "arca_certificados_comercio_id_comercios_id_fk": {
+          "name": "arca_certificados_comercio_id_comercios_id_fk",
+          "tableFrom": "arca_certificados",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "arca_certificados_perfil_fk": {
+          "name": "arca_certificados_perfil_fk",
+          "tableFrom": "arca_certificados",
+          "tableTo": "perfiles",
+          "columnsFrom": ["comercio_id", "perfil_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "arca_certificados_cuit_chk": {
+          "name": "arca_certificados_cuit_chk",
+          "value": "\"arca_certificados\".\"cuit\" ~ '^[0-9]{11}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.arca_secuencias": {
+      "name": "arca_secuencias",
+      "schema": "",
+      "columns": {
+        "cuit": {
+          "name": "cuit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ambiente": {
+          "name": "ambiente",
+          "type": "ambiente_arca",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "punto_venta": {
+          "name": "punto_venta",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bloqueado_hasta": {
+          "name": "bloqueado_hasta",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "arca_secuencias_cuit_ambiente_punto_venta_tipo_pk": {
+          "name": "arca_secuencias_cuit_ambiente_punto_venta_tipo_pk",
+          "columns": ["cuit", "ambiente", "punto_venta", "tipo"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.arca_tokens": {
+      "name": "arca_tokens",
+      "schema": "",
+      "columns": {
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cuit": {
+          "name": "cuit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ambiente": {
+          "name": "ambiente",
+          "type": "ambiente_arca",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "servicio": {
+          "name": "servicio",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_cifrado": {
+          "name": "token_cifrado",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sign_cifrado": {
+          "name": "sign_cifrado",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expira": {
+          "name": "expira",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "arca_tokens_comercio_id_comercios_id_fk": {
+          "name": "arca_tokens_comercio_id_comercios_id_fk",
+          "tableFrom": "arca_tokens",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "arca_tokens_comercio_id_cuit_ambiente_servicio_pk": {
+          "name": "arca_tokens_comercio_id_cuit_ambiente_servicio_pk",
+          "columns": ["comercio_id", "cuit", "ambiente", "servicio"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.arqueos_caja": {
+      "name": "arqueos_caja",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "turno_id": {
+          "name": "turno_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "medio": {
+          "name": "medio",
+          "type": "medio_pago",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "calculado": {
+          "name": "calculado",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "declarado": {
+          "name": "declarado",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "contado": {
+          "name": "contado",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "arqueos_caja_turno_medio_key": {
+          "name": "arqueos_caja_turno_medio_key",
+          "columns": [
+            {
+              "expression": "turno_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "medio",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "arqueos_caja_comercio_id_comercios_id_fk": {
+          "name": "arqueos_caja_comercio_id_comercios_id_fk",
+          "tableFrom": "arqueos_caja",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "arqueos_caja_turno_fk": {
+          "name": "arqueos_caja_turno_fk",
+          "tableFrom": "arqueos_caja",
+          "tableTo": "turnos",
+          "columnsFrom": ["comercio_id", "turno_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.cajas": {
+      "name": "cajas",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sede_id": {
+          "name": "sede_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "numero": {
+          "name": "numero",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ultimo_sync": {
+          "name": "ultimo_sync",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_app": {
+          "name": "version_app",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "cambio_tx": {
+          "name": "cambio_tx",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "cajas_comercio_cambio_idx": {
+          "name": "cajas_comercio_cambio_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cambio_tx",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "cajas_nombre_key": {
+          "name": "cajas_nombre_key",
+          "columns": [
+            {
+              "expression": "sede_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"nombre\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"cajas\".\"deleted_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "cajas_numero_key": {
+          "name": "cajas_numero_key",
+          "columns": [
+            {
+              "expression": "sede_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "numero",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"cajas\".\"deleted_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "cajas_comercio_updated_idx": {
+          "name": "cajas_comercio_updated_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "cajas_comercio_id_comercios_id_fk": {
+          "name": "cajas_comercio_id_comercios_id_fk",
+          "tableFrom": "cajas",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "cajas_sede_id_sedes_id_fk": {
+          "name": "cajas_sede_id_sedes_id_fk",
+          "tableFrom": "cajas",
+          "tableTo": "sedes",
+          "columnsFrom": ["sede_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "cajas_sede_fk": {
+          "name": "cajas_sede_fk",
+          "tableFrom": "cajas",
+          "tableTo": "sedes",
+          "columnsFrom": ["comercio_id", "sede_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "cajas_comercio_id_key": {
+          "name": "cajas_comercio_id_key",
+          "nullsNotDistinct": false,
+          "columns": ["comercio_id", "id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "cajas_nombre_chk": {
+          "name": "cajas_nombre_chk",
+          "value": "length(trim(nombre)) > 0"
+        },
+        "cajas_numero_chk": {
+          "name": "cajas_numero_chk",
+          "value": "numero between 1 and 99"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.categorias": {
+      "name": "categorias",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "cambio_tx": {
+          "name": "cambio_tx",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "categorias_nombre_key": {
+          "name": "categorias_nombre_key",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"nombre\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"categorias\".\"deleted_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "categorias_comercio_cambio_idx": {
+          "name": "categorias_comercio_cambio_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cambio_tx",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "categorias_comercio_id_comercios_id_fk": {
+          "name": "categorias_comercio_id_comercios_id_fk",
+          "tableFrom": "categorias",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "categorias_comercio_id_key": {
+          "name": "categorias_comercio_id_key",
+          "nullsNotDistinct": false,
+          "columns": ["comercio_id", "id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "categorias_nombre_chk": {
+          "name": "categorias_nombre_chk",
+          "value": "length(trim(nombre)) > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.cobros_vale": {
+      "name": "cobros_vale",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sede_id": {
+          "name": "sede_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "caja_id": {
+          "name": "caja_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vale_id": {
+          "name": "vale_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "turno_id": {
+          "name": "turno_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "perfil_id": {
+          "name": "perfil_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "medio": {
+          "name": "medio",
+          "type": "medio_pago",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "monto": {
+          "name": "monto",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cambio_tx": {
+          "name": "cambio_tx",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "cobros_vale_vale_idx": {
+          "name": "cobros_vale_vale_idx",
+          "columns": [
+            {
+              "expression": "vale_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "cobros_vale_cambio_idx": {
+          "name": "cobros_vale_cambio_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cambio_tx",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "cobros_vale_comercio_id_comercios_id_fk": {
+          "name": "cobros_vale_comercio_id_comercios_id_fk",
+          "tableFrom": "cobros_vale",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "cobros_vale_vale_fk": {
+          "name": "cobros_vale_vale_fk",
+          "tableFrom": "cobros_vale",
+          "tableTo": "vales",
+          "columnsFrom": ["comercio_id", "vale_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "cobros_vale_sede_fk": {
+          "name": "cobros_vale_sede_fk",
+          "tableFrom": "cobros_vale",
+          "tableTo": "sedes",
+          "columnsFrom": ["comercio_id", "sede_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "cobros_vale_caja_fk": {
+          "name": "cobros_vale_caja_fk",
+          "tableFrom": "cobros_vale",
+          "tableTo": "cajas",
+          "columnsFrom": ["comercio_id", "caja_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "cobros_vale_turno_fk": {
+          "name": "cobros_vale_turno_fk",
+          "tableFrom": "cobros_vale",
+          "tableTo": "turnos",
+          "columnsFrom": ["comercio_id", "turno_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "cobros_vale_perfil_fk": {
+          "name": "cobros_vale_perfil_fk",
+          "tableFrom": "cobros_vale",
+          "tableTo": "perfiles",
+          "columnsFrom": ["comercio_id", "perfil_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "cobros_vale_monto_chk": {
+          "name": "cobros_vale_monto_chk",
+          "value": "\"cobros_vale\".\"monto\" > 0 and \"cobros_vale\".\"medio\"::text <> 'vale'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.comercios": {
+      "name": "comercios",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "razon_social": {
+          "name": "razon_social",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cuit": {
+          "name": "cuit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "condicion_iva": {
+          "name": "condicion_iva",
+          "type": "condicion_iva",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "domicilio": {
+          "name": "domicilio",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "inicio_actividades": {
+          "name": "inicio_actividades",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "punto_venta": {
+          "name": "punto_venta",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ambiente": {
+          "name": "ambiente",
+          "type": "ambiente_arca",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'homologacion'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "cambio_tx": {
+          "name": "cambio_tx",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "comercios_cuit_key": {
+          "name": "comercios_cuit_key",
+          "columns": [
+            {
+              "expression": "cuit",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"comercios\".\"deleted_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "comercios_updated_at_idx": {
+          "name": "comercios_updated_at_idx",
+          "columns": [
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "comercios_razon_social_chk": {
+          "name": "comercios_razon_social_chk",
+          "value": "length(trim(razon_social)) > 0"
+        },
+        "comercios_cuit_chk": {
+          "name": "comercios_cuit_chk",
+          "value": "cuit is null or cuit ~ '^[0-9]{11}$'"
+        },
+        "comercios_punto_venta_chk": {
+          "name": "comercios_punto_venta_chk",
+          "value": "punto_venta is null or punto_venta between 1 and 99998"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.compra_items": {
+      "name": "compra_items",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "compra_id": {
+          "name": "compra_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "producto_id": {
+          "name": "producto_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cantidad": {
+          "name": "cantidad",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "costo_unitario": {
+          "name": "costo_unitario",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subtotal": {
+          "name": "subtotal",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "compra_items_compra_idx": {
+          "name": "compra_items_compra_idx",
+          "columns": [
+            {
+              "expression": "compra_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "compra_items_comercio_id_comercios_id_fk": {
+          "name": "compra_items_comercio_id_comercios_id_fk",
+          "tableFrom": "compra_items",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "compra_items_compra_fk": {
+          "name": "compra_items_compra_fk",
+          "tableFrom": "compra_items",
+          "tableTo": "compras",
+          "columnsFrom": ["comercio_id", "compra_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "compra_items_producto_fk": {
+          "name": "compra_items_producto_fk",
+          "tableFrom": "compra_items",
+          "tableTo": "productos",
+          "columnsFrom": ["comercio_id", "producto_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "compra_items_cantidad_chk": {
+          "name": "compra_items_cantidad_chk",
+          "value": "\"compra_items\".\"cantidad\" > 0 and \"compra_items\".\"costo_unitario\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.compras": {
+      "name": "compras",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "proveedor_id": {
+          "name": "proveedor_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "numero_comprobante": {
+          "name": "numero_comprobante",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fecha": {
+          "name": "fecha",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "total": {
+          "name": "total",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "perfil_id": {
+          "name": "perfil_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "notas": {
+          "name": "notas",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "compras_comercio_fecha_idx": {
+          "name": "compras_comercio_fecha_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "fecha",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "compras_comercio_id_comercios_id_fk": {
+          "name": "compras_comercio_id_comercios_id_fk",
+          "tableFrom": "compras",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "compras_proveedor_fk": {
+          "name": "compras_proveedor_fk",
+          "tableFrom": "compras",
+          "tableTo": "proveedores",
+          "columnsFrom": ["comercio_id", "proveedor_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "compras_perfil_fk": {
+          "name": "compras_perfil_fk",
+          "tableFrom": "compras",
+          "tableTo": "perfiles",
+          "columnsFrom": ["comercio_id", "perfil_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "compras_comercio_id_key": {
+          "name": "compras_comercio_id_key",
+          "nullsNotDistinct": false,
+          "columns": ["comercio_id", "id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.compras_anuladas": {
+      "name": "compras_anuladas",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "compra_id": {
+          "name": "compra_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "perfil_id": {
+          "name": "perfil_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "motivo": {
+          "name": "motivo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "compras_anuladas_compra_key": {
+          "name": "compras_anuladas_compra_key",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "compra_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "compras_anuladas_comercio_id_comercios_id_fk": {
+          "name": "compras_anuladas_comercio_id_comercios_id_fk",
+          "tableFrom": "compras_anuladas",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "compras_anuladas_compra_fk": {
+          "name": "compras_anuladas_compra_fk",
+          "tableFrom": "compras_anuladas",
+          "tableTo": "compras",
+          "columnsFrom": ["comercio_id", "compra_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "compras_anuladas_perfil_fk": {
+          "name": "compras_anuladas_perfil_fk",
+          "tableFrom": "compras_anuladas",
+          "tableTo": "perfiles",
+          "columnsFrom": ["comercio_id", "perfil_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "compras_anuladas_comercio_id_key": {
+          "name": "compras_anuladas_comercio_id_key",
+          "nullsNotDistinct": false,
+          "columns": ["comercio_id", "id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.comprobantes": {
+      "name": "comprobantes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sede_id": {
+          "name": "sede_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "caja_id": {
+          "name": "caja_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "venta_id": {
+          "name": "venta_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "asociado_id": {
+          "name": "asociado_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ambiente": {
+          "name": "ambiente",
+          "type": "ambiente_arca",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cuit": {
+          "name": "cuit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "punto_venta": {
+          "name": "punto_venta",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "numero": {
+          "name": "numero",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fecha": {
+          "name": "fecha",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "total": {
+          "name": "total",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "neto": {
+          "name": "neto",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "iva": {
+          "name": "iva",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "alicuotas": {
+          "name": "alicuotas",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "estado": {
+          "name": "estado",
+          "type": "estado_comprobante",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pendiente'"
+        },
+        "cae": {
+          "name": "cae",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cae_vencimiento": {
+          "name": "cae_vencimiento",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "observaciones": {
+          "name": "observaciones",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "intentos": {
+          "name": "intentos",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "proximo_intento": {
+          "name": "proximo_intento",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "autorizado_en": {
+          "name": "autorizado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "cambio_tx": {
+          "name": "cambio_tx",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "comprobantes_factura_key": {
+          "name": "comprobantes_factura_key",
+          "columns": [
+            {
+              "expression": "venta_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"comprobantes\".\"asociado_id\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "comprobantes_nota_credito_key": {
+          "name": "comprobantes_nota_credito_key",
+          "columns": [
+            {
+              "expression": "asociado_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"comprobantes\".\"asociado_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "comprobantes_numero_key": {
+          "name": "comprobantes_numero_key",
+          "columns": [
+            {
+              "expression": "cuit",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "ambiente",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "punto_venta",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "tipo",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "numero",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"comprobantes\".\"estado\" = 'autorizado'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "comprobantes_pendientes_idx": {
+          "name": "comprobantes_pendientes_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"comprobantes\".\"estado\" in ('pendiente', 'en_proceso')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "comprobantes_sede_cambio_idx": {
+          "name": "comprobantes_sede_cambio_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sede_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cambio_tx",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "comprobantes_comercio_id_comercios_id_fk": {
+          "name": "comprobantes_comercio_id_comercios_id_fk",
+          "tableFrom": "comprobantes",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "comprobantes_sede_fk": {
+          "name": "comprobantes_sede_fk",
+          "tableFrom": "comprobantes",
+          "tableTo": "sedes",
+          "columnsFrom": ["comercio_id", "sede_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "comprobantes_caja_fk": {
+          "name": "comprobantes_caja_fk",
+          "tableFrom": "comprobantes",
+          "tableTo": "cajas",
+          "columnsFrom": ["comercio_id", "caja_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "comprobantes_venta_fk": {
+          "name": "comprobantes_venta_fk",
+          "tableFrom": "comprobantes",
+          "tableTo": "ventas",
+          "columnsFrom": ["comercio_id", "venta_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "comprobantes_asociado_fk": {
+          "name": "comprobantes_asociado_fk",
+          "tableFrom": "comprobantes",
+          "tableTo": "comprobantes",
+          "columnsFrom": ["comercio_id", "asociado_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "comprobantes_comercio_id_key": {
+          "name": "comprobantes_comercio_id_key",
+          "nullsNotDistinct": false,
+          "columns": ["comercio_id", "id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "comprobantes_tipo_chk": {
+          "name": "comprobantes_tipo_chk",
+          "value": "\"comprobantes\".\"tipo\" in (1, 3, 6, 8, 11, 13)"
+        },
+        "comprobantes_autorizado_chk": {
+          "name": "comprobantes_autorizado_chk",
+          "value": "(\"comprobantes\".\"estado\" = 'autorizado') = (\"comprobantes\".\"cae\" is not null)"
+        },
+        "comprobantes_numero_chk": {
+          "name": "comprobantes_numero_chk",
+          "value": "\"comprobantes\".\"estado\" not in ('en_proceso', 'autorizado') or (\"comprobantes\".\"numero\" is not null and \"comprobantes\".\"fecha\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.config": {
+      "name": "config",
+      "schema": "",
+      "columns": {
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "clave": {
+          "name": "clave",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valor": {
+          "name": "valor",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "cambio_tx": {
+          "name": "cambio_tx",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "config_comercio_cambio_idx": {
+          "name": "config_comercio_cambio_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cambio_tx",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "config_comercio_id_comercios_id_fk": {
+          "name": "config_comercio_id_comercios_id_fk",
+          "tableFrom": "config",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "config_comercio_id_clave_pk": {
+          "name": "config_comercio_id_clave_pk",
+          "columns": ["comercio_id", "clave"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.credenciales": {
+      "name": "credenciales",
+      "schema": "",
+      "columns": {
+        "perfil_id": {
+          "name": "perfil_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "totp_secreto": {
+          "name": "totp_secreto",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "totp_confirmado_en": {
+          "name": "totp_confirmado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "totp_ultimo_contador": {
+          "name": "totp_ultimo_contador",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fallos_consecutivos": {
+          "name": "fallos_consecutivos",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "bloqueado_hasta": {
+          "name": "bloqueado_hasta",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "credenciales_perfil_id_perfiles_id_fk": {
+          "name": "credenciales_perfil_id_perfiles_id_fk",
+          "tableFrom": "credenciales",
+          "tableTo": "perfiles",
+          "columnsFrom": ["perfil_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.dispositivos_caja": {
+      "name": "dispositivos_caja",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "caja_id": {
+          "name": "caja_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombre_equipo": {
+          "name": "nombre_equipo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vinculado_por": {
+          "name": "vinculado_por",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "ultimo_uso_en": {
+          "name": "ultimo_uso_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "estado_cola": {
+          "name": "estado_cola",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revocado_en": {
+          "name": "revocado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revocado_por": {
+          "name": "revocado_por",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "dispositivos_caja_token_hash_key": {
+          "name": "dispositivos_caja_token_hash_key",
+          "columns": [
+            {
+              "expression": "token_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "dispositivos_caja_activo_key": {
+          "name": "dispositivos_caja_activo_key",
+          "columns": [
+            {
+              "expression": "caja_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"dispositivos_caja\".\"revocado_en\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "dispositivos_caja_comercio_id_comercios_id_fk": {
+          "name": "dispositivos_caja_comercio_id_comercios_id_fk",
+          "tableFrom": "dispositivos_caja",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "dispositivos_caja_caja_id_cajas_id_fk": {
+          "name": "dispositivos_caja_caja_id_cajas_id_fk",
+          "tableFrom": "dispositivos_caja",
+          "tableTo": "cajas",
+          "columnsFrom": ["caja_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "dispositivos_caja_vinculado_por_perfiles_id_fk": {
+          "name": "dispositivos_caja_vinculado_por_perfiles_id_fk",
+          "tableFrom": "dispositivos_caja",
+          "tableTo": "perfiles",
+          "columnsFrom": ["vinculado_por"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "dispositivos_caja_revocado_por_perfiles_id_fk": {
+          "name": "dispositivos_caja_revocado_por_perfiles_id_fk",
+          "tableFrom": "dispositivos_caja",
+          "tableTo": "perfiles",
+          "columnsFrom": ["revocado_por"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.envio_items": {
+      "name": "envio_items",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sede_id": {
+          "name": "sede_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "envio_id": {
+          "name": "envio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "producto_id": {
+          "name": "producto_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cantidad": {
+          "name": "cantidad",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "costo_unitario": {
+          "name": "costo_unitario",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "cambio_tx": {
+          "name": "cambio_tx",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "envio_items_envio_idx": {
+          "name": "envio_items_envio_idx",
+          "columns": [
+            {
+              "expression": "envio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "envio_items_sede_cambio_idx": {
+          "name": "envio_items_sede_cambio_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sede_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cambio_tx",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "envio_items_comercio_id_comercios_id_fk": {
+          "name": "envio_items_comercio_id_comercios_id_fk",
+          "tableFrom": "envio_items",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "envio_items_envio_fk": {
+          "name": "envio_items_envio_fk",
+          "tableFrom": "envio_items",
+          "tableTo": "envios",
+          "columnsFrom": ["comercio_id", "envio_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "envio_items_producto_fk": {
+          "name": "envio_items_producto_fk",
+          "tableFrom": "envio_items",
+          "tableTo": "productos",
+          "columnsFrom": ["comercio_id", "producto_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "envio_items_sede_fk": {
+          "name": "envio_items_sede_fk",
+          "tableFrom": "envio_items",
+          "tableTo": "sedes",
+          "columnsFrom": ["comercio_id", "sede_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "envio_items_cantidad_chk": {
+          "name": "envio_items_cantidad_chk",
+          "value": "\"envio_items\".\"cantidad\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.envios": {
+      "name": "envios",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sede_id": {
+          "name": "sede_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "numero": {
+          "name": "numero",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "compra_id": {
+          "name": "compra_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "estado": {
+          "name": "estado",
+          "type": "estado_envio",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pendiente'"
+        },
+        "notas": {
+          "name": "notas",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "perfil_id": {
+          "name": "perfil_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recibido_en": {
+          "name": "recibido_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recibido_por": {
+          "name": "recibido_por",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "cambio_tx": {
+          "name": "cambio_tx",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "envios_numero_key": {
+          "name": "envios_numero_key",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "numero",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "envios_sede_cambio_idx": {
+          "name": "envios_sede_cambio_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sede_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cambio_tx",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "envios_comercio_id_comercios_id_fk": {
+          "name": "envios_comercio_id_comercios_id_fk",
+          "tableFrom": "envios",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "envios_sede_fk": {
+          "name": "envios_sede_fk",
+          "tableFrom": "envios",
+          "tableTo": "sedes",
+          "columnsFrom": ["comercio_id", "sede_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "envios_compra_fk": {
+          "name": "envios_compra_fk",
+          "tableFrom": "envios",
+          "tableTo": "compras",
+          "columnsFrom": ["comercio_id", "compra_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "envios_perfil_fk": {
+          "name": "envios_perfil_fk",
+          "tableFrom": "envios",
+          "tableTo": "perfiles",
+          "columnsFrom": ["comercio_id", "perfil_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "envios_recibido_por_fk": {
+          "name": "envios_recibido_por_fk",
+          "tableFrom": "envios",
+          "tableTo": "perfiles",
+          "columnsFrom": ["comercio_id", "recibido_por"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "envios_comercio_id_key": {
+          "name": "envios_comercio_id_key",
+          "nullsNotDistinct": false,
+          "columns": ["comercio_id", "id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.eventos_panel": {
+      "name": "eventos_panel",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "perfil_id": {
+          "name": "perfil_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "tipo_evento_panel",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "detalle": {
+          "name": "detalle",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "ip": {
+          "name": "ip",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "eventos_panel_comercio_idx": {
+          "name": "eventos_panel_comercio_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "eventos_panel_perfil_idx": {
+          "name": "eventos_panel_perfil_idx",
+          "columns": [
+            {
+              "expression": "perfil_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "eventos_panel_comercio_id_comercios_id_fk": {
+          "name": "eventos_panel_comercio_id_comercios_id_fk",
+          "tableFrom": "eventos_panel",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "eventos_panel_perfil_id_perfiles_id_fk": {
+          "name": "eventos_panel_perfil_id_perfiles_id_fk",
+          "tableFrom": "eventos_panel",
+          "tableTo": "perfiles",
+          "columnsFrom": ["perfil_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.eventos_seguridad": {
+      "name": "eventos_seguridad",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sede_id": {
+          "name": "sede_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "caja_id": {
+          "name": "caja_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "perfil_id": {
+          "name": "perfil_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "autorizado_por": {
+          "name": "autorizado_por",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "turno_id": {
+          "name": "turno_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "tipo_evento_seguridad",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "detalle": {
+          "name": "detalle",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "ocurrido_en": {
+          "name": "ocurrido_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "eventos_seguridad_comercio_idx": {
+          "name": "eventos_seguridad_comercio_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "ocurrido_en",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "eventos_seguridad_sede_idx": {
+          "name": "eventos_seguridad_sede_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sede_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "ocurrido_en",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "eventos_seguridad_caja_idx": {
+          "name": "eventos_seguridad_caja_idx",
+          "columns": [
+            {
+              "expression": "caja_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "ocurrido_en",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "eventos_seguridad_perfil_idx": {
+          "name": "eventos_seguridad_perfil_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "perfil_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "ocurrido_en",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "eventos_seguridad_turno_idx": {
+          "name": "eventos_seguridad_turno_idx",
+          "columns": [
+            {
+              "expression": "turno_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "eventos_seguridad_comercio_id_comercios_id_fk": {
+          "name": "eventos_seguridad_comercio_id_comercios_id_fk",
+          "tableFrom": "eventos_seguridad",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "eventos_seguridad_sede_id_sedes_id_fk": {
+          "name": "eventos_seguridad_sede_id_sedes_id_fk",
+          "tableFrom": "eventos_seguridad",
+          "tableTo": "sedes",
+          "columnsFrom": ["sede_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "eventos_seguridad_caja_id_cajas_id_fk": {
+          "name": "eventos_seguridad_caja_id_cajas_id_fk",
+          "tableFrom": "eventos_seguridad",
+          "tableTo": "cajas",
+          "columnsFrom": ["caja_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "eventos_seguridad_perfil_id_perfiles_id_fk": {
+          "name": "eventos_seguridad_perfil_id_perfiles_id_fk",
+          "tableFrom": "eventos_seguridad",
+          "tableTo": "perfiles",
+          "columnsFrom": ["perfil_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "eventos_seguridad_autorizado_por_perfiles_id_fk": {
+          "name": "eventos_seguridad_autorizado_por_perfiles_id_fk",
+          "tableFrom": "eventos_seguridad",
+          "tableTo": "perfiles",
+          "columnsFrom": ["autorizado_por"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "eventos_seguridad_turno_fk": {
+          "name": "eventos_seguridad_turno_fk",
+          "tableFrom": "eventos_seguridad",
+          "tableTo": "turnos",
+          "columnsFrom": ["comercio_id", "turno_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.historial_precios": {
+      "name": "historial_precios",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "producto_id": {
+          "name": "producto_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sede_id": {
+          "name": "sede_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "precio_anterior": {
+          "name": "precio_anterior",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "precio_nuevo": {
+          "name": "precio_nuevo",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "costo_anterior": {
+          "name": "costo_anterior",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "costo_nuevo": {
+          "name": "costo_nuevo",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "perfil_id": {
+          "name": "perfil_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "motivo": {
+          "name": "motivo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lote_id": {
+          "name": "lote_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cambio_tx": {
+          "name": "cambio_tx",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "historial_precios_producto_idx": {
+          "name": "historial_precios_producto_idx",
+          "columns": [
+            {
+              "expression": "producto_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "historial_precios_comercio_cambio_idx": {
+          "name": "historial_precios_comercio_cambio_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cambio_tx",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "historial_precios_comercio_id_comercios_id_fk": {
+          "name": "historial_precios_comercio_id_comercios_id_fk",
+          "tableFrom": "historial_precios",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "historial_precios_producto_fk": {
+          "name": "historial_precios_producto_fk",
+          "tableFrom": "historial_precios",
+          "tableTo": "productos",
+          "columnsFrom": ["comercio_id", "producto_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "historial_precios_sede_fk": {
+          "name": "historial_precios_sede_fk",
+          "tableFrom": "historial_precios",
+          "tableTo": "sedes",
+          "columnsFrom": ["comercio_id", "sede_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "historial_precios_perfil_fk": {
+          "name": "historial_precios_perfil_fk",
+          "tableFrom": "historial_precios",
+          "tableTo": "perfiles",
+          "columnsFrom": ["comercio_id", "perfil_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.movimientos_caja": {
+      "name": "movimientos_caja",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sede_id": {
+          "name": "sede_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "caja_id": {
+          "name": "caja_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "turno_id": {
+          "name": "turno_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "tipo_movimiento_caja",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "monto": {
+          "name": "monto",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "motivo": {
+          "name": "motivo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "perfil_id": {
+          "name": "perfil_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "autorizado_por": {
+          "name": "autorizado_por",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "movimientos_caja_turno_idx": {
+          "name": "movimientos_caja_turno_idx",
+          "columns": [
+            {
+              "expression": "turno_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "movimientos_caja_comercio_id_comercios_id_fk": {
+          "name": "movimientos_caja_comercio_id_comercios_id_fk",
+          "tableFrom": "movimientos_caja",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "movimientos_caja_sede_fk": {
+          "name": "movimientos_caja_sede_fk",
+          "tableFrom": "movimientos_caja",
+          "tableTo": "sedes",
+          "columnsFrom": ["comercio_id", "sede_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "movimientos_caja_caja_fk": {
+          "name": "movimientos_caja_caja_fk",
+          "tableFrom": "movimientos_caja",
+          "tableTo": "cajas",
+          "columnsFrom": ["comercio_id", "caja_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "movimientos_caja_turno_fk": {
+          "name": "movimientos_caja_turno_fk",
+          "tableFrom": "movimientos_caja",
+          "tableTo": "turnos",
+          "columnsFrom": ["comercio_id", "turno_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "movimientos_caja_perfil_fk": {
+          "name": "movimientos_caja_perfil_fk",
+          "tableFrom": "movimientos_caja",
+          "tableTo": "perfiles",
+          "columnsFrom": ["comercio_id", "perfil_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "movimientos_caja_autorizado_fk": {
+          "name": "movimientos_caja_autorizado_fk",
+          "tableFrom": "movimientos_caja",
+          "tableTo": "perfiles",
+          "columnsFrom": ["comercio_id", "autorizado_por"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "movimientos_caja_monto_chk": {
+          "name": "movimientos_caja_monto_chk",
+          "value": "\"movimientos_caja\".\"monto\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.movimientos_stock": {
+      "name": "movimientos_stock",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "producto_id": {
+          "name": "producto_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sede_id": {
+          "name": "sede_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "tipo_movimiento_stock",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cantidad": {
+          "name": "cantidad",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "costo_unitario": {
+          "name": "costo_unitario",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "motivo": {
+          "name": "motivo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "venta_id": {
+          "name": "venta_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "compra_id": {
+          "name": "compra_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recepcion_id": {
+          "name": "recepcion_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "perfil_id": {
+          "name": "perfil_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "caja_id": {
+          "name": "caja_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cambio_tx": {
+          "name": "cambio_tx",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "movimientos_stock_sede_cambio_idx": {
+          "name": "movimientos_stock_sede_cambio_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sede_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cambio_tx",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "movimientos_stock_producto_idx": {
+          "name": "movimientos_stock_producto_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sede_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "producto_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "movimientos_stock_comercio_id_comercios_id_fk": {
+          "name": "movimientos_stock_comercio_id_comercios_id_fk",
+          "tableFrom": "movimientos_stock",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "movimientos_stock_producto_fk": {
+          "name": "movimientos_stock_producto_fk",
+          "tableFrom": "movimientos_stock",
+          "tableTo": "productos",
+          "columnsFrom": ["comercio_id", "producto_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "movimientos_stock_sede_fk": {
+          "name": "movimientos_stock_sede_fk",
+          "tableFrom": "movimientos_stock",
+          "tableTo": "sedes",
+          "columnsFrom": ["comercio_id", "sede_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "movimientos_stock_venta_fk": {
+          "name": "movimientos_stock_venta_fk",
+          "tableFrom": "movimientos_stock",
+          "tableTo": "ventas",
+          "columnsFrom": ["comercio_id", "venta_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "movimientos_stock_compra_fk": {
+          "name": "movimientos_stock_compra_fk",
+          "tableFrom": "movimientos_stock",
+          "tableTo": "compras",
+          "columnsFrom": ["comercio_id", "compra_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "movimientos_stock_recepcion_fk": {
+          "name": "movimientos_stock_recepcion_fk",
+          "tableFrom": "movimientos_stock",
+          "tableTo": "recepciones",
+          "columnsFrom": ["comercio_id", "recepcion_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "movimientos_stock_perfil_fk": {
+          "name": "movimientos_stock_perfil_fk",
+          "tableFrom": "movimientos_stock",
+          "tableTo": "perfiles",
+          "columnsFrom": ["comercio_id", "perfil_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "movimientos_stock_caja_fk": {
+          "name": "movimientos_stock_caja_fk",
+          "tableFrom": "movimientos_stock",
+          "tableTo": "cajas",
+          "columnsFrom": ["comercio_id", "caja_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "movimientos_stock_cantidad_chk": {
+          "name": "movimientos_stock_cantidad_chk",
+          "value": "\"movimientos_stock\".\"cantidad\" <> 0"
+        },
+        "movimientos_stock_motivo_chk": {
+          "name": "movimientos_stock_motivo_chk",
+          "value": "\"movimientos_stock\".\"tipo\" not in ('ajuste', 'merma') or length(trim(coalesce(\"movimientos_stock\".\"motivo\", ''))) > 0"
+        },
+        "movimientos_stock_recepcion_chk": {
+          "name": "movimientos_stock_recepcion_chk",
+          "value": "(\"movimientos_stock\".\"tipo\"::text = 'recepcion') = (\"movimientos_stock\".\"recepcion_id\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.perfil_sedes": {
+      "name": "perfil_sedes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "perfil_id": {
+          "name": "perfil_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sede_id": {
+          "name": "sede_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "cambio_tx": {
+          "name": "cambio_tx",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "perfil_sedes_comercio_cambio_idx": {
+          "name": "perfil_sedes_comercio_cambio_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cambio_tx",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "perfil_sedes_key": {
+          "name": "perfil_sedes_key",
+          "columns": [
+            {
+              "expression": "perfil_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sede_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"perfil_sedes\".\"deleted_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "perfil_sedes_comercio_updated_idx": {
+          "name": "perfil_sedes_comercio_updated_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "perfil_sedes_comercio_id_comercios_id_fk": {
+          "name": "perfil_sedes_comercio_id_comercios_id_fk",
+          "tableFrom": "perfil_sedes",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "perfil_sedes_perfil_id_perfiles_id_fk": {
+          "name": "perfil_sedes_perfil_id_perfiles_id_fk",
+          "tableFrom": "perfil_sedes",
+          "tableTo": "perfiles",
+          "columnsFrom": ["perfil_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "perfil_sedes_sede_id_sedes_id_fk": {
+          "name": "perfil_sedes_sede_id_sedes_id_fk",
+          "tableFrom": "perfil_sedes",
+          "tableTo": "sedes",
+          "columnsFrom": ["sede_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "perfil_sedes_perfil_fk": {
+          "name": "perfil_sedes_perfil_fk",
+          "tableFrom": "perfil_sedes",
+          "tableTo": "perfiles",
+          "columnsFrom": ["comercio_id", "perfil_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "perfil_sedes_sede_fk": {
+          "name": "perfil_sedes_sede_fk",
+          "tableFrom": "perfil_sedes",
+          "tableTo": "sedes",
+          "columnsFrom": ["comercio_id", "sede_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.perfiles": {
+      "name": "perfiles",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rol": {
+          "name": "rol",
+          "type": "rol_usuario",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pin_hash": {
+          "name": "pin_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "activo": {
+          "name": "activo",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "cambio_tx": {
+          "name": "cambio_tx",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "perfiles_comercio_cambio_idx": {
+          "name": "perfiles_comercio_cambio_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cambio_tx",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "perfiles_email_key": {
+          "name": "perfiles_email_key",
+          "columns": [
+            {
+              "expression": "email",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"perfiles\".\"email\" is not null and \"perfiles\".\"deleted_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "perfiles_comercio_updated_idx": {
+          "name": "perfiles_comercio_updated_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "perfiles_comercio_id_comercios_id_fk": {
+          "name": "perfiles_comercio_id_comercios_id_fk",
+          "tableFrom": "perfiles",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "perfiles_comercio_id_key": {
+          "name": "perfiles_comercio_id_key",
+          "nullsNotDistinct": false,
+          "columns": ["comercio_id", "id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "perfiles_nombre_chk": {
+          "name": "perfiles_nombre_chk",
+          "value": "length(trim(nombre)) > 0"
+        },
+        "perfiles_email_chk": {
+          "name": "perfiles_email_chk",
+          "value": "email is null or (email = lower(email) and email like '%_@_%')"
+        },
+        "perfiles_credencial_chk": {
+          "name": "perfiles_credencial_chk",
+          "value": "email is not null or pin_hash is not null"
+        },
+        "perfiles_cajero_pin_chk": {
+          "name": "perfiles_cajero_pin_chk",
+          "value": "rol <> 'cajero' or pin_hash is not null"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.producto_codigos": {
+      "name": "producto_codigos",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "producto_id": {
+          "name": "producto_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "codigo": {
+          "name": "codigo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "cambio_tx": {
+          "name": "cambio_tx",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "producto_codigos_codigo_key": {
+          "name": "producto_codigos_codigo_key",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "codigo",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"producto_codigos\".\"deleted_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "producto_codigos_comercio_cambio_idx": {
+          "name": "producto_codigos_comercio_cambio_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cambio_tx",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "producto_codigos_comercio_id_comercios_id_fk": {
+          "name": "producto_codigos_comercio_id_comercios_id_fk",
+          "tableFrom": "producto_codigos",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "producto_codigos_producto_fk": {
+          "name": "producto_codigos_producto_fk",
+          "tableFrom": "producto_codigos",
+          "tableTo": "productos",
+          "columnsFrom": ["comercio_id", "producto_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "producto_codigos_codigo_chk": {
+          "name": "producto_codigos_codigo_chk",
+          "value": "length(trim(codigo)) > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.producto_sede": {
+      "name": "producto_sede",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "producto_id": {
+          "name": "producto_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sede_id": {
+          "name": "sede_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "habilitado": {
+          "name": "habilitado",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "precio_venta": {
+          "name": "precio_venta",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stock_minimo": {
+          "name": "stock_minimo",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "cambio_tx": {
+          "name": "cambio_tx",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "producto_sede_key": {
+          "name": "producto_sede_key",
+          "columns": [
+            {
+              "expression": "producto_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sede_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"producto_sede\".\"deleted_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "producto_sede_comercio_cambio_idx": {
+          "name": "producto_sede_comercio_cambio_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cambio_tx",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "producto_sede_comercio_id_comercios_id_fk": {
+          "name": "producto_sede_comercio_id_comercios_id_fk",
+          "tableFrom": "producto_sede",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "producto_sede_producto_fk": {
+          "name": "producto_sede_producto_fk",
+          "tableFrom": "producto_sede",
+          "tableTo": "productos",
+          "columnsFrom": ["comercio_id", "producto_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "producto_sede_sede_fk": {
+          "name": "producto_sede_sede_fk",
+          "tableFrom": "producto_sede",
+          "tableTo": "sedes",
+          "columnsFrom": ["comercio_id", "sede_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "producto_sede_valores_chk": {
+          "name": "producto_sede_valores_chk",
+          "value": "(\"producto_sede\".\"precio_venta\" is null or \"producto_sede\".\"precio_venta\" >= 0) and (\"producto_sede\".\"stock_minimo\" is null or \"producto_sede\".\"stock_minimo\" >= 0)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.productos": {
+      "name": "productos",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "categoria_id": {
+          "name": "categoria_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "proveedor_id": {
+          "name": "proveedor_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "unidad_venta": {
+          "name": "unidad_venta",
+          "type": "unidad_venta",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'unidad'"
+        },
+        "costo": {
+          "name": "costo",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "margen_bps": {
+          "name": "margen_bps",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "precio_venta": {
+          "name": "precio_venta",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "alicuota_iva_bps": {
+          "name": "alicuota_iva_bps",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 2100
+        },
+        "stock_minimo": {
+          "name": "stock_minimo",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "controla_stock": {
+          "name": "controla_stock",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "activo": {
+          "name": "activo",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "creado_por": {
+          "name": "creado_por",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revision_pendiente": {
+          "name": "revision_pendiente",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "cambio_tx": {
+          "name": "cambio_tx",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "productos_comercio_cambio_idx": {
+          "name": "productos_comercio_cambio_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cambio_tx",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "productos_comercio_id_comercios_id_fk": {
+          "name": "productos_comercio_id_comercios_id_fk",
+          "tableFrom": "productos",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "productos_categoria_fk": {
+          "name": "productos_categoria_fk",
+          "tableFrom": "productos",
+          "tableTo": "categorias",
+          "columnsFrom": ["comercio_id", "categoria_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "productos_proveedor_fk": {
+          "name": "productos_proveedor_fk",
+          "tableFrom": "productos",
+          "tableTo": "proveedores",
+          "columnsFrom": ["comercio_id", "proveedor_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "productos_creado_por_fk": {
+          "name": "productos_creado_por_fk",
+          "tableFrom": "productos",
+          "tableTo": "perfiles",
+          "columnsFrom": ["comercio_id", "creado_por"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "productos_comercio_id_key": {
+          "name": "productos_comercio_id_key",
+          "nullsNotDistinct": false,
+          "columns": ["comercio_id", "id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "productos_nombre_chk": {
+          "name": "productos_nombre_chk",
+          "value": "length(trim(nombre)) > 0"
+        },
+        "productos_precio_chk": {
+          "name": "productos_precio_chk",
+          "value": "\"productos\".\"precio_venta\" >= 0 and \"productos\".\"costo\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.proveedores": {
+      "name": "proveedores",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cuit": {
+          "name": "cuit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "telefono": {
+          "name": "telefono",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "notas": {
+          "name": "notas",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "cambio_tx": {
+          "name": "cambio_tx",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "proveedores_nombre_key": {
+          "name": "proveedores_nombre_key",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"nombre\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"proveedores\".\"deleted_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "proveedores_comercio_cambio_idx": {
+          "name": "proveedores_comercio_cambio_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cambio_tx",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "proveedores_comercio_id_comercios_id_fk": {
+          "name": "proveedores_comercio_id_comercios_id_fk",
+          "tableFrom": "proveedores",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "proveedores_comercio_id_key": {
+          "name": "proveedores_comercio_id_key",
+          "nullsNotDistinct": false,
+          "columns": ["comercio_id", "id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "proveedores_nombre_chk": {
+          "name": "proveedores_nombre_chk",
+          "value": "length(trim(nombre)) > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.recepciones": {
+      "name": "recepciones",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sede_id": {
+          "name": "sede_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "caja_id": {
+          "name": "caja_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "envio_id": {
+          "name": "envio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "perfil_id": {
+          "name": "perfil_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "notas": {
+          "name": "notas",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cambio_tx": {
+          "name": "cambio_tx",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "recepciones_envio_key": {
+          "name": "recepciones_envio_key",
+          "columns": [
+            {
+              "expression": "envio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "recepciones_sede_cambio_idx": {
+          "name": "recepciones_sede_cambio_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sede_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cambio_tx",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "recepciones_comercio_id_comercios_id_fk": {
+          "name": "recepciones_comercio_id_comercios_id_fk",
+          "tableFrom": "recepciones",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "recepciones_envio_fk": {
+          "name": "recepciones_envio_fk",
+          "tableFrom": "recepciones",
+          "tableTo": "envios",
+          "columnsFrom": ["comercio_id", "envio_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "recepciones_sede_fk": {
+          "name": "recepciones_sede_fk",
+          "tableFrom": "recepciones",
+          "tableTo": "sedes",
+          "columnsFrom": ["comercio_id", "sede_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "recepciones_caja_fk": {
+          "name": "recepciones_caja_fk",
+          "tableFrom": "recepciones",
+          "tableTo": "cajas",
+          "columnsFrom": ["comercio_id", "caja_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "recepciones_perfil_fk": {
+          "name": "recepciones_perfil_fk",
+          "tableFrom": "recepciones",
+          "tableTo": "perfiles",
+          "columnsFrom": ["comercio_id", "perfil_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "recepciones_comercio_id_key": {
+          "name": "recepciones_comercio_id_key",
+          "nullsNotDistinct": false,
+          "columns": ["comercio_id", "id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.sedes": {
+      "name": "sedes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "codigo": {
+          "name": "codigo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "domicilio": {
+          "name": "domicilio",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "activa": {
+          "name": "activa",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "razon_social": {
+          "name": "razon_social",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cuit": {
+          "name": "cuit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "condicion_iva": {
+          "name": "condicion_iva",
+          "type": "condicion_iva",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "inicio_actividades": {
+          "name": "inicio_actividades",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "punto_venta": {
+          "name": "punto_venta",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "facturacion_desde": {
+          "name": "facturacion_desde",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "cambio_tx": {
+          "name": "cambio_tx",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "sedes_comercio_cambio_idx": {
+          "name": "sedes_comercio_cambio_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cambio_tx",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sedes_nombre_key": {
+          "name": "sedes_nombre_key",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"nombre\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"sedes\".\"deleted_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sedes_codigo_key": {
+          "name": "sedes_codigo_key",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "codigo",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"sedes\".\"deleted_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sedes_comercio_updated_idx": {
+          "name": "sedes_comercio_updated_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sedes_comercio_id_comercios_id_fk": {
+          "name": "sedes_comercio_id_comercios_id_fk",
+          "tableFrom": "sedes",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "sedes_comercio_id_key": {
+          "name": "sedes_comercio_id_key",
+          "nullsNotDistinct": false,
+          "columns": ["comercio_id", "id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "sedes_nombre_chk": {
+          "name": "sedes_nombre_chk",
+          "value": "length(trim(nombre)) > 0"
+        },
+        "sedes_codigo_chk": {
+          "name": "sedes_codigo_chk",
+          "value": "codigo ~ '^[A-Z0-9]{2,4}$'"
+        },
+        "sedes_razon_social_chk": {
+          "name": "sedes_razon_social_chk",
+          "value": "razon_social is null or length(trim(razon_social)) > 0"
+        },
+        "sedes_cuit_chk": {
+          "name": "sedes_cuit_chk",
+          "value": "cuit is null or cuit ~ '^[0-9]{11}$'"
+        },
+        "sedes_punto_venta_chk": {
+          "name": "sedes_punto_venta_chk",
+          "value": "punto_venta is null or punto_venta between 1 and 99998"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.sesiones": {
+      "name": "sesiones",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "perfil_id": {
+          "name": "perfil_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mfa_verificada_en": {
+          "name": "mfa_verificada_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "creada_en": {
+          "name": "creada_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "expira_en": {
+          "name": "expira_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ultimo_uso_en": {
+          "name": "ultimo_uso_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ip": {
+          "name": "ip",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revocada_en": {
+          "name": "revocada_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "sesiones_token_hash_key": {
+          "name": "sesiones_token_hash_key",
+          "columns": [
+            {
+              "expression": "token_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sesiones_perfil_idx": {
+          "name": "sesiones_perfil_idx",
+          "columns": [
+            {
+              "expression": "perfil_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sesiones_perfil_id_perfiles_id_fk": {
+          "name": "sesiones_perfil_id_perfiles_id_fk",
+          "tableFrom": "sesiones",
+          "tableTo": "perfiles",
+          "columnsFrom": ["perfil_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "sesiones_comercio_id_comercios_id_fk": {
+          "name": "sesiones_comercio_id_comercios_id_fk",
+          "tableFrom": "sesiones",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.turnos": {
+      "name": "turnos",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sede_id": {
+          "name": "sede_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "caja_id": {
+          "name": "caja_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "numero": {
+          "name": "numero",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "perfil_id": {
+          "name": "perfil_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "abierto_en": {
+          "name": "abierto_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "monto_sugerido": {
+          "name": "monto_sugerido",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "monto_inicial": {
+          "name": "monto_inicial",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "diferencia_apertura": {
+          "name": "diferencia_apertura",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "motivo_diferencia_apertura": {
+          "name": "motivo_diferencia_apertura",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "estado": {
+          "name": "estado",
+          "type": "estado_turno",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'abierto'"
+        },
+        "cerrado_en": {
+          "name": "cerrado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "perfil_cierre_id": {
+          "name": "perfil_cierre_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cierre_forzado": {
+          "name": "cierre_forzado",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "autorizado_cierre_por": {
+          "name": "autorizado_cierre_por",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "diferencia": {
+          "name": "diferencia",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "efectivo_dejado": {
+          "name": "efectivo_dejado",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        }
+      },
+      "indexes": {
+        "turnos_numero_key": {
+          "name": "turnos_numero_key",
+          "columns": [
+            {
+              "expression": "caja_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "numero",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "turnos_comercio_sede_idx": {
+          "name": "turnos_comercio_sede_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sede_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "abierto_en",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "turnos_comercio_id_comercios_id_fk": {
+          "name": "turnos_comercio_id_comercios_id_fk",
+          "tableFrom": "turnos",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "turnos_sede_fk": {
+          "name": "turnos_sede_fk",
+          "tableFrom": "turnos",
+          "tableTo": "sedes",
+          "columnsFrom": ["comercio_id", "sede_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "turnos_caja_fk": {
+          "name": "turnos_caja_fk",
+          "tableFrom": "turnos",
+          "tableTo": "cajas",
+          "columnsFrom": ["comercio_id", "caja_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "turnos_perfil_fk": {
+          "name": "turnos_perfil_fk",
+          "tableFrom": "turnos",
+          "tableTo": "perfiles",
+          "columnsFrom": ["comercio_id", "perfil_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "turnos_perfil_cierre_fk": {
+          "name": "turnos_perfil_cierre_fk",
+          "tableFrom": "turnos",
+          "tableTo": "perfiles",
+          "columnsFrom": ["comercio_id", "perfil_cierre_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "turnos_autorizado_fk": {
+          "name": "turnos_autorizado_fk",
+          "tableFrom": "turnos",
+          "tableTo": "perfiles",
+          "columnsFrom": ["comercio_id", "autorizado_cierre_por"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "turnos_comercio_id_key": {
+          "name": "turnos_comercio_id_key",
+          "nullsNotDistinct": false,
+          "columns": ["comercio_id", "id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.vales": {
+      "name": "vales",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sede_id": {
+          "name": "sede_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "caja_id": {
+          "name": "caja_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "venta_id": {
+          "name": "venta_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "numero": {
+          "name": "numero",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "perfil_id": {
+          "name": "perfil_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "monto": {
+          "name": "monto",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cambio_tx": {
+          "name": "cambio_tx",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "vales_venta_key": {
+          "name": "vales_venta_key",
+          "columns": [
+            {
+              "expression": "venta_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "vales_cambio_idx": {
+          "name": "vales_cambio_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cambio_tx",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "vales_comercio_id_comercios_id_fk": {
+          "name": "vales_comercio_id_comercios_id_fk",
+          "tableFrom": "vales",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "vales_sede_fk": {
+          "name": "vales_sede_fk",
+          "tableFrom": "vales",
+          "tableTo": "sedes",
+          "columnsFrom": ["comercio_id", "sede_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "vales_caja_fk": {
+          "name": "vales_caja_fk",
+          "tableFrom": "vales",
+          "tableTo": "cajas",
+          "columnsFrom": ["comercio_id", "caja_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "vales_venta_fk": {
+          "name": "vales_venta_fk",
+          "tableFrom": "vales",
+          "tableTo": "ventas",
+          "columnsFrom": ["comercio_id", "venta_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "vales_perfil_fk": {
+          "name": "vales_perfil_fk",
+          "tableFrom": "vales",
+          "tableTo": "perfiles",
+          "columnsFrom": ["comercio_id", "perfil_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "vales_comercio_id_key": {
+          "name": "vales_comercio_id_key",
+          "nullsNotDistinct": false,
+          "columns": ["comercio_id", "id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "vales_monto_chk": {
+          "name": "vales_monto_chk",
+          "value": "\"vales\".\"monto\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.venta_items": {
+      "name": "venta_items",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "venta_id": {
+          "name": "venta_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "producto_id": {
+          "name": "producto_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "descripcion": {
+          "name": "descripcion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cantidad": {
+          "name": "cantidad",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unidad_venta": {
+          "name": "unidad_venta",
+          "type": "unidad_venta",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "precio_unitario": {
+          "name": "precio_unitario",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "precio_original": {
+          "name": "precio_original",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "alicuota_iva_bps": {
+          "name": "alicuota_iva_bps",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "descuento": {
+          "name": "descuento",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "subtotal": {
+          "name": "subtotal",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "orden": {
+          "name": "orden",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "venta_items_venta_idx": {
+          "name": "venta_items_venta_idx",
+          "columns": [
+            {
+              "expression": "venta_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "venta_items_producto_idx": {
+          "name": "venta_items_producto_idx",
+          "columns": [
+            {
+              "expression": "producto_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "venta_items_comercio_id_comercios_id_fk": {
+          "name": "venta_items_comercio_id_comercios_id_fk",
+          "tableFrom": "venta_items",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "venta_items_venta_fk": {
+          "name": "venta_items_venta_fk",
+          "tableFrom": "venta_items",
+          "tableTo": "ventas",
+          "columnsFrom": ["comercio_id", "venta_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "venta_items_producto_fk": {
+          "name": "venta_items_producto_fk",
+          "tableFrom": "venta_items",
+          "tableTo": "productos",
+          "columnsFrom": ["comercio_id", "producto_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "venta_items_cantidad_chk": {
+          "name": "venta_items_cantidad_chk",
+          "value": "\"venta_items\".\"cantidad\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.venta_pagos": {
+      "name": "venta_pagos",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "venta_id": {
+          "name": "venta_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "medio": {
+          "name": "medio",
+          "type": "medio_pago",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "monto": {
+          "name": "monto",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vuelto": {
+          "name": "vuelto",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "venta_pagos_venta_idx": {
+          "name": "venta_pagos_venta_idx",
+          "columns": [
+            {
+              "expression": "venta_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "venta_pagos_comercio_id_comercios_id_fk": {
+          "name": "venta_pagos_comercio_id_comercios_id_fk",
+          "tableFrom": "venta_pagos",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "venta_pagos_venta_fk": {
+          "name": "venta_pagos_venta_fk",
+          "tableFrom": "venta_pagos",
+          "tableTo": "ventas",
+          "columnsFrom": ["comercio_id", "venta_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "venta_pagos_monto_chk": {
+          "name": "venta_pagos_monto_chk",
+          "value": "\"venta_pagos\".\"monto\" > 0 and \"venta_pagos\".\"vuelto\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.ventas": {
+      "name": "ventas",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "comercio_id": {
+          "name": "comercio_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sede_id": {
+          "name": "sede_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "caja_id": {
+          "name": "caja_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "turno_id": {
+          "name": "turno_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "perfil_id": {
+          "name": "perfil_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "numero": {
+          "name": "numero",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fecha": {
+          "name": "fecha",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subtotal": {
+          "name": "subtotal",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "descuento": {
+          "name": "descuento",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "total": {
+          "name": "total",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "estado": {
+          "name": "estado",
+          "type": "estado_venta",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'completada'"
+        },
+        "tipo_comprobante": {
+          "name": "tipo_comprobante",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "punto_venta": {
+          "name": "punto_venta",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "numero_comprobante": {
+          "name": "numero_comprobante",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cae": {
+          "name": "cae",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cae_vencimiento": {
+          "name": "cae_vencimiento",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "estado_fiscal": {
+          "name": "estado_fiscal",
+          "type": "estado_fiscal",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'no_fiscal'"
+        },
+        "observaciones_fiscales": {
+          "name": "observaciones_fiscales",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "intentos_fiscales": {
+          "name": "intentos_fiscales",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "cliente_doc_tipo": {
+          "name": "cliente_doc_tipo",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cliente_doc_nro": {
+          "name": "cliente_doc_nro",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        }
+      },
+      "indexes": {
+        "ventas_numero_key": {
+          "name": "ventas_numero_key",
+          "columns": [
+            {
+              "expression": "caja_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "numero",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ventas_comercio_fecha_idx": {
+          "name": "ventas_comercio_fecha_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "fecha",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ventas_sede_fecha_idx": {
+          "name": "ventas_sede_fecha_idx",
+          "columns": [
+            {
+              "expression": "comercio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sede_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "fecha",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ventas_turno_idx": {
+          "name": "ventas_turno_idx",
+          "columns": [
+            {
+              "expression": "turno_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ventas_comercio_id_comercios_id_fk": {
+          "name": "ventas_comercio_id_comercios_id_fk",
+          "tableFrom": "ventas",
+          "tableTo": "comercios",
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "ventas_sede_fk": {
+          "name": "ventas_sede_fk",
+          "tableFrom": "ventas",
+          "tableTo": "sedes",
+          "columnsFrom": ["comercio_id", "sede_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "ventas_caja_fk": {
+          "name": "ventas_caja_fk",
+          "tableFrom": "ventas",
+          "tableTo": "cajas",
+          "columnsFrom": ["comercio_id", "caja_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "ventas_turno_fk": {
+          "name": "ventas_turno_fk",
+          "tableFrom": "ventas",
+          "tableTo": "turnos",
+          "columnsFrom": ["comercio_id", "turno_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "ventas_perfil_fk": {
+          "name": "ventas_perfil_fk",
+          "tableFrom": "ventas",
+          "tableTo": "perfiles",
+          "columnsFrom": ["comercio_id", "perfil_id"],
+          "columnsTo": ["comercio_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ventas_comercio_id_key": {
+          "name": "ventas_comercio_id_key",
+          "nullsNotDistinct": false,
+          "columns": ["comercio_id", "id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ventas_total_chk": {
+          "name": "ventas_total_chk",
+          "value": "\"ventas\".\"total\" = \"ventas\".\"subtotal\" - \"ventas\".\"descuento\""
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {
+    "public.ambiente_arca": {
+      "name": "ambiente_arca",
+      "schema": "public",
+      "values": ["homologacion", "produccion"]
+    },
+    "public.condicion_iva": {
+      "name": "condicion_iva",
+      "schema": "public",
+      "values": ["monotributo", "responsable_inscripto"]
+    },
+    "public.estado_comprobante": {
+      "name": "estado_comprobante",
+      "schema": "public",
+      "values": ["pendiente", "en_proceso", "autorizado", "rechazado"]
+    },
+    "public.estado_envio": {
+      "name": "estado_envio",
+      "schema": "public",
+      "values": ["pendiente", "recibido", "anulado"]
+    },
+    "public.estado_fiscal": {
+      "name": "estado_fiscal",
+      "schema": "public",
+      "values": ["no_fiscal", "pendiente", "autorizado", "rechazado"]
+    },
+    "public.estado_turno": {
+      "name": "estado_turno",
+      "schema": "public",
+      "values": ["abierto", "cerrado"]
+    },
+    "public.estado_venta": {
+      "name": "estado_venta",
+      "schema": "public",
+      "values": ["completada", "anulada"]
+    },
+    "public.medio_pago": {
+      "name": "medio_pago",
+      "schema": "public",
+      "values": ["efectivo", "debito", "credito", "qr_mp", "transferencia", "vale"]
+    },
+    "public.rol_usuario": {
+      "name": "rol_usuario",
+      "schema": "public",
+      "values": ["admin", "duenio", "encargado", "cajero"]
+    },
+    "public.tipo_evento_panel": {
+      "name": "tipo_evento_panel",
+      "schema": "public",
+      "values": [
+        "login_ok",
+        "login_fallido",
+        "login_bloqueado",
+        "mfa_enrolado",
+        "mfa_ok",
+        "mfa_fallido",
+        "logout",
+        "sede_creada",
+        "sede_editada",
+        "caja_creada",
+        "caja_editada",
+        "caja_eliminada",
+        "caja_vinculada",
+        "caja_pc_reemplazada",
+        "productos_importados",
+        "compra_registrada",
+        "compra_anulada",
+        "envio_creado",
+        "envio_anulado",
+        "arca_certificado_cargado",
+        "arca_facturacion_cambiada",
+        "precios_actualizados",
+        "producto_creado",
+        "producto_editado",
+        "usuario_creado",
+        "usuario_desactivado",
+        "usuario_reactivado",
+        "usuario_sedes_cambiadas",
+        "usuario_pin_cambiado"
+      ]
+    },
+    "public.tipo_evento_seguridad": {
+      "name": "tipo_evento_seguridad",
+      "schema": "public",
+      "values": [
+        "pin_ok",
+        "pin_fallido",
+        "pin_bloqueo",
+        "item_quitado",
+        "venta_cancelada",
+        "venta_anulada",
+        "precio_modificado",
+        "descuento_aplicado",
+        "usuario_alta",
+        "usuario_rol_cambiado",
+        "usuario_desactivado",
+        "usuario_reactivado",
+        "pin_reseteado",
+        "ajuste_modificado",
+        "cajon_abierto_manual",
+        "ticket_reimpreso",
+        "caja_vinculada",
+        "usuario_sedes_cambiadas",
+        "producto_revisado",
+        "turno_cierre_forzado",
+        "retiro_autorizado"
+      ]
+    },
+    "public.tipo_movimiento_caja": {
+      "name": "tipo_movimiento_caja",
+      "schema": "public",
+      "values": ["retiro", "ingreso", "retiro_cierre"]
+    },
+    "public.tipo_movimiento_stock": {
+      "name": "tipo_movimiento_stock",
+      "schema": "public",
+      "values": ["compra", "venta", "ajuste", "anulacion", "merma", "recepcion"]
+    },
+    "public.unidad_venta": {
+      "name": "unidad_venta",
+      "schema": "public",
+      "values": ["unidad", "kg"]
+    }
+  },
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

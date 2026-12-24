@@ -1,10 +1,19 @@
 import { randomBytes } from 'node:crypto'
+import bcrypt from 'bcryptjs'
 import { eq } from 'drizzle-orm'
 import { Secret, TOTP } from 'otpauth'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { crearDbPrueba } from '../../../db/testing'
 import { hashPassword } from '../credenciales'
-import { comercios, credenciales, eventosPanel, perfiles, sesiones } from '../db/schema'
+import {
+  comercios,
+  credenciales,
+  eventosPanel,
+  perfiles,
+  perfilSedes,
+  sedes,
+  sesiones,
+} from '../db/schema'
 import type { DbLike } from '../db/tipo'
 import { hashToken } from '../tokens'
 import {
@@ -25,6 +34,7 @@ import {
   verificarMfa,
   type Contexto,
 } from './sesion'
+import { cambiarPinUsuario, crearUsuarioPanel } from './usuarios'
 
 let db: DbLike
 const clave = randomBytes(32)
@@ -262,6 +272,110 @@ describe('sedes y cajas', () => {
       crearCaja(db, { comercioId: otroComercioId, perfilId: 'x' }, ajena!.id, {
         nombre: 'X',
         numero: 9,
+      }),
+    ).rejects.toMatchObject({ status: 404 })
+  })
+})
+
+describe('usuarios: alta y PIN desde el panel', () => {
+  const admin = async () => {
+    const [a] = await db
+      .select({ id: perfiles.id })
+      .from(perfiles)
+      .where(eq(perfiles.email, 'admin@uno.com'))
+    return { comercioId, perfilId: a!.id, rol: 'admin' as const }
+  }
+  let sedeId = ''
+  beforeAll(async () => {
+    const [s] = await db
+      .insert(sedes)
+      .values({ comercioId, nombre: 'Sede Usuarios', codigo: 'SU' })
+      .returning({ id: sedes.id })
+    sedeId = s!.id
+  }, 30_000)
+
+  it('crea un cajero con PIN hasheado (bcrypt), su sede y evento, sin PIN en claro', async () => {
+    const actor = await admin()
+    const { id } = await crearUsuarioPanel(db, actor, {
+      nombre: 'Caja Ana',
+      rol: 'cajero',
+      sedes: [sedeId],
+      pin: '4826',
+      pinConfirmacion: '4826',
+    })
+    const [p] = await db.select().from(perfiles).where(eq(perfiles.id, id))
+    expect(p?.rol).toBe('cajero')
+    expect(p?.pinHash?.startsWith('$2')).toBe(true)
+    expect(await bcrypt.compare('4826', p!.pinHash!)).toBe(true)
+    const ps = await db.select().from(perfilSedes).where(eq(perfilSedes.perfilId, id))
+    expect(ps.map((x) => x.sedeId)).toEqual([sedeId])
+    const ev = await db.select().from(eventosPanel).where(eq(eventosPanel.tipo, 'usuario_creado'))
+    expect(ev.length).toBeGreaterThanOrEqual(1)
+    expect(JSON.stringify(ev)).not.toContain('4826')
+  })
+
+  it('rechaza un nombre repetido (sin distinguir mayúsculas)', async () => {
+    const actor = await admin()
+    await crearUsuarioPanel(db, actor, {
+      nombre: 'Repetido',
+      rol: 'cajero',
+      sedes: [sedeId],
+      pin: '4826',
+      pinConfirmacion: '4826',
+    })
+    await expect(
+      crearUsuarioPanel(db, actor, {
+        nombre: 'repetido',
+        rol: 'cajero',
+        sedes: [sedeId],
+        pin: '9360',
+        pinConfirmacion: '9360',
+      }),
+    ).rejects.toMatchObject({ status: 409 })
+  })
+
+  it('un dueño no puede crear un administrador', async () => {
+    const [d] = await db
+      .select({ id: perfiles.id })
+      .from(perfiles)
+      .where(eq(perfiles.email, 'bloq@uno.com'))
+    await expect(
+      crearUsuarioPanel(
+        db,
+        { comercioId, perfilId: d!.id, rol: 'duenio' },
+        { nombre: 'Otro Admin', rol: 'admin', sedes: [], pin: '482607', pinConfirmacion: '482607' },
+      ),
+    ).rejects.toMatchObject({ status: 403 })
+  })
+
+  it('cambia el PIN de un usuario', async () => {
+    const actor = await admin()
+    const { id } = await crearUsuarioPanel(db, actor, {
+      nombre: 'Para PIN',
+      rol: 'cajero',
+      sedes: [sedeId],
+      pin: '7294',
+      pinConfirmacion: '7294',
+    })
+    await cambiarPinUsuario(db, actor, id, { pin: '3807', pinConfirmacion: '3807' })
+    const [p] = await db.select().from(perfiles).where(eq(perfiles.id, id))
+    expect(await bcrypt.compare('3807', p!.pinHash!)).toBe(true)
+    expect(await bcrypt.compare('7294', p!.pinHash!)).toBe(false)
+  })
+
+  it('no deja tocar el PIN de un usuario de otro comercio', async () => {
+    const actor = await admin()
+    const { id } = await crearUsuarioPanel(db, actor, {
+      nombre: 'Propio',
+      rol: 'cajero',
+      sedes: [sedeId],
+      pin: '9360',
+      pinConfirmacion: '9360',
+    })
+    await expect(
+      cambiarPinUsuario(db, { comercioId: otroComercioId, perfilId: 'x', rol: 'admin' }, id, {
+        pin: '8605',
+        pinConfirmacion: '8605',
       }),
     ).rejects.toMatchObject({ status: 404 })
   })

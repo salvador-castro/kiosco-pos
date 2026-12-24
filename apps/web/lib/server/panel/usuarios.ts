@@ -1,21 +1,29 @@
 /**
  * Panel → Usuarios: who has access (panel and cajas), their role and sedes. From here a
- * user is deactivated or reactivated and their sedes change; creating users and their PINs
- * stays on the caja (the PIN is hashed there and never travels in clear). Same rules as the
- * caja: only an admin manages admins, nobody deactivates themselves, and an active admin
- * always remains.
+ * user is created, deactivated or reactivated, their sedes change and their PIN is reset.
+ * The PIN travels over HTTPS and is hashed here with bcrypt (cost 10, the same the caja
+ * uses), so the stored hash verifies on the caja; it is never kept in clear. Same rules as
+ * the caja: only an admin manages admins, nobody deactivates themselves, and an active
+ * admin always remains.
  */
 import {
+  pinResetSchema,
   ROLES_TODAS_LAS_SEDES,
+  sedesParaRol,
+  usuarioAltaSchema,
   validarCambioUsuario,
   validarGestionSobreUsuario,
   type Rol,
 } from '@kiosco/shared'
-import { and, asc, count, eq, inArray, isNull } from 'drizzle-orm'
+import bcrypt from 'bcryptjs'
+import { and, asc, count, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { ApiError } from '../auth'
 import { eventosPanel, perfiles, perfilSedes, sedes, sesiones } from '../db/schema'
 import type { DbLike } from '../db/tipo'
 import type { Actor } from './sedes'
+
+/** bcrypt cost that matches the caja's Rust hasher (PIN_COSTO), so the hash verifies there. */
+const PIN_COSTO = 10
 
 export type ActorConRol = Actor & { rol: Rol }
 
@@ -172,6 +180,94 @@ export async function cambiarSedesUsuario(
       comercioId: actor.comercioId,
       perfilId: actor.perfilId,
       detalle: { usuarioId: id, nombre: u.nombre, sedes: pedidas },
+    })
+  })
+}
+
+/**
+ * Create a user (any role) with a caja PIN. Mirrors the caja's alta: same schema (nombre,
+ * rol, sedes, pin), same role rules. The perfiles insert bumps `cambio_tx` via its trigger,
+ * so the new user (and its hashed PIN) pulls down to the cajas on their next sync.
+ */
+export async function crearUsuarioPanel(db: DbLike, actor: ActorConRol, input: unknown) {
+  const datos = usuarioAltaSchema.parse(input)
+  const rolError = validarGestionSobreUsuario(actor.rol, null, datos.rol)
+  if (rolError) throw new ApiError(403, 'sin_permiso', rolError)
+  const sedesAsignadas = sedesParaRol(datos.rol, datos.sedes)
+  const pinHash = await bcrypt.hash(datos.pin, PIN_COSTO)
+
+  return db.transaction(async (tx) => {
+    const [duplicado] = await tx
+      .select({ id: perfiles.id })
+      .from(perfiles)
+      .where(
+        and(
+          eq(perfiles.comercioId, actor.comercioId),
+          isNull(perfiles.deletedAt),
+          sql`lower(${perfiles.nombre}) = lower(${datos.nombre})`,
+        ),
+      )
+      .limit(1)
+    if (duplicado) throw new ApiError(409, 'nombre_en_uso', 'Ya hay un usuario con ese nombre')
+
+    if (sedesAsignadas.length) {
+      const validas = await tx
+        .select({ id: sedes.id })
+        .from(sedes)
+        .where(
+          and(
+            eq(sedes.comercioId, actor.comercioId),
+            inArray(sedes.id, sedesAsignadas),
+            isNull(sedes.deletedAt),
+          ),
+        )
+      if (validas.length !== sedesAsignadas.length) {
+        throw new ApiError(400, 'referencia_invalida', 'Una de las sedes no existe')
+      }
+    }
+
+    const [creado] = await tx
+      .insert(perfiles)
+      .values({ comercioId: actor.comercioId, nombre: datos.nombre, rol: datos.rol, pinHash })
+      .returning({ id: perfiles.id })
+    const id = creado!.id
+    if (sedesAsignadas.length) {
+      await tx
+        .insert(perfilSedes)
+        .values(
+          sedesAsignadas.map((sedeId) => ({ comercioId: actor.comercioId, perfilId: id, sedeId })),
+        )
+    }
+    await tx.insert(eventosPanel).values({
+      tipo: 'usuario_creado',
+      comercioId: actor.comercioId,
+      perfilId: actor.perfilId,
+      detalle: { usuarioId: id, nombre: datos.nombre, rol: datos.rol },
+    })
+    return { id }
+  })
+}
+
+/** Reset a user's caja PIN from the panel (hashed here, pulls down to the cajas). */
+export async function cambiarPinUsuario(
+  db: DbLike,
+  actor: ActorConRol,
+  id: string,
+  input: unknown,
+) {
+  await db.transaction(async (tx) => {
+    const u = await objetivo(tx as DbLike, actor, id)
+    const datos = pinResetSchema(u.rol).parse(input)
+    const pinHash = await bcrypt.hash(datos.pin, PIN_COSTO)
+    await tx
+      .update(perfiles)
+      .set({ pinHash })
+      .where(and(eq(perfiles.comercioId, actor.comercioId), eq(perfiles.id, id)))
+    await tx.insert(eventosPanel).values({
+      tipo: 'usuario_pin_cambiado',
+      comercioId: actor.comercioId,
+      perfilId: actor.perfilId,
+      detalle: { usuarioId: id, nombre: u.nombre },
     })
   })
 }
