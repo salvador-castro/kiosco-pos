@@ -2,7 +2,8 @@
 
 import { ROL_LABEL, type Rol } from '@kiosco/shared'
 import { useCallback, useEffect, useState } from 'react'
-import { Encabezado, useMe } from '@/components/panel/encabezado'
+import { useMe } from '@/components/panel/encabezado'
+import { Shell } from '@/components/panel/shell'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -60,8 +61,7 @@ export default function UsuariosPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-6">
-      <Encabezado me={me} />
+    <Shell me={me} titulo="Usuarios">
       <Card>
         <CardHeader>
           <CardTitle>Usuarios</CardTitle>
@@ -161,6 +161,6 @@ export default function UsuariosPage() {
           ))}
         </CardContent>
       </Card>
-    </main>
+    </Shell>
   )
 }

@@ -2,7 +2,8 @@
 
 import { formatARS, formatCuit, NOMBRE_COMPROBANTE, type TipoComprobante } from '@kiosco/shared'
 import { useCallback, useEffect, useState } from 'react'
-import { Encabezado, useMe } from '@/components/panel/encabezado'
+import { useMe } from '@/components/panel/encabezado'
+import { Shell } from '@/components/panel/shell'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -80,8 +81,7 @@ export default function FacturacionPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-6">
-      <Encabezado me={me} />
+    <Shell me={me} titulo="Facturación">
       {errorCarga && <p className="text-sm text-destructive">{errorCarga}</p>}
       {aviso && <p className="text-sm">{aviso}</p>}
       {estado && (
@@ -260,7 +260,7 @@ export default function FacturacionPage() {
           </Card>
         </>
       )}
-    </main>
+    </Shell>
   )
 }
 

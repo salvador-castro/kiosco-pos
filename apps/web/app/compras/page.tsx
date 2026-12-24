@@ -10,7 +10,8 @@ import {
   type UnidadVenta,
 } from '@kiosco/shared'
 import { useCallback, useEffect, useState } from 'react'
-import { Encabezado, useMe } from '@/components/panel/encabezado'
+import { useMe } from '@/components/panel/encabezado'
+import { Shell } from '@/components/panel/shell'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -95,18 +96,16 @@ export default function ComprasPage() {
   if (!me) return <p className="p-6 text-muted-foreground">Cargando…</p>
   if (!me.permisos.includes('compras.gestionar')) {
     return (
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-6">
-        <Encabezado me={me} />
+      <Shell me={me} titulo="Compras y envíos">
         <p className="text-sm text-muted-foreground">
           Las compras y los envíos los gestionan el dueño y el administrador.
         </p>
-      </main>
+      </Shell>
     )
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-6">
-      <Encabezado me={me} />
+    <Shell me={me} titulo="Compras y envíos">
       {errorLista && <p className="text-sm text-destructive">{errorLista}</p>}
       <NuevaCompra sedes={sedes} alGuardar={cargar} />
       <EnvioManual sedes={sedes} alGuardar={cargar} />
@@ -150,7 +149,7 @@ export default function ComprasPage() {
           </div>
         )}
       </section>
-    </main>
+    </Shell>
   )
 }
 

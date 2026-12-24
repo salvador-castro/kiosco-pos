@@ -2,7 +2,8 @@
 
 import { escribirCsv, formatCantidad } from '@kiosco/shared'
 import { useCallback, useEffect, useState } from 'react'
-import { Encabezado, useMe } from '@/components/panel/encabezado'
+import { useMe } from '@/components/panel/encabezado'
+import { Shell } from '@/components/panel/shell'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -102,8 +103,7 @@ export default function StockPage() {
   if (!me) return <p className="p-6 text-muted-foreground">Cargando…</p>
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-6">
-      <Encabezado me={me} />
+    <Shell me={me} titulo="Stock">
       <Card>
         <CardHeader>
           <CardTitle>Stock por sede</CardTitle>
@@ -222,6 +222,6 @@ export default function StockPage() {
           )}
         </CardContent>
       </Card>
-    </main>
+    </Shell>
   )
 }

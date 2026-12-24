@@ -9,7 +9,8 @@ import {
   type MedioPago,
 } from '@kiosco/shared'
 import { useCallback, useEffect, useState } from 'react'
-import { Encabezado, useMe } from '@/components/panel/encabezado'
+import { useMe } from '@/components/panel/encabezado'
+import { Shell } from '@/components/panel/shell'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -159,8 +160,7 @@ export default function ReportesPage() {
   const conCosto = r?.productos.some((p) => p.costo !== null) ?? false
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-6">
-      <Encabezado me={me} />
+    <Shell me={me} titulo="Reportes">
       <Card>
         <CardHeader>
           <CardTitle>Reportes de ventas</CardTitle>
@@ -362,6 +362,6 @@ export default function ReportesPage() {
           </Card>
         </>
       )}
-    </main>
+    </Shell>
   )
 }

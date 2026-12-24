@@ -4,7 +4,8 @@ import { formatARS, type ErrorFila } from '@kiosco/shared'
 import { useCallback, useEffect, useState } from 'react'
 import { ActualizarPrecios } from '@/components/panel/actualizar-precios'
 import { EditarProducto } from '@/components/panel/editar-producto'
-import { Encabezado, useMe } from '@/components/panel/encabezado'
+import { useMe } from '@/components/panel/encabezado'
+import { Shell } from '@/components/panel/shell'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -78,8 +79,7 @@ export default function ProductosPage() {
   const masiva = me.permisos.includes('precios.actualizacion_masiva')
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-6">
-      <Encabezado me={me} />
+    <Shell me={me} titulo="Productos">
       {importa && <Importar alTerminar={() => void cargar(busqueda, pendientes)} />}
       {masiva && <ActualizarPrecios alTerminar={() => void cargar(busqueda, pendientes)} />}
       {editando && (
@@ -175,7 +175,7 @@ export default function ProductosPage() {
           </div>
         )}
       </section>
-    </main>
+    </Shell>
   )
 }
 
