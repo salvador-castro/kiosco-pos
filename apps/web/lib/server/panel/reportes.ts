@@ -3,19 +3,48 @@
  * sede, payment method and product. Only completed sales count; cancelled ones are shown
  * apart. Everything scoped by the session's comercio.
  */
-import { and, count, countDistinct, desc, eq, sql, type AnyColumn, type SQL } from 'drizzle-orm'
+import {
+  and,
+  count,
+  countDistinct,
+  desc,
+  eq,
+  isNull,
+  sql,
+  type AnyColumn,
+  type SQL,
+} from 'drizzle-orm'
 import { z } from 'zod'
 import { ApiError } from '../auth'
-import { productos as productosT, sedes, ventaItems, ventaPagos, ventas } from '../db/schema'
+import {
+  perfiles,
+  productos as productosT,
+  sedes,
+  ventaItems,
+  ventaPagos,
+  ventas,
+} from '../db/schema'
 import type { DbLike } from '../db/tipo'
 
 const ZONA = 'America/Argentina/Buenos_Aires'
 const MAX_DIAS = 366
 
+export const AGRUPACIONES = ['hora', 'dia', 'mes', 'anio'] as const
+export type Agrupacion = (typeof AGRUPACIONES)[number]
+/** to_char format per grouping (local time already applied). */
+const FORMATO_PERIODO: Record<Agrupacion, string> = {
+  hora: 'YYYY-MM-DD"T"HH24:00',
+  dia: 'YYYY-MM-DD',
+  mes: 'YYYY-MM',
+  anio: 'YYYY',
+}
+
 export const filtroReporteSchema = z.object({
   desde: z.iso.date(),
   hasta: z.iso.date(),
   sedeId: z.uuid().optional(),
+  perfilId: z.uuid().optional(),
+  agrupacion: z.enum(AGRUPACIONES).default('dia'),
 })
 export type FiltroReporte = z.infer<typeof filtroReporteSchema>
 
@@ -39,6 +68,7 @@ export async function reporteVentas(
     sql`${ventas.fecha} >= (${f.desde}::date)::timestamp at time zone ${ZONA}`,
     sql`${ventas.fecha} < (${f.hasta}::date + 1)::timestamp at time zone ${ZONA}`,
     f.sedeId ? eq(ventas.sedeId, f.sedeId) : undefined,
+    f.perfilId ? eq(ventas.perfilId, f.perfilId) : undefined,
   )
   const completadas = and(enRango, eq(ventas.estado, 'completada'))
   const suma = (c: SQL | AnyColumn) => sql<string>`coalesce(sum(${c}), 0)`
@@ -54,13 +84,40 @@ export async function reporteVentas(
     .from(ventas)
     .where(enRango)
 
-  const dia = sql<string>`to_char((${ventas.fecha} at time zone ${sql.raw(`'${ZONA}'`)})::date, 'YYYY-MM-DD')`
-  const porDia = await db
-    .select({ dia, ventas: count(), total: suma(ventas.total) })
+  // Time series bucketed by the chosen grouping (hour/day/month/year), Argentina time.
+  // Zone and format inlined (not bound params) so the SELECT and GROUP BY expressions are
+  // textually identical — Postgres won't group by a param-built expression otherwise. The
+  // format comes from the enum (AGRUPACIONES), never from user input.
+  const periodo = sql<string>`to_char(${ventas.fecha} at time zone ${sql.raw(`'${ZONA}'`)}, ${sql.raw(`'${FORMATO_PERIODO[f.agrupacion]}'`)})`
+  const porPeriodo = await db
+    .select({ periodo, ventas: count(), total: suma(ventas.total) })
     .from(ventas)
     .where(completadas)
-    .groupBy(dia)
-    .orderBy(dia)
+    .groupBy(periodo)
+    .orderBy(periodo)
+
+  const porVendedor = await db
+    .select({
+      id: perfiles.id,
+      nombre: perfiles.nombre,
+      ventas: count(),
+      total: suma(ventas.total),
+    })
+    .from(ventas)
+    .innerJoin(
+      perfiles,
+      and(eq(perfiles.comercioId, ventas.comercioId), eq(perfiles.id, ventas.perfilId)),
+    )
+    .where(completadas)
+    .groupBy(perfiles.id, perfiles.nombre)
+    .orderBy(desc(suma(ventas.total)), perfiles.nombre)
+
+  // Sellers of the comercio, to populate the filter (not only those with sales in range).
+  const vendedores = await db
+    .select({ id: perfiles.id, nombre: perfiles.nombre })
+    .from(perfiles)
+    .where(and(eq(perfiles.comercioId, comercioId), isNull(perfiles.deletedAt)))
+    .orderBy(perfiles.nombre)
 
   const porSede = await db
     .select({ id: sedes.id, nombre: sedes.nombre, ventas: count(), total: suma(ventas.total) })
@@ -122,6 +179,7 @@ export async function reporteVentas(
   return {
     desde: f.desde,
     hasta: f.hasta,
+    agrupacion: f.agrupacion,
     resumen: {
       ventas: cantidadVentas,
       total,
@@ -130,7 +188,18 @@ export async function reporteVentas(
       anuladas: n(r.anuladas),
       totalAnuladas: n(r.totalAnuladas),
     },
-    porDia: porDia.map((d) => ({ dia: String(d.dia), ventas: n(d.ventas), total: n(d.total) })),
+    porPeriodo: porPeriodo.map((d) => ({
+      periodo: String(d.periodo),
+      ventas: n(d.ventas),
+      total: n(d.total),
+    })),
+    porVendedor: porVendedor.map((v) => ({
+      id: String(v.id),
+      nombre: String(v.nombre),
+      ventas: n(v.ventas),
+      total: n(v.total),
+    })),
+    vendedores: vendedores.map((v) => ({ id: String(v.id), nombre: String(v.nombre) })),
     porSede: porSede.map((s) => ({
       id: String(s.id),
       nombre: String(s.nombre),

@@ -17,9 +17,12 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api, mensajeDeError } from '@/lib/cliente'
 
+type Agrupacion = 'hora' | 'dia' | 'mes' | 'anio'
+
 interface Reporte {
   desde: string
   hasta: string
+  agrupacion: Agrupacion
   resumen: {
     ventas: number
     total: number
@@ -28,7 +31,9 @@ interface Reporte {
     anuladas: number
     totalAnuladas: number
   }
-  porDia: { dia: string; ventas: number; total: number }[]
+  porPeriodo: { periodo: string; ventas: number; total: number }[]
+  porVendedor: { id: string; nombre: string; ventas: number; total: number }[]
+  vendedores: { id: string; nombre: string }[]
   porSede: { id: string; nombre: string; ventas: number; total: number }[]
   porMedio: { medio: MedioPago; ventas: number; total: number }[]
   productos: {
@@ -44,8 +49,35 @@ interface Reporte {
 /** yyyy-mm-dd of a date in Argentina. */
 const diaAr = (d: Date) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(d)
-const diaCorto = (dia: string) => {
-  const [, m, d] = dia.split('-')
+const MESES = [
+  '',
+  'ene',
+  'feb',
+  'mar',
+  'abr',
+  'may',
+  'jun',
+  'jul',
+  'ago',
+  'sep',
+  'oct',
+  'nov',
+  'dic',
+]
+const AGRUP_LABEL: Record<Agrupacion, string> = {
+  hora: 'Por hora',
+  dia: 'Por día',
+  mes: 'Por mes',
+  anio: 'Por año',
+}
+
+/** Short label for a bucket key, per grouping: 2026-12-24T14:00 → "24/12 14h", etc. */
+const etiquetaPeriodo = (periodo: string, agrupacion: Agrupacion) => {
+  if (agrupacion === 'anio') return periodo
+  const [fecha, horaMin] = periodo.split('T')
+  const [a, m, d] = fecha!.split('-')
+  if (agrupacion === 'mes') return `${MESES[Number(m)]} ${a}`
+  if (agrupacion === 'hora') return `${d}/${m} ${horaMin?.slice(0, 2)}h`
   return `${d}/${m}`
 }
 const pct = (parte: number, total: number) =>
@@ -73,14 +105,17 @@ function descargarCsv(r: Reporte) {
     ['Descuentos', $(r.resumen.descuentos)],
     ['Anuladas', String(r.resumen.anuladas), $(r.resumen.totalAnuladas)],
     [],
-    ['Día', 'Ventas', 'Total'],
-    ...r.porDia.map((d) => [d.dia, String(d.ventas), $(d.total)]),
+    [AGRUP_LABEL[r.agrupacion].replace('Por ', 'Período: '), 'Ventas', 'Total'],
+    ...r.porPeriodo.map((d) => [d.periodo, String(d.ventas), $(d.total)]),
     [],
     ['Medio de pago', 'Ventas', 'Total'],
     ...r.porMedio.map((m) => [MEDIO_PAGO_LABEL[m.medio], String(m.ventas), $(m.total)]),
     [],
     ['Sede', 'Ventas', 'Total'],
     ...r.porSede.map((s) => [s.nombre, String(s.ventas), $(s.total)]),
+    [],
+    ['Vendedor', 'Ventas', 'Total'],
+    ...r.porVendedor.map((v) => [v.nombre, String(v.ventas), $(v.total)]),
     [],
     [
       'Producto',
@@ -111,15 +146,23 @@ export default function ReportesPage() {
   const [desde, setDesde] = useState('')
   const [hasta, setHasta] = useState('')
   const [sedeId, setSedeId] = useState('')
+  const [perfilId, setPerfilId] = useState('')
+  const [agrupacion, setAgrupacion] = useState<Agrupacion>('dia')
   const [sedes, setSedes] = useState<{ id: string; nombre: string }[]>([])
   const [reporte, setReporte] = useState<Reporte | null>(null)
   const [errorCarga, setErrorCarga] = useState<string | null>(null)
   const [cargando, setCargando] = useState(false)
 
-  const cargar = useCallback(async (d: string, h: string, s: string) => {
+  const cargar = useCallback(async (d: string, h: string, s: string, p: string, a: Agrupacion) => {
     setCargando(true)
     try {
-      const q = new URLSearchParams({ desde: d, hasta: h, ...(s ? { sedeId: s } : {}) })
+      const q = new URLSearchParams({
+        desde: d,
+        hasta: h,
+        agrupacion: a,
+        ...(s ? { sedeId: s } : {}),
+        ...(p ? { perfilId: p } : {}),
+      })
       setReporte(await api<Reporte>(`/api/reportes?${q}`))
       setErrorCarga(null)
     } catch (e) {
@@ -140,7 +183,7 @@ export default function ReportesPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial range and fetch
     setDesde(inicio)
     setHasta(hoy)
-    void cargar(inicio, hoy, '')
+    void cargar(inicio, hoy, '', '', 'dia')
     // Only on load; later changes apply with "Ver".
   }, [me, cargar])
 
@@ -152,11 +195,11 @@ export default function ReportesPage() {
     const d = new Date(h.getTime() - (dias - 1) * 86_400_000)
     setDesde(diaAr(d))
     setHasta(diaAr(h))
-    void cargar(diaAr(d), diaAr(h), sedeId)
+    void cargar(diaAr(d), diaAr(h), sedeId, perfilId, agrupacion)
   }
 
   const r = reporte
-  const maxDia = Math.max(0, ...(r?.porDia.map((d) => d.total) ?? []))
+  const maxPeriodo = Math.max(0, ...(r?.porPeriodo.map((d) => d.total) ?? []))
   const conCosto = r?.productos.some((p) => p.costo !== null) ?? false
 
   return (
@@ -174,7 +217,7 @@ export default function ReportesPage() {
             className="flex flex-wrap items-end gap-3"
             onSubmit={(e) => {
               e.preventDefault()
-              void cargar(desde, hasta, sedeId)
+              void cargar(desde, hasta, sedeId, perfilId, agrupacion)
             }}
           >
             <div className="flex flex-col gap-1">
@@ -209,6 +252,36 @@ export default function ReportesPage() {
                     {s.nombre}
                   </option>
                 ))}
+              </select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="vendedor">Vendedor</Label>
+              <select
+                id="vendedor"
+                className="h-9 rounded-md border bg-transparent px-2 text-sm"
+                value={perfilId}
+                onChange={(e) => setPerfilId(e.target.value)}
+              >
+                <option value="">Todos</option>
+                {(reporte?.vendedores ?? []).map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="agrupacion">Agrupar</Label>
+              <select
+                id="agrupacion"
+                className="h-9 rounded-md border bg-transparent px-2 text-sm"
+                value={agrupacion}
+                onChange={(e) => setAgrupacion(e.target.value as Agrupacion)}
+              >
+                <option value="hora">Por hora</option>
+                <option value="dia">Por día</option>
+                <option value="mes">Por mes</option>
+                <option value="anio">Por año</option>
               </select>
             </div>
             <Button type="submit" disabled={cargando}>
@@ -303,14 +376,33 @@ export default function ReportesPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Por día</CardTitle>
+              <CardTitle>Por vendedor</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-2 text-sm">
+              {r.porVendedor.length === 0 && <p className="text-muted-foreground">Sin ventas.</p>}
+              {r.porVendedor.map((v) => (
+                <div key={v.id} className="flex items-center gap-3">
+                  <span className="w-32">{v.nombre}</span>
+                  <Barra valor={v.total} maximo={r.resumen.total} />
+                  <span className="w-28 text-right tabular-nums">{formatARS(v.total)}</span>
+                  <span className="w-16 text-right text-muted-foreground">{v.ventas} vtas.</span>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>{AGRUP_LABEL[r.agrupacion]}</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-1.5 text-sm">
-              {r.porDia.length === 0 && <p className="text-muted-foreground">Sin ventas.</p>}
-              {r.porDia.map((d) => (
-                <div key={d.dia} className="flex items-center gap-3">
-                  <span className="w-14 tabular-nums">{diaCorto(d.dia)}</span>
-                  <Barra valor={d.total} maximo={maxDia} />
+              {r.porPeriodo.length === 0 && <p className="text-muted-foreground">Sin ventas.</p>}
+              {r.porPeriodo.map((d) => (
+                <div key={d.periodo} className="flex items-center gap-3">
+                  <span className="w-20 tabular-nums">
+                    {etiquetaPeriodo(d.periodo, r.agrupacion)}
+                  </span>
+                  <Barra valor={d.total} maximo={maxPeriodo} />
                   <span className="w-28 text-right tabular-nums">{formatARS(d.total)}</span>
                   <span className="w-16 text-right text-muted-foreground">{d.ventas} vtas.</span>
                 </div>

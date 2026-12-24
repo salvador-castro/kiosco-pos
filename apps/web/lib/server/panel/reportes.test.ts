@@ -133,7 +133,11 @@ beforeAll(async () => {
 
 describe('reporte de ventas', () => {
   it('cuenta por día de Argentina, sede, medio y producto; las anuladas aparte', async () => {
-    const r = await reporteVentas(db, comercioId, { desde: '2027-01-05', hasta: '2027-01-06' })
+    const r = await reporteVentas(db, comercioId, {
+      desde: '2027-01-05',
+      hasta: '2027-01-06',
+      agrupacion: 'dia',
+    })
     expect(r.resumen).toEqual({
       ventas: 3,
       total: 6000_00,
@@ -142,10 +146,12 @@ describe('reporte de ventas', () => {
       anuladas: 1,
       totalAnuladas: 500_00,
     })
-    expect(r.porDia).toEqual([
-      { dia: '2027-01-05', ventas: 1, total: 2000_00 },
-      { dia: '2027-01-06', ventas: 2, total: 4000_00 },
+    expect(r.porPeriodo).toEqual([
+      { periodo: '2027-01-05', ventas: 1, total: 2000_00 },
+      { periodo: '2027-01-06', ventas: 2, total: 4000_00 },
     ])
+    expect(r.porVendedor).toEqual([{ id: perfilId, nombre: 'Dueño', ventas: 3, total: 6000_00 }])
+    expect(r.vendedores.map((v) => v.id)).toContain(perfilId)
     expect(r.porSede.map((s) => [s.nombre, s.ventas, s.total])).toEqual([
       ['Campus', 2, 3000_00],
       ['Medrano', 1, 3000_00],
@@ -171,15 +177,62 @@ describe('reporte de ventas', () => {
     const r = await reporteVentas(
       db,
       comercioId,
-      { desde: '2027-01-05', hasta: '2027-01-06', sedeId: sede.cam },
+      { desde: '2027-01-05', hasta: '2027-01-06', sedeId: sede.cam, agrupacion: 'dia' },
       { verCostos: true },
     )
     expect(r.resumen.total).toBe(3000_00)
     expect(r.productos[0]?.costo).toBe(4 * 300_00)
-    const otro = await reporteVentas(db, otroComercio, { desde: '2027-01-01', hasta: '2027-01-31' })
+    const otro = await reporteVentas(db, otroComercio, {
+      desde: '2027-01-01',
+      hasta: '2027-01-31',
+      agrupacion: 'dia',
+    })
     expect(otro.resumen.ventas).toBe(0)
     await expect(
-      reporteVentas(db, comercioId, { desde: '2027-01-06', hasta: '2027-01-05' }),
+      reporteVentas(db, comercioId, {
+        desde: '2027-01-06',
+        hasta: '2027-01-05',
+        agrupacion: 'dia',
+      }),
     ).rejects.toMatchObject({ status: 400 })
+  })
+
+  it('agrupa por mes y por hora de Argentina', async () => {
+    const mes = await reporteVentas(db, comercioId, {
+      desde: '2027-01-01',
+      hasta: '2027-01-31',
+      agrupacion: 'mes',
+    })
+    // Dos ventas el 6, una el 8 (todas de enero): un solo mes.
+    expect(mes.porPeriodo).toEqual([{ periodo: '2027-01', ventas: 4, total: 15_000_00 }])
+
+    const hora = await reporteVentas(db, comercioId, {
+      desde: '2027-01-05',
+      hasta: '2027-01-06',
+      agrupacion: 'hora',
+    })
+    // 02:30Z = 23h del 5; 13:00Z = 10h del 6; 14:00Z = 11h del 6 (Argentina = UTC-3).
+    expect(hora.porPeriodo).toEqual([
+      { periodo: '2027-01-05T23:00', ventas: 1, total: 2000_00 },
+      { periodo: '2027-01-06T10:00', ventas: 1, total: 1000_00 },
+      { periodo: '2027-01-06T11:00', ventas: 1, total: 3000_00 },
+    ])
+  })
+
+  it('filtra por vendedor', async () => {
+    const propio = await reporteVentas(db, comercioId, {
+      desde: '2027-01-05',
+      hasta: '2027-01-06',
+      perfilId,
+      agrupacion: 'dia',
+    })
+    expect(propio.resumen.ventas).toBe(3)
+    const ajeno = await reporteVentas(db, comercioId, {
+      desde: '2027-01-05',
+      hasta: '2027-01-06',
+      perfilId: newId(),
+      agrupacion: 'dia',
+    })
+    expect(ajeno.resumen.ventas).toBe(0)
   })
 })
