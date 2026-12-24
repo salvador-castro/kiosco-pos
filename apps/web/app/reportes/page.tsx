@@ -91,7 +91,6 @@ export default function ReportesPage() {
     setHasta(hoy)
     void cargar(inicio, hoy, '')
     // Only on load; later changes apply with "Ver".
-     
   }, [me, cargar])
 
   if (error) return <p className="p-6 text-destructive">{error}</p>
