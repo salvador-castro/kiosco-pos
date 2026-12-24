@@ -50,6 +50,9 @@ export const servidor = {
   /** With the device token (keyring, in Rust). */
   syncPush: (cambios: CambioPush[]) => llamar<ResultadoPush>('sync_push', { cambios }),
   syncPull: (cursor: string | null) => llamar<RespuestaPull>('sync_pull', { cursor }),
+  /** Invoice (or credit note) of a pushed sale, requested to ARCA by the server now. */
+  arcaFacturar: (ventaId: string) =>
+    llamar<{ comprobantes: Record<string, unknown>[] }>('arca_facturar', { ventaId }),
   /** Auto-update (src-tauri/src/actualizacion.rs): only builds made by CI can do it. */
   actualizacionHabilitada: () => llamar<boolean>('actualizacion_habilitada'),
   actualizacionBuscar: () =>

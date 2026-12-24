@@ -42,13 +42,23 @@ export interface ResumenSync {
 const MAX_LOTES = 10
 const MAX_PAGINAS = 40
 
-export async function sincronizar(
-  db: Db,
-  transporte: TransporteSync,
-  ahora: () => Date = () => new Date(),
-): Promise<ResumenSync> {
-  const r: ResumenSync = { enviados: 0, rechazados: 0, recibidos: 0, erroresPull: [] }
+/**
+ * One sync at a time per app: the background loop and an immediate upload (to invoice a
+ * sale right away) never send the same outbox batch twice at once.
+ */
+let enCurso: Promise<unknown> = Promise.resolve()
+function enSerie<T>(f: () => Promise<T>): Promise<T> {
+  const p = enCurso.then(f, f)
+  enCurso = p.catch(() => undefined)
+  return p
+}
 
+async function subirPendientes(
+  db: Db,
+  transporte: Pick<TransporteSync, 'push'>,
+  ahora: () => Date,
+  r: ResumenSync,
+) {
   for (let i = 0; i < MAX_LOTES; i++) {
     const lote = await armarLotePush(db, ahora())
     if (!lote.cambios.length) break
@@ -58,6 +68,36 @@ export async function sincronizar(
     r.rechazados += res.rechazados.length
     if (res.aceptados.length === 0) break // everything left is waiting to retry
   }
+}
+
+/** Upload only (no download): what a just-made sale needs before asking for its invoice. */
+export function subir(
+  db: Db,
+  transporte: Pick<TransporteSync, 'push'>,
+  ahora: () => Date = () => new Date(),
+): Promise<ResumenSync> {
+  return enSerie(async () => {
+    const r: ResumenSync = { enviados: 0, rechazados: 0, recibidos: 0, erroresPull: [] }
+    await subirPendientes(db, transporte, ahora, r)
+    return r
+  })
+}
+
+export function sincronizar(
+  db: Db,
+  transporte: TransporteSync,
+  ahora: () => Date = () => new Date(),
+): Promise<ResumenSync> {
+  return enSerie(() => sincronizarAhora(db, transporte, ahora))
+}
+
+async function sincronizarAhora(
+  db: Db,
+  transporte: TransporteSync,
+  ahora: () => Date,
+): Promise<ResumenSync> {
+  const r: ResumenSync = { enviados: 0, rechazados: 0, recibidos: 0, erroresPull: [] }
+  await subirPendientes(db, transporte, ahora, r)
 
   let cursor = await leerSync(db, 'pull_cursor')
   let ultimos: UltimosNumeros | undefined

@@ -233,6 +233,12 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
   const imprimirTicket = (ventaId: string, cajon: boolean, reimpresion = false) => {
     void imprimirVenta(ventaId, { abrirCajon: cajon, reimpresion }).then((r) => {
       if (!r.ok) avisarErrorImpresion(r, () => imprimirTicket(ventaId, false, reimpresion))
+      if (r.facturaPendiente && !reimpresion) {
+        toast.info(
+          'La factura todavía no está autorizada: salió el ticket y la factura se imprime cuando ARCA responda',
+        )
+      }
+      void queryClient.invalidateQueries({ queryKey: ['impresiones-fiscales'] })
     })
   }
 

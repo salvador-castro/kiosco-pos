@@ -379,6 +379,21 @@ pub async fn sync_pull(estado: Estado<'_>, cursor: Option<String>) -> Resultado<
     s.pedir(reqwest::Method::GET, &ruta, None, Some(&t)).await
 }
 
+/// Asks the server to invoice a sale already pushed (or its credit note, if cancelled) and
+/// returns its vouchers: `{ comprobantes: [...] }`.
+#[tauri::command]
+pub async fn arca_facturar(estado: Estado<'_>, venta_id: String) -> Resultado<Value> {
+    let s = servidor(&estado)?;
+    let t = s.token_caja()?;
+    s.pedir(
+        reqwest::Method::POST,
+        "/api/arca/facturar",
+        Some(json!({ "ventaId": venta_id })),
+        Some(&t),
+    )
+    .await
+}
+
 /// The cursor is base64url (safe as is); anything else is percent-encoded.
 fn codificar_query(v: &str) -> String {
     v.bytes()

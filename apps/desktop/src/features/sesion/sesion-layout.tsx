@@ -2,6 +2,7 @@ import { APP_NAME, can, ROL_LABEL, type Permiso } from '@kiosco/shared'
 import { useQuery } from '@tanstack/react-query'
 import {
   Building2,
+  FileText,
   ChartColumn,
   Lock,
   Package,
@@ -21,6 +22,7 @@ import { db } from '@/db/client'
 import { CONFIG_DEFAULTS, leerConfig } from '@/db/repos/config'
 import { AutorizacionEncargadoDialog } from '@/features/autorizacion/autorizacion'
 import { AvisoActualizacion } from '@/features/sync/aviso-actualizacion'
+import { FacturasPendientes } from '@/features/sync/facturas-pendientes'
 import { useAutobloqueo } from '@/hooks/use-autobloqueo'
 import { VistaPreviaDialog } from '@/impresion/vista-previa'
 import { cn } from '@/lib/utils'
@@ -36,6 +38,7 @@ interface ItemMenu {
 const MENU: ItemMenu[] = [
   { to: '/caja', label: 'Caja', icono: ShoppingCart },
   { to: '/vales', label: 'Vales', icono: ReceiptText },
+  { to: '/facturas', label: 'Facturas', icono: FileText },
   { to: '/productos', label: 'Productos', icono: Package, permiso: 'catalogo.abm' },
   { to: '/envios', label: 'Envíos', icono: Truck, permiso: 'envios.recibir' },
   { to: '/categorias', label: 'Categorías', icono: Tags, permiso: 'catalogo.abm' },
@@ -65,6 +68,7 @@ export function SesionLayout() {
           </span>
         </div>
         <div className="flex items-center gap-3">
+          <FacturasPendientes />
           <AvisoActualizacion />
           <span className="text-sm">
             {perfil.nombre} <span className="text-muted-foreground">· {ROL_LABEL[perfil.rol]}</span>

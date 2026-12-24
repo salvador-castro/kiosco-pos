@@ -348,19 +348,30 @@ describe('facturación', () => {
 describe('panel y caja', () => {
   it('facturarVenta factura en el momento solo ventas de esa caja', async () => {
     const arca = arcaFalso()
-    // Align the fake with the numbers the server already used for this sequence.
-    const usados = await db.select().from(comprobantes).where(eq(comprobantes.tipo, 6))
-    const max = Math.max(0, ...usados.map((c) => c.numero ?? 0))
-    for (let n = 1; n <= max; n++) {
-      await arca.cliente.solicitar(
-        'homologacion',
-        { cuit: CUIT, ticket: { token: '', sign: '', expiracion: '' } },
-        { puntoVenta: 6, tipo: 6, numero: n, fecha: '20270105', total: 1, iva: 0 },
+    // Align the fake with the numbers the server already used for these sequences.
+    const ultimo = async (tipo: number) =>
+      Math.max(
+        0,
+        ...(await db.select().from(comprobantes).where(eq(comprobantes.tipo, tipo))).map(
+          (c) => c.numero ?? 0,
+        ),
       )
+    const max = await ultimo(6)
+    for (const [tipo, hasta] of [
+      [6, max],
+      [8, await ultimo(8)],
+    ] as const) {
+      for (let n = 1; n <= hasta; n++) {
+        await arca.cliente.solicitar(
+          'homologacion',
+          { cuit: CUIT, ticket: { token: '', sign: '', expiracion: '' } },
+          { puntoVenta: 6, tipo, numero: n, fecha: '20270105', total: 1, iva: 0 },
+        )
+      }
     }
     const caja = { dispositivoId: newId(), comercioId, sedeId, cajaId }
     const v = await venta(new Date('2027-01-05T13:00:00Z'), [[99_00, 2100]])
-    const c = await facturarVenta(
+    const [c] = await facturarVenta(
       db,
       arca.cliente,
       clave,
@@ -374,7 +385,23 @@ describe('panel y caja', () => {
       estado: 'autorizado',
       ambiente: 'homologacion',
     })
-    expect(await facturarVenta(db, arca.cliente, clave, { ...caja, cajaId: newId() }, v)).toBeNull()
+    expect(await facturarVenta(db, arca.cliente, clave, { ...caja, cajaId: newId() }, v)).toEqual(
+      [],
+    )
+    // Cancelled afterwards: the same call brings its credit note.
+    await db.update(ventas).set({ estado: 'anulada' }).where(eq(ventas.id, v))
+    const cs = await facturarVenta(
+      db,
+      arca.cliente,
+      clave,
+      caja,
+      v,
+      new Date('2027-01-05T13:10:00Z'),
+    )
+    expect(cs.map((x) => [x.tipo, x.estado])).toEqual([
+      [6, 'autorizado'],
+      [8, 'autorizado'],
+    ])
   })
 
   it('el pull baja los comprobantes de la sede de la caja', async () => {

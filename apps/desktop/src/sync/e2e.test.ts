@@ -12,7 +12,20 @@ import {
 import { eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { crearDbPrueba } from '../../../web/db/testing'
-import { cajas, comercios, perfiles, sedes } from '../../../web/lib/server/db/schema'
+import {
+  cajas,
+  comercios,
+  comprobantes as comprobantesServidor,
+  perfiles,
+  sedes,
+} from '../../../web/lib/server/db/schema'
+import { crearComprobantesPendientes } from '../../../web/lib/server/arca/facturacion'
+import {
+  comprobantesDeVenta,
+  encolarImpresion,
+  impresionesListas,
+  seFactura,
+} from '../db/repos/fiscal'
 import type { DbLike } from '../../../web/lib/server/db/tipo'
 import { descargaInicial, type Dispositivo } from '../../../web/lib/server/panel/vincular'
 import { procesarPull } from '../../../web/lib/server/sync/pull'
@@ -332,5 +345,46 @@ describe('sincronización de punta a punta', () => {
     // The new cost came down too.
     const p = await B.db.select().from(productos).where(eq(productos.id, alfajor)).get()
     expect(p?.costo).toBe(55_000)
+  })
+
+  it('con la sede facturando, la factura de una venta de la B baja a la B autorizada', async () => {
+    await server
+      .update(sedes)
+      .set({
+        cuit: '20123456786',
+        condicionIva: 'responsable_inscripto',
+        puntoVenta: 6,
+        facturacionDesde: new Date(Date.now() - 1000),
+      })
+      .where(eq(sedes.id, B.actor.sedeId))
+    await sincronizar(B.db, B.transporte)
+    const r = await buscarParaVenta(B.db, B.actor.sedeId, '7790895000997', CONFIG_BALANZA_DEFAULT)
+    if (r.tipo !== 'producto') throw new Error(r.tipo)
+    const v = await registrarVenta(B.db, B.actor, {
+      carrito: agregarItem(CARRITO_VACIO, r.producto, 1000, newId).carrito,
+      pagos: [{ medio: 'efectivo', monto: 100_000 }],
+      politicaStock: 'avisar',
+    })
+    expect(await seFactura(B.db, v.id)).toBe(true)
+    await encolarImpresion(B.db, v.id, 'factura')
+    await sincronizar(B.db, B.transporte)
+
+    // The server invoices it (ARCA is simulated here: authorized by hand).
+    await crearComprobantesPendientes(server, dispB.comercioId, [v.id])
+    await server
+      .update(comprobantesServidor)
+      .set({ estado: 'autorizado', numero: 1, fecha: '2026-12-24', cae: '76012345678901' })
+      .where(eq(comprobantesServidor.ventaId, v.id))
+    const rb = await sincronizar(B.db, B.transporte)
+    expect(rb.erroresPull).toEqual([])
+    const { factura } = await comprobantesDeVenta(B.db, v.id)
+    expect(factura).toMatchObject({ tipo: 6, numero: 1, estado: 'autorizado', total: v.total })
+    expect(await impresionesListas(B.db)).toEqual([
+      { ventaId: v.id, clase: 'factura', numeroVenta: v.numero },
+    ])
+    // The other caja of the sede gets it too (read-only mirror), without anything to print.
+    await sincronizar(A.db, A.transporte)
+    expect((await comprobantesDeVenta(A.db, v.id)).factura?.cae).toBe('76012345678901')
+    expect(await impresionesListas(A.db)).toEqual([])
   })
 })

@@ -126,12 +126,13 @@ export function desgloseIva(lineas: LineaFiscal[], descuento: Centavos): Desglos
 
 /**
  * "Régimen de Transparencia Fiscal al Consumidor" (Ley 27.743): a Factura B to a consumer
- * shows the VAT it contains.
+ * shows the VAT it contains and the other national indirect taxes (RG 5614: none here).
  */
 export function leyendaIvaContenido(iva: Centavos, formatear: (c: Centavos) => string): string[] {
   return [
     'Régimen de Transparencia Fiscal al Consumidor (Ley 27.743)',
     `IVA contenido: ${formatear(iva)}`,
+    `Otros impuestos nacionales indirectos: ${formatear(0)}`,
   ]
 }
 

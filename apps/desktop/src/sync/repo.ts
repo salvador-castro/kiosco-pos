@@ -57,6 +57,7 @@ const LOCALES: Record<string, SQLiteTable> = {
   eventos_seguridad: s.eventosSeguridad,
   vales: s.vales,
   cobros_vale: s.cobrosVale,
+  comprobantes: s.comprobantes,
 }
 
 /** What the server sends, in dependency order (same list as apps/web sync/tablas.ts). */
@@ -79,6 +80,8 @@ export const TABLAS_PULL = [
   'movimientos_stock',
   'vales',
   'cobros_vale',
+  // Invoices and credit notes of the sede (written only by the server).
+  'comprobantes',
 ] as const
 
 /** Never updated once written: a pulled copy is inserted once. */

@@ -14,6 +14,7 @@
  */
 import {
   CONDICIONES_IVA,
+  ESTADOS_COMPROBANTE,
   ESTADOS_ENVIO,
   ESTADOS_FISCALES,
   ESTADOS_TURNO,
@@ -30,6 +31,7 @@ import {
   check,
   index,
   integer,
+  primaryKey,
   sqliteTable,
   sqliteView,
   text,
@@ -94,6 +96,8 @@ export const sedes = sqliteTable(
     inicioActividades: text('inicio_actividades'),
     /** ARCA point of sale (RECE / web services) of this sede. */
     puntoVenta: integer('punto_venta'),
+    /** Set by the server (panel → Facturación): sales from then on are invoiced. */
+    facturacionDesde: text('facturacion_desde'),
     ...sincronizable,
   },
   (t) => [
@@ -878,6 +882,60 @@ export const vinculacion = sqliteTable(
     perfilId: text('perfil_id').references(() => perfiles.id),
   },
   (t) => [check('vinculacion_unica_chk', sql`${t.id} = 1`)],
+)
+
+/**
+ * Mirror of the server's vouchers (invoices and credit notes) of this sede: the server
+ * requests them to ARCA and they come down in the pull. Read-only here, so no foreign keys
+ * (a page may bring a voucher before its sale).
+ */
+export const comprobantes = sqliteTable(
+  'comprobantes',
+  {
+    id: id(),
+    sedeId: text('sede_id').notNull(),
+    cajaId: text('caja_id').notNull(),
+    ventaId: text('venta_id').notNull(),
+    /** A credit note: the invoice it cancels. */
+    asociadoId: text('asociado_id'),
+    ambiente: text('ambiente').notNull(),
+    cuit: text('cuit').notNull(),
+    puntoVenta: integer('punto_venta').notNull(),
+    tipo: integer('tipo').notNull(),
+    numero: integer('numero'),
+    fecha: text('fecha'),
+    total: integer('total').notNull(),
+    neto: integer('neto').notNull(),
+    iva: integer('iva').notNull(),
+    alicuotas: text('alicuotas', { mode: 'json' }).notNull(),
+    estado: text('estado', { enum: ESTADOS_COMPROBANTE }).notNull(),
+    cae: text('cae'),
+    caeVencimiento: text('cae_vencimiento'),
+    observaciones: text('observaciones'),
+    autorizadoEn: text('autorizado_en'),
+    ...sincronizable,
+  },
+  (t) => [index('comprobantes_venta_idx').on(t.ventaId)],
+)
+
+/**
+ * Local only: sales of this PC whose invoice (or credit note) couldn't be printed when it
+ * happened (no connection, ARCA slow). When it gets authorized, the caja offers to print it.
+ */
+export const impresionesFiscales = sqliteTable(
+  'impresiones_fiscales',
+  {
+    ventaId: text('venta_id').notNull(),
+    /** 'factura' | 'nota_credito' */
+    clase: text('clase', { enum: ['factura', 'nota_credito'] }).notNull(),
+    createdAt: text('created_at').notNull().default(nowIso),
+    /** Null while waiting; set when printed (or discarded by the cashier). */
+    impresoEn: text('impreso_en'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.ventaId, t.clase] }),
+    enumCheck('impresiones_fiscales_clase_chk', 'clase', ['factura', 'nota_credito']),
+  ],
 )
 
 export const syncState = sqliteTable('sync_state', {

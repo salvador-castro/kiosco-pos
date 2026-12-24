@@ -51,6 +51,8 @@ export type Linea =
   | { tipo: 'texto'; texto: string; alineacion: Alineacion; negrita?: boolean; grande?: boolean }
   | { tipo: 'separador' }
   | { tipo: 'blanco' }
+  /** Fiscal QR (ARCA): printed as a QR; the preview shows a placeholder. */
+  | { tipo: 'qr'; datos: string }
 
 /** "17/11/2026 16:30" (24 h, local time unless a zone is given). */
 export function fechaTicket(isoUtc: string, zonaHoraria?: string): string {
@@ -239,6 +241,7 @@ export function aTexto(lineas: Linea[], ancho: number): string {
     .map((l) => {
       if (l.tipo === 'separador') return '-'.repeat(ancho)
       if (l.tipo === 'blanco') return ''
+      if (l.tipo === 'qr') return alinearTexto('[ Código QR de ARCA ]', 'centro', ancho)
       const t = alinearTexto(l.texto, l.alineacion, anchoLinea(l, ancho))
       return l.grande ? [...t].join(' ') : t
     })
@@ -262,6 +265,13 @@ export function aEscPos(lineas: Linea[], o: OpcionesImpresion): Uint8Array {
     }
     if (l.tipo === 'blanco') {
       p.linea()
+      continue
+    }
+    if (l.tipo === 'qr') {
+      // ~5 dots per square fits the fiscal URL on 80 mm paper; 4 on 58 mm.
+      p.alinear('centro')
+        .qr(l.datos, o.ancho >= 48 ? 5 : 4)
+        .linea()
       continue
     }
     p.alinear(l.alineacion)

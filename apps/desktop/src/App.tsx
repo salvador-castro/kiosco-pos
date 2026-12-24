@@ -19,6 +19,7 @@ import { SesionLayout } from '@/features/sesion/sesion-layout'
 import { UsuariosPage } from '@/features/usuarios/usuarios-page'
 import { SetupPage } from '@/features/setup/setup-page'
 import { EnviosPage } from '@/features/stock/envios-page'
+import { FacturasPage } from '@/features/caja/facturas-page'
 import { StockProductoPage } from '@/features/stock/stock-producto-page'
 import { ValesPage } from '@/features/vales/vales-page'
 import { VincularPage } from '@/features/vincular/vincular-page'
@@ -60,6 +61,7 @@ const router = createHashRouter([
               </ConPermiso>
             ),
           },
+          { path: 'facturas', element: <FacturasPage /> },
           {
             path: 'envios',
             element: (

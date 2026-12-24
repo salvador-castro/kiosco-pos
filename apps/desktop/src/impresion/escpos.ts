@@ -64,6 +64,22 @@ export class EscPos {
     return this
   }
 
+  /**
+   * QR code (GS ( k, model 2, error correction M). `modulo` is the dot size of each
+   * square (1–16). Data is ASCII (the fiscal QR is a URL with base64).
+   */
+  qr(datos: string, modulo: number): this {
+    const bytes = [...datos].map((c) => c.charCodeAt(0) & 0x7f)
+    const largoDatos = bytes.length + 3
+    const k = (...b: number[]) => this.bytes.push(GS, 0x28, 0x6b, ...b)
+    k(0x04, 0x00, 0x31, 0x41, 0x32, 0x00) // model 2
+    k(0x03, 0x00, 0x31, 0x43, Math.min(Math.max(modulo, 1), 16)) // module size
+    k(0x03, 0x00, 0x31, 0x45, 0x31) // error correction M
+    k(largoDatos & 0xff, largoDatos >> 8, 0x31, 0x50, 0x30, ...bytes) // store
+    k(0x03, 0x00, 0x31, 0x51, 0x30) // print
+    return this
+  }
+
   build(): Uint8Array {
     return Uint8Array.from(this.bytes)
   }

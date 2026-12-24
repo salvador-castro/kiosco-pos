@@ -77,6 +77,7 @@ pub fn run() {
             servidor::dispositivo_estado,
             servidor::sync_push,
             servidor::sync_pull,
+            servidor::arca_facturar,
             actualizacion::actualizacion_habilitada,
             actualizacion::actualizacion_buscar,
             actualizacion::actualizacion_instalar
