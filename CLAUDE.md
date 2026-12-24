@@ -85,6 +85,8 @@ Reglas para agentes (Claude Code u otros) que trabajen en este repo. Viven acá,
 - **Probar "Vincular esta PC"** necesita una base local vacía: mové la carpeta de datos (ver "Base local" abajo) a un respaldo y restaurala al terminar.
 - **Prueba de la app real (E2E):** `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222 pnpm dev:desktop` (Windows) y Playwright con `chromium.connectOverCDP('http://127.0.0.1:9222')`. **Antes, copiá `%APPDATA%\ar.kiosco.pos` y restaurala al terminar.** Los atajos de teclado se prueban con `page.keyboard`; para cambiar datos de la prueba (por ejemplo, la hora de un turno) se puede editar la base con better-sqlite3 de `apps/desktop`.
 
+- **Versiones de Tauri:** el crate `tauri` y los paquetes npm `@tauri-apps/api` y `@tauri-apps/cli` tienen que estar en la misma versión menor; si no, `tauri build` falla en la CI ("Found version mismatched Tauri packages"). Un `cargo add` de un plugin puede subir el crate: alineá los paquetes npm en el mismo commit.
+
 ## Multiplataforma
 
 - Se desarrolla en Windows 11, macOS y Ubuntu.
