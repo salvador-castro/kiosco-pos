@@ -1,5 +1,6 @@
 import { APP_NAME } from '@kiosco/shared'
 import { useQuery } from '@tanstack/react-query'
+import logo from '@/assets/logo.png'
 import { Navigate, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { SelectorPerfil } from '@/components/selector-perfil'
@@ -28,6 +29,7 @@ export function LoginPage() {
     <div className="flex min-h-screen items-center justify-center p-6">
       <Card className="w-full max-w-lg">
         <CardHeader className="text-center">
+          <img src={logo} alt={APP_NAME} className="mx-auto mb-2 size-20" />
           <CardTitle className="text-xl">{APP_NAME}</CardTitle>
           <CardDescription>
             {caja.sede.nombre} · {caja.nombre} · ¿Quién usa la caja?

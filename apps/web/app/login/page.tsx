@@ -1,6 +1,7 @@
 'use client'
 
-import { Eye, EyeOff, Store } from 'lucide-react'
+import { Eye, EyeOff } from 'lucide-react'
+import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 import { BotonTema } from '@/components/panel/tema'
@@ -70,9 +71,7 @@ export default function LoginPage() {
         </div>
         <div className="mx-auto w-full max-w-sm">
           <div className="mb-8 flex items-center gap-2 lg:hidden">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-              <Store className="size-5" />
-            </div>
+            <Image src="/logo.png" alt="Kiosco POS" width={40} height={40} className="size-10" />
             <span className="text-lg font-semibold">Kiosco POS</span>
           </div>
 
@@ -188,9 +187,13 @@ export default function LoginPage() {
           }}
         />
         <div className="relative flex flex-col items-center gap-5 px-12 text-center text-primary-foreground">
-          <div className="flex size-16 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25">
-            <Store className="size-8" />
-          </div>
+          <Image
+            src="/logo.png"
+            alt="Kiosco POS"
+            width={112}
+            height={112}
+            className="size-28 drop-shadow-lg"
+          />
           <div>
             <p className="text-2xl font-semibold">Kiosco POS</p>
             <p className="mt-2 max-w-xs text-sm text-primary-foreground/80">

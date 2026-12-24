@@ -17,6 +17,7 @@ import {
   Users,
   X,
 } from 'lucide-react'
+import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useState } from 'react'
@@ -102,9 +103,7 @@ export function Shell({
 
   const marca = (
     <div className="flex h-16 items-center gap-2 border-b border-sidebar-border px-5">
-      <div className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-        <Store className="size-5" />
-      </div>
+      <Image src="/logo.png" alt="Kiosco POS" width={36} height={36} className="size-9" />
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold text-foreground">{me.comercio.razonSocial}</p>
         <p className="text-xs text-muted-foreground">Kiosco POS</p>
