@@ -148,6 +148,13 @@
       "when": 1798115223294,
       "tag": "0020_compras_anuladas_append_only",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798115679881,
+      "tag": "0021_producto_creado",
+      "breakpoints": true
     }
   ]
 }

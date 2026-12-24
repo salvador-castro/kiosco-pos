@@ -21,6 +21,7 @@ import {
   importarProductos,
   listarProductosPanel,
 } from './productos'
+import { crearProducto } from './producto'
 
 let db: DbLike
 let actor: { comercioId: string; perfilId: string }
@@ -160,5 +161,50 @@ describe('importación de productos desde el panel', () => {
     expect(r.errorArchivo).toBeNull()
     expect(r.validas).toBe(0)
     expect(r.errores).toHaveLength(exportados.length)
+  })
+})
+
+describe('crear un producto a mano', () => {
+  it('crea producto con códigos, historial y evento; rechaza nombre y código repetidos', async () => {
+    const nuevo = {
+      nombre: 'Agua 500',
+      codigos: ['7791234000001', '  7791234000001  ', 'AG500'],
+      unidadVenta: 'unidad' as const,
+      categoriaId: null,
+      proveedorId: null,
+      costo: 50_000,
+      margenBps: null,
+      precioVenta: 90_000,
+      alicuotaIvaBps: 2100,
+      stockMinimo: 0,
+      controlaStock: true,
+      activo: true,
+      sedes: [],
+    }
+    const { id } = await crearProducto(db, actor, nuevo)
+    const codigos = await db
+      .select({ codigo: productoCodigos.codigo })
+      .from(productoCodigos)
+      .where(eq(productoCodigos.productoId, id))
+    // Duplicate code in the input is collapsed.
+    expect(codigos.map((c) => c.codigo).sort()).toEqual(['7791234000001', 'AG500'])
+    const hist = await db.select().from(historialPrecios).where(eq(historialPrecios.productoId, id))
+    expect(hist).toMatchObject([{ costoAnterior: 0, costoNuevo: 50_000, precioNuevo: 90_000 }])
+    const [ev] = await db
+      .select()
+      .from(eventosPanel)
+      .where(eq(eventosPanel.tipo, 'producto_creado'))
+    expect(ev?.detalle).toMatchObject({ productoId: id, nombre: 'Agua 500' })
+
+    // Same name (case-insensitive) is rejected.
+    await expect(
+      crearProducto(db, actor, { ...nuevo, nombre: 'agua 500', codigos: [] }),
+    ).rejects.toMatchObject({ status: 409 })
+    // A code already in use is rejected.
+    await expect(
+      crearProducto(db, actor, { ...nuevo, nombre: 'Otra', codigos: ['AG500'] }),
+    ).rejects.toMatchObject({ status: 409 })
+    // Another comercio can reuse the same name and code.
+    await expect(crearProducto(db, otro, nuevo)).resolves.toMatchObject({ id: expect.any(String) })
   })
 })

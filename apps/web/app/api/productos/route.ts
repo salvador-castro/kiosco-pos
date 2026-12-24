@@ -1,5 +1,6 @@
 import { db } from '@/lib/server/db'
 import { apiRoute } from '@/lib/server/api'
+import { crearProducto, productoNuevoSchema } from '@/lib/server/panel/producto'
 import {
   contarProductosPanel,
   listarProductosPanel,
@@ -21,3 +22,8 @@ export const GET = apiRoute({ permiso: 'panel.acceso' }, async ({ req, auth }) =
   ])
   return Response.json({ productos, total, pagina, porPagina: PRODUCTOS_POR_PAGINA })
 })
+
+export const POST = apiRoute(
+  { permiso: 'productos.precio_general', body: productoNuevoSchema },
+  async ({ auth, body }) => Response.json(await crearProducto(db(), auth, body), { status: 201 }),
+)

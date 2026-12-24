@@ -85,6 +85,7 @@ export const TIPOS_EVENTO_PANEL = [
   'arca_certificado_cargado',
   'arca_facturacion_cambiada',
   'precios_actualizados',
+  'producto_creado',
   'producto_editado',
   'usuario_desactivado',
   'usuario_reactivado',

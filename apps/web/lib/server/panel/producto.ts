@@ -3,8 +3,8 @@
  * own price, own minimum stock). Written straight to Postgres; the cajas get it in their
  * next pull (the panel's write is newer, so it wins over older caja edits).
  */
-import { ALICUOTAS_IVA_BPS, newId } from '@kiosco/shared'
-import { and, asc, eq, isNull } from 'drizzle-orm'
+import { ALICUOTAS_IVA_BPS, newId, UNIDADES_VENTA } from '@kiosco/shared'
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { ApiError } from '../auth'
 import {
@@ -17,6 +17,7 @@ import {
   proveedores,
   sedes,
 } from '../db/schema'
+import { errorPg } from '../db/errores'
 import type { DbLike } from '../db/tipo'
 import { redondeo } from './precios'
 import type { Actor } from './sedes'
@@ -52,6 +53,157 @@ export const productoEdicionSchema = z.object({
     .max(200),
 })
 export type ProductoEdicion = z.infer<typeof productoEdicionSchema>
+
+export const productoNuevoSchema = z.object({
+  nombre: z.string().trim().min(1, 'Falta el nombre').max(200),
+  codigos: z.array(z.string().trim().min(1).max(64)).max(20).default([]),
+  unidadVenta: z.enum(UNIDADES_VENTA),
+  categoriaId: z.uuid().nullable(),
+  proveedorId: z.uuid().nullable(),
+  costo: centavos,
+  margenBps: z.number().int().min(-10_000).max(1_000_000).nullable(),
+  precioVenta: centavos,
+  alicuotaIvaBps: z
+    .number()
+    .int()
+    .refine((v) => (ALICUOTAS_IVA_BPS as readonly number[]).includes(v), 'Alícuota inválida'),
+  stockMinimo: cantidad,
+  controlaStock: z.boolean(),
+  activo: z.boolean(),
+  sedes: z
+    .array(
+      z.object({
+        sedeId: z.uuid(),
+        habilitado: z.boolean(),
+        precioVenta: centavos.nullable(),
+        stockMinimo: cantidad.nullable(),
+      }),
+    )
+    .max(200)
+    .default([]),
+})
+export type ProductoNuevo = z.infer<typeof productoNuevoSchema>
+
+/** Creates one product by hand (the CSV import is the bulk path). */
+export async function crearProducto(
+  db: DbLike,
+  actor: Actor,
+  d: ProductoNuevo,
+  ahora = new Date(),
+): Promise<{ id: string }> {
+  const { codigos: codigosRaw, sedes: porSede, ...general } = d
+  const codigos = [...new Set(codigosRaw.map((c) => c.trim()).filter(Boolean))]
+  return db.transaction(async (tx) => {
+    for (const [ref, tabla, nombre] of [
+      [d.categoriaId, categorias, 'La categoría'],
+      [d.proveedorId, proveedores, 'El proveedor'],
+    ] as const) {
+      if (!ref) continue
+      const [x] = await tx
+        .select({ id: tabla.id })
+        .from(tabla)
+        .where(
+          and(eq(tabla.comercioId, actor.comercioId), eq(tabla.id, ref), isNull(tabla.deletedAt)),
+        )
+      if (!x) throw new ApiError(400, 'referencia_invalida', `${nombre} no existe`)
+    }
+    const [dup] = await tx
+      .select({ id: productos.id })
+      .from(productos)
+      .where(
+        and(
+          eq(productos.comercioId, actor.comercioId),
+          isNull(productos.deletedAt),
+          sql`lower(${productos.nombre}) = lower(${d.nombre})`,
+        ),
+      )
+    if (dup) {
+      throw new ApiError(409, 'nombre_duplicado', `Ya existe un producto llamado ${d.nombre}`)
+    }
+    if (codigos.length) {
+      const usados = await tx
+        .select({ codigo: productoCodigos.codigo })
+        .from(productoCodigos)
+        .where(
+          and(
+            eq(productoCodigos.comercioId, actor.comercioId),
+            isNull(productoCodigos.deletedAt),
+            inArray(productoCodigos.codigo, codigos),
+          ),
+        )
+      if (usados.length) {
+        throw new ApiError(409, 'codigo_duplicado', `El código ${usados[0]!.codigo} ya está en uso`)
+      }
+    }
+    const sedesValidas = new Set(
+      (
+        await tx
+          .select({ id: sedes.id })
+          .from(sedes)
+          .where(and(eq(sedes.comercioId, actor.comercioId), isNull(sedes.deletedAt)))
+      ).map((s) => s.id),
+    )
+    const id = newId()
+    try {
+      await tx.insert(productos).values({
+        id,
+        comercioId: actor.comercioId,
+        ...general,
+        revisionPendiente: false,
+      })
+      if (codigos.length) {
+        await tx.insert(productoCodigos).values(
+          codigos.map((codigo) => ({
+            id: newId(),
+            comercioId: actor.comercioId,
+            productoId: id,
+            codigo,
+          })),
+        )
+      }
+    } catch (err) {
+      if (errorPg(err)?.code === '23505') {
+        throw new ApiError(409, 'codigo_duplicado', 'Uno de los códigos ya está en uso')
+      }
+      throw err
+    }
+    for (const s of porSede) {
+      if (!sedesValidas.has(s.sedeId)) {
+        throw new ApiError(400, 'referencia_invalida', 'Una de las sedes no existe')
+      }
+      if (s.habilitado && s.precioVenta === null && s.stockMinimo === null) continue
+      await tx.insert(productoSede).values({
+        id: newId(),
+        comercioId: actor.comercioId,
+        productoId: id,
+        sedeId: s.sedeId,
+        habilitado: s.habilitado,
+        precioVenta: s.precioVenta,
+        stockMinimo: s.stockMinimo,
+      })
+    }
+    await tx.insert(historialPrecios).values({
+      id: newId(),
+      comercioId: actor.comercioId,
+      productoId: id,
+      sedeId: null,
+      precioAnterior: 0,
+      precioNuevo: d.precioVenta,
+      costoAnterior: 0,
+      costoNuevo: d.costo,
+      perfilId: actor.perfilId,
+      motivo: 'panel',
+      createdAt: ahora,
+    })
+    await tx.insert(eventosPanel).values({
+      tipo: 'producto_creado',
+      comercioId: actor.comercioId,
+      perfilId: actor.perfilId,
+      detalle: { productoId: id, nombre: d.nombre, codigos: codigos.length },
+    })
+    return { id }
+  })
+}
 
 export async function detalleProducto(db: DbLike, comercioId: string, id: string) {
   const [p] = await db

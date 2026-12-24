@@ -1,6 +1,7 @@
 'use client'
 
-import { formatARS, type ErrorFila } from '@kiosco/shared'
+import { formatARS, parsePesos, type ErrorFila } from '@kiosco/shared'
+import { Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { ActualizarPrecios } from '@/components/panel/actualizar-precios'
 import { EditarProducto } from '@/components/panel/editar-producto'
@@ -56,6 +57,7 @@ export default function ProductosPage() {
   const [editando, setEditando] = useState<string | null>(null)
 
   const [pendientes, setPendientes] = useState(false)
+  const [creando, setCreando] = useState(false)
   const [pagina, setPagina] = useState(0)
   const [total, setTotal] = useState(0)
   const [porPagina, setPorPagina] = useState(50)
@@ -93,6 +95,17 @@ export default function ProductosPage() {
     <Shell me={me} titulo="Productos">
       {importa && <Importar alTerminar={() => void cargar(busqueda, pendientes)} />}
       {masiva && <ActualizarPrecios alTerminar={() => void cargar(busqueda, pendientes)} />}
+      {importa && creando && (
+        <NuevoProducto
+          onCerrar={() => setCreando(false)}
+          onCreado={() => {
+            setCreando(false)
+            setPagina(0)
+            setBusqueda('')
+            void cargar('', pendientes, 0)
+          }}
+        />
+      )}
       {editando && (
         <EditarProducto
           key={editando}
@@ -108,6 +121,12 @@ export default function ProductosPage() {
         <div className="flex items-end justify-between gap-4">
           <div className="flex items-center gap-3">
             <h2 className="text-lg font-medium">Catálogo</h2>
+            {importa && (
+              <Button size="sm" onClick={() => setCreando((v) => !v)}>
+                <Plus className="size-4" />
+                Nuevo producto
+              </Button>
+            )}
             <button
               type="button"
               className="text-sm text-muted-foreground underline-offset-2 hover:underline"
@@ -363,6 +382,149 @@ function Importar({ alTerminar }: { alTerminar: () => void }) {
             )}
           </div>
         )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function NuevoProducto({ onCerrar, onCreado }: { onCerrar: () => void; onCreado: () => void }) {
+  const [categorias, setCategorias] = useState<{ id: string; nombre: string }[]>([])
+  const [nombre, setNombre] = useState('')
+  const [codigos, setCodigos] = useState('')
+  const [unidadVenta, setUnidadVenta] = useState<'unidad' | 'kg'>('unidad')
+  const [categoriaId, setCategoriaId] = useState('')
+  const [costo, setCosto] = useState('')
+  const [precio, setPrecio] = useState('')
+  const [activo, setActivo] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [enviando, setEnviando] = useState(false)
+
+  useEffect(() => {
+    void api<{ categorias: { id: string; nombre: string }[] }>('/api/categorias')
+      .then((r) => setCategorias(r.categorias))
+      .catch(() => undefined)
+  }, [])
+
+  async function guardar() {
+    setError(null)
+    const precioC = parsePesos(precio)
+    const costoC = costo.trim() ? parsePesos(costo) : 0
+    if (!nombre.trim()) return setError('Falta el nombre')
+    if (precioC === null) return setError('Precio inválido')
+    if (costoC === null) return setError('Costo inválido')
+    setEnviando(true)
+    try {
+      await api('/api/productos', {
+        body: {
+          nombre: nombre.trim(),
+          codigos: codigos
+            .split(/[\s,;]+/)
+            .map((c) => c.trim())
+            .filter(Boolean),
+          unidadVenta,
+          categoriaId: categoriaId || null,
+          proveedorId: null,
+          costo: costoC,
+          margenBps: null,
+          precioVenta: precioC,
+          alicuotaIvaBps: 2100,
+          stockMinimo: 0,
+          controlaStock: true,
+          activo,
+          sedes: [],
+        },
+      })
+      onCreado()
+    } catch (e) {
+      setError(mensajeDeError(e))
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Nuevo producto</CardTitle>
+        <CardDescription>
+          Alta manual. Para cargar muchos de una vez, usá la importación por CSV.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-4 sm:grid-cols-2">
+        <div className="flex flex-col gap-1 sm:col-span-2">
+          <Label htmlFor="np-nombre">Nombre</Label>
+          <Input id="np-nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} />
+        </div>
+        <div className="flex flex-col gap-1 sm:col-span-2">
+          <Label htmlFor="np-codigos">Códigos de barra</Label>
+          <Input
+            id="np-codigos"
+            value={codigos}
+            onChange={(e) => setCodigos(e.target.value)}
+            placeholder="Separados por coma o espacio (opcional)"
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="np-unidad">Unidad de venta</Label>
+          <select
+            id="np-unidad"
+            className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+            value={unidadVenta}
+            onChange={(e) => setUnidadVenta(e.target.value as 'unidad' | 'kg')}
+          >
+            <option value="unidad">Por unidad</option>
+            <option value="kg">Por kilo</option>
+          </select>
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="np-categoria">Categoría</Label>
+          <select
+            id="np-categoria"
+            className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+            value={categoriaId}
+            onChange={(e) => setCategoriaId(e.target.value)}
+          >
+            <option value="">Sin categoría</option>
+            {categorias.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nombre}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="np-costo">Costo</Label>
+          <Input
+            id="np-costo"
+            inputMode="decimal"
+            value={costo}
+            onChange={(e) => setCosto(e.target.value)}
+            placeholder="0,00"
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="np-precio">Precio de venta</Label>
+          <Input
+            id="np-precio"
+            inputMode="decimal"
+            value={precio}
+            onChange={(e) => setPrecio(e.target.value)}
+            placeholder="0,00"
+          />
+        </div>
+        <label className="flex items-center gap-2 text-sm sm:col-span-2">
+          <input type="checkbox" checked={activo} onChange={(e) => setActivo(e.target.checked)} />
+          Activo (se vende en la caja)
+        </label>
+        {error && <p className="text-sm text-destructive sm:col-span-2">{error}</p>}
+        <div className="flex gap-2 sm:col-span-2">
+          <Button onClick={() => void guardar()} disabled={enviando}>
+            Crear producto
+          </Button>
+          <Button variant="ghost" onClick={onCerrar}>
+            Cancelar
+          </Button>
+        </div>
       </CardContent>
     </Card>
   )

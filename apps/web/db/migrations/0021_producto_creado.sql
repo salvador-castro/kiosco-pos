@@ -1,0 +1,1 @@
+ALTER TYPE "public"."tipo_evento_panel" ADD VALUE 'producto_creado' BEFORE 'producto_editado';
