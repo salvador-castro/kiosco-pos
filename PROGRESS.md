@@ -109,6 +109,8 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 **Usuarios en el panel (24/12):** Panel → Usuarios lista a todos con su rol, las sedes, si entra al panel (email) y si tiene PIN (nunca el hash). Desde ahí se **desactiva o reactiva** a alguien (cierra sus sesiones del panel; las cajas lo bloquean en la próxima sincronización) y se cambian **las sedes** de encargados y cajeros. Valen las mismas reglas que en la caja: solo un admin gestiona admins, nadie se desactiva a sí mismo y siempre queda un admin activo. Los usuarios nuevos y los PIN siguen en la caja (ver pregunta 8). Migración `0016_eventos_usuarios`.
 
+**Exportación (Fase 4, 24/12):** Panel → Productos → "Exportar a Excel (CSV)" baja todo el catálogo con las mismas columnas que la importación (separador `;`, decimales con coma, se abre directo en Excel). Panel → Reportes → "Descargar CSV" baja el reporte que está en pantalla.
+
 **Preguntas para el usuario (juntadas el 24/12, sin bloquear nada):**
 
 1. **Importación de Campus:** 18 productos tienen precio $0 en el sistema viejo (PURE PAPA, ARROZ, etc.; parecen ingredientes): ¿se importan con un precio, se importan sin controlar stock o se dejan afuera? Los códigos `C1` y `C10` tienen letras: ¿qué código numérico les ponemos? ¿Están bien los renombres de los duplicados (CHOCLO, BOCADITO BONAFIDE)? Detalle en `revisar.txt`.

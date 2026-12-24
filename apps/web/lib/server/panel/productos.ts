@@ -9,6 +9,7 @@ import {
   newId,
   type ErrorFila,
   type FilaImportada,
+  type ProductoExportado,
 } from '@kiosco/shared'
 import { and, asc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm'
 import { ApiError } from '../auth'
@@ -317,4 +318,45 @@ export async function listarProveedores(db: DbLike, comercioId: string) {
     .from(proveedores)
     .where(and(eq(proveedores.comercioId, comercioId), isNull(proveedores.deletedAt)))
     .orderBy(asc(proveedores.nombre))
+}
+
+/** The whole live catalog, in the export's shape (CSV with the import's columns). */
+export async function exportarProductos(
+  db: DbLike,
+  comercioId: string,
+): Promise<ProductoExportado[]> {
+  const filas = await db
+    .select({
+      id: productos.id,
+      nombre: productos.nombre,
+      categoria: categorias.nombre,
+      proveedor: proveedores.nombre,
+      unidadVenta: productos.unidadVenta,
+      costo: productos.costo,
+      margenBps: productos.margenBps,
+      precioVenta: productos.precioVenta,
+      alicuotaIvaBps: productos.alicuotaIvaBps,
+      stockMinimo: productos.stockMinimo,
+      activo: productos.activo,
+    })
+    .from(productos)
+    .leftJoin(
+      categorias,
+      and(eq(categorias.comercioId, comercioId), eq(categorias.id, productos.categoriaId)),
+    )
+    .leftJoin(
+      proveedores,
+      and(eq(proveedores.comercioId, comercioId), eq(proveedores.id, productos.proveedorId)),
+    )
+    .where(and(eq(productos.comercioId, comercioId), isNull(productos.deletedAt)))
+    .orderBy(asc(productos.nombre))
+  const codigos = await db
+    .select({ productoId: productoCodigos.productoId, codigo: productoCodigos.codigo })
+    .from(productoCodigos)
+    .where(and(eq(productoCodigos.comercioId, comercioId), isNull(productoCodigos.deletedAt)))
+    .orderBy(asc(productoCodigos.codigo))
+  const porProducto = new Map<string, string[]>()
+  for (const c of codigos)
+    porProducto.set(c.productoId, [...(porProducto.get(c.productoId) ?? []), c.codigo])
+  return filas.map(({ id, ...f }) => ({ ...f, codigos: porProducto.get(id) ?? [] }))
 }

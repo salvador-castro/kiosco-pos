@@ -30,6 +30,22 @@ interface Resultado {
   creados: number
 }
 
+/** Downloads the catalog CSV (same session cookie; the page stays). */
+async function exportar() {
+  const res = await fetch('/api/productos/exportar', {
+    credentials: 'same-origin',
+    cache: 'no-store',
+  })
+  if (!res.ok) throw new Error('No se pudo exportar el catálogo')
+  const url = URL.createObjectURL(await res.blob())
+  const a = document.createElement('a')
+  a.href = url
+  a.download =
+    /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'productos.csv'
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
 export default function ProductosPage() {
   const { me, error } = useMe()
   const [busqueda, setBusqueda] = useState('')
@@ -77,7 +93,18 @@ export default function ProductosPage() {
       )}
       <section className="flex flex-col gap-3">
         <div className="flex items-end justify-between gap-4">
-          <h2 className="text-lg font-medium">Catálogo</h2>
+          <div className="flex items-center gap-3">
+            <h2 className="text-lg font-medium">Catálogo</h2>
+            <button
+              type="button"
+              className="text-sm text-muted-foreground underline-offset-2 hover:underline"
+              onClick={() =>
+                void exportar().catch((e: unknown) => setErrorLista(mensajeDeError(e)))
+              }
+            >
+              Exportar a Excel (CSV)
+            </button>
+          </div>
           <Input
             className="max-w-xs"
             placeholder="Buscar por nombre o código"

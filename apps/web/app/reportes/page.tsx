@@ -1,6 +1,13 @@
 'use client'
 
-import { formatARS, formatCantidad, MEDIO_PAGO_LABEL, type MedioPago } from '@kiosco/shared'
+import {
+  escribirCsv,
+  formatCantidad,
+  formatARS,
+  formatPesosInput,
+  MEDIO_PAGO_LABEL,
+  type MedioPago,
+} from '@kiosco/shared'
 import { useCallback, useEffect, useState } from 'react'
 import { Encabezado, useMe } from '@/components/panel/encabezado'
 import { Button } from '@/components/ui/button'
@@ -52,6 +59,49 @@ function Barra({ valor, maximo }: { valor: number; maximo: number }) {
       />
     </div>
   )
+}
+
+/** The report as one CSV (a section per table), downloaded by the browser. */
+function descargarCsv(r: Reporte) {
+  const $ = formatPesosInput
+  const filas: string[][] = [
+    [`Ventas del ${r.desde} al ${r.hasta}`],
+    ['Vendido', $(r.resumen.total)],
+    ['Ventas', String(r.resumen.ventas)],
+    ['Ticket promedio', $(r.resumen.ticketPromedio)],
+    ['Descuentos', $(r.resumen.descuentos)],
+    ['Anuladas', String(r.resumen.anuladas), $(r.resumen.totalAnuladas)],
+    [],
+    ['Día', 'Ventas', 'Total'],
+    ...r.porDia.map((d) => [d.dia, String(d.ventas), $(d.total)]),
+    [],
+    ['Medio de pago', 'Ventas', 'Total'],
+    ...r.porMedio.map((m) => [MEDIO_PAGO_LABEL[m.medio], String(m.ventas), $(m.total)]),
+    [],
+    ['Sede', 'Ventas', 'Total'],
+    ...r.porSede.map((s) => [s.nombre, String(s.ventas), $(s.total)]),
+    [],
+    [
+      'Producto',
+      'Cantidad',
+      'Vendido',
+      ...(r.productos.some((p) => p.costo !== null) ? ['Costo estimado'] : []),
+    ],
+    ...r.productos.map((p) => [
+      p.descripcion,
+      formatCantidad(p.cantidad, p.unidad).replace(/\s*kg$/, ''),
+      $(p.total),
+      ...(p.costo !== null ? [$(p.costo)] : []),
+    ]),
+  ]
+  const url = URL.createObjectURL(
+    new Blob([escribirCsv(filas)], { type: 'text/csv;charset=utf-8' }),
+  )
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `ventas-${r.desde}-a-${r.hasta}.csv`
+  a.click()
+  URL.revokeObjectURL(url)
 }
 
 export default function ReportesPage() {
@@ -175,6 +225,16 @@ export default function ReportesPage() {
                 30 días
               </Button>
             </div>
+            {reporte && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => descargarCsv(reporte)}
+              >
+                Descargar CSV
+              </Button>
+            )}
           </form>
           {errorCarga && <p className="mt-3 text-sm text-destructive">{errorCarga}</p>}
         </CardContent>

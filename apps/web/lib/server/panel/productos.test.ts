@@ -14,7 +14,8 @@ import {
 } from '../db/schema'
 import type { DbLike } from '../db/tipo'
 import { procesarPull } from '../sync/pull'
-import { importarProductos, listarProductosPanel } from './productos'
+import { csvProductos } from '@kiosco/shared'
+import { exportarProductos, importarProductos, listarProductosPanel } from './productos'
 
 let db: DbLike
 let actor: { comercioId: string; perfilId: string }
@@ -128,5 +129,24 @@ describe('importación de productos desde el panel', () => {
       .from(productoCodigos)
       .where(and(eq(productoCodigos.comercioId, actor.comercioId)))
     expect(codigos).toHaveLength(2)
+  })
+
+  it('la exportación trae todo el catálogo y se puede volver a importar (sin duplicar)', async () => {
+    const exportados = await exportarProductos(db, actor.comercioId)
+    expect(exportados.length).toBeGreaterThan(0)
+    expect(exportados.every((p) => p.nombre && p.precioVenta >= 0)).toBe(true)
+    const ajenos = (await exportarProductos(db, otro.comercioId)).map((p) => p.nombre).sort()
+    expect(ajenos).toEqual(
+      (await listarProductosPanel(db, otro.comercioId)).map((p) => p.nombre).sort(),
+    )
+    const r = await importarProductos(db, actor, {
+      csv: csvProductos(exportados),
+      sedeId,
+      confirmar: false,
+    })
+    // Every row is read fine; all already exist, so none would be created.
+    expect(r.errorArchivo).toBeNull()
+    expect(r.validas).toBe(0)
+    expect(r.errores).toHaveLength(exportados.length)
   })
 })
