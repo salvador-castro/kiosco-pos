@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
+import { ApiError } from './auth'
 
 /**
  * AES-256-GCM for secrets at rest (TOTP secrets now, ARCA keys in Fase 3).
@@ -9,7 +10,12 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 export function claveDeEnv(valor = process.env.ENCRYPTION_KEY): Buffer {
   const clave = valor ? Buffer.from(valor, 'base64') : Buffer.alloc(0)
   if (clave.length !== 32) {
-    throw new Error('ENCRYPTION_KEY debe ser una clave de 32 bytes en base64')
+    // A server misconfiguration, not a bad request: surface it clearly instead of a 500.
+    throw new ApiError(
+      503,
+      'sin_clave_cifrado',
+      'El servidor no tiene configurada la clave de cifrado (ENCRYPTION_KEY, 32 bytes en base64). Avisá al administrador.',
+    )
   }
   return clave
 }
