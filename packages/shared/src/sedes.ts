@@ -65,23 +65,39 @@ export const sedeBasicaSchema = z.object({
 })
 export type SedeBasicaInput = z.input<typeof sedeBasicaSchema>
 
+/** Razón social, CUIT and condición IVA go together: if any is set, all three must be. */
+function refinarFiscales(
+  s: {
+    razonSocial: string | null
+    cuit: string | null
+    condicionIva: CondicionIva | null
+    inicioActividades: string | null
+    puntoVenta: number | null
+  },
+  ctx: z.RefinementCtx,
+) {
+  const algo = s.razonSocial || s.cuit || s.condicionIva || s.inicioActividades || s.puntoVenta
+  if (!algo) return
+  const faltan: [keyof typeof s, string][] = [
+    ['razonSocial', 'Ingresá la razón social'],
+    ['cuit', 'Ingresá el CUIT'],
+    ['condicionIva', 'Elegí la condición frente al IVA'],
+  ]
+  for (const [campo, message] of faltan) {
+    if (!s[campo]) ctx.addIssue({ code: 'custom', path: [campo], message })
+  }
+}
+
+/** Only the fiscal data of a sede — edited from the panel (Facturación → Datos fiscales). */
+export const datosFiscalesSchema = z.object(datosFiscales).superRefine(refinarFiscales)
+export type DatosFiscalesInput = z.input<typeof datosFiscalesSchema>
+
 export const sedeSchema = z
   .object({
     ...sedeBasicaSchema.shape,
     ...datosFiscales,
   })
-  .superRefine((s, ctx) => {
-    const algo = s.razonSocial || s.cuit || s.condicionIva || s.inicioActividades || s.puntoVenta
-    if (!algo) return
-    const faltan: [keyof typeof s, string][] = [
-      ['razonSocial', 'Ingresá la razón social'],
-      ['cuit', 'Ingresá el CUIT'],
-      ['condicionIva', 'Elegí la condición frente al IVA'],
-    ]
-    for (const [campo, message] of faltan) {
-      if (!s[campo]) ctx.addIssue({ code: 'custom', path: [campo], message })
-    }
-  })
+  .superRefine(refinarFiscales)
 export type SedeInput = z.input<typeof sedeSchema>
 export type SedeDatos = z.output<typeof sedeSchema>
 

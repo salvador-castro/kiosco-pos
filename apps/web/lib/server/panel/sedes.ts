@@ -2,7 +2,7 @@
  * Sedes and cajas of the session's comercio (panel, F2.1b). Every query is scoped by
  * `comercioId`, which comes from the session (apiRoute), never from the request.
  */
-import type { SedeDatos } from '@kiosco/shared'
+import type { CondicionIva, SedeDatos } from '@kiosco/shared'
 import { and, asc, eq, isNull } from 'drizzle-orm'
 import { ApiError } from '../auth'
 import { cajas, dispositivosCaja, eventosPanel, sedes, type EstadoColaCaja } from '../db/schema'
@@ -23,6 +23,7 @@ export interface SedeConCajas {
   razonSocial: string | null
   cuit: string | null
   condicionIva: string | null
+  inicioActividades: string | null
   puntoVenta: number | null
   cajas: {
     id: string
@@ -61,6 +62,7 @@ export async function listarSedes(db: DbLike, comercioId: string): Promise<SedeC
       razonSocial: sedes.razonSocial,
       cuit: sedes.cuit,
       condicionIva: sedes.condicionIva,
+      inicioActividades: sedes.inicioActividades,
       puntoVenta: sedes.puntoVenta,
     })
     .from(sedes)
@@ -195,6 +197,41 @@ export async function editarSede(
       sedes_codigo_key: `El código ${d.codigo} ya lo usa otra sede`,
     })
   }
+}
+
+export interface DatosFiscalesSede {
+  razonSocial: string | null
+  cuit: string | null
+  condicionIva: CondicionIva | null
+  inicioActividades: string | null
+  puntoVenta: number | null
+}
+
+/** Edits a sede's fiscal data (Facturación → Datos fiscales). `d` validated with datosFiscalesSchema. */
+export async function editarDatosFiscales(
+  db: DbLike,
+  actor: Actor,
+  sedeId: string,
+  d: DatosFiscalesSede,
+): Promise<{ id: string }> {
+  const [sede] = await db
+    .select({ id: sedes.id })
+    .from(sedes)
+    .where(
+      and(eq(sedes.id, sedeId), eq(sedes.comercioId, actor.comercioId), isNull(sedes.deletedAt)),
+    )
+  if (!sede) throw new ApiError(404, 'sede_inexistente', 'La sede no existe')
+  await db
+    .update(sedes)
+    .set(d)
+    .where(and(eq(sedes.id, sedeId), eq(sedes.comercioId, actor.comercioId)))
+  await db.insert(eventosPanel).values({
+    tipo: 'sede_editada',
+    comercioId: actor.comercioId,
+    perfilId: actor.perfilId,
+    detalle: { sedeId, fiscal: true },
+  })
+  return { id: sedeId }
 }
 
 async function cajaDelComercio(db: DbLike, actor: Actor, cajaId: string) {

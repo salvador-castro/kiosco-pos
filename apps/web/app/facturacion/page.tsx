@@ -179,8 +179,8 @@ export default function FacturacionPage() {
                 </div>
               ))}
               <p className="text-xs text-muted-foreground">
-                CUIT, condición frente al IVA y punto de venta se cargan en la app de la caja (Sedes
-                y cajas → Datos fiscales).
+                Razón social, CUIT, condición frente al IVA y punto de venta se cargan en Sedes y
+                cajas → Datos fiscales.
               </p>
             </CardContent>
           </Card>

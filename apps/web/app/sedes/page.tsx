@@ -1,6 +1,7 @@
 'use client'
 
-import { Pencil, Trash2 } from 'lucide-react'
+import { CONDICION_IVA_LABEL, CONDICIONES_IVA } from '@kiosco/shared'
+import { FileText, Pencil, Trash2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { type Me } from '@/components/panel/encabezado'
@@ -17,6 +18,11 @@ interface Sede {
   nombre: string
   codigo: string
   domicilio: string | null
+  razonSocial: string | null
+  cuit: string | null
+  condicionIva: string | null
+  inicioActividades: string | null
+  puntoVenta: number | null
   cajas: {
     id: string
     nombre: string
@@ -74,6 +80,7 @@ export default function SedesPage() {
   const [sedes, setSedes] = useState<Sede[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [editandoSede, setEditandoSede] = useState<string | null>(null)
+  const [editandoFiscal, setEditandoFiscal] = useState<string | null>(null)
   const [editandoCaja, setEditandoCaja] = useState<string | null>(null)
 
   const cargar = useCallback(async () => {
@@ -96,6 +103,7 @@ export default function SedesPage() {
   if (!me || !sedes) return <p className="p-6 text-muted-foreground">Cargando…</p>
 
   const gestiona = me.permisos.includes('sedes.gestionar')
+  const configuraArca = me.permisos.includes('arca.configurar')
 
   async function eliminarCaja(s: Sede, c: Sede['cajas'][number]) {
     if (
@@ -131,18 +139,42 @@ export default function SedesPage() {
                   {s.domicilio && <CardDescription>{s.domicilio}</CardDescription>}
                 </div>
                 {gestiona && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setEditandoSede((v) => (v === s.id ? null : s.id))}
-                  >
-                    <Pencil className="size-4" />
-                    Editar
-                  </Button>
+                  <div className="flex shrink-0 gap-1">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setEditandoSede((v) => (v === s.id ? null : s.id))}
+                    >
+                      <Pencil className="size-4" />
+                      Editar
+                    </Button>
+                    {configuraArca && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setEditandoFiscal((v) => (v === s.id ? null : s.id))}
+                      >
+                        <FileText className="size-4" />
+                        Datos fiscales
+                      </Button>
+                    )}
+                  </div>
                 )}
               </div>
+              {!s.cuit && configuraArca && (
+                <CardDescription className="text-warning">
+                  Sin datos fiscales cargados.
+                </CardDescription>
+              )}
               {editandoSede === s.id && (
                 <EditarSede sede={s} alGuardar={cargar} onCerrar={() => setEditandoSede(null)} />
+              )}
+              {editandoFiscal === s.id && (
+                <EditarDatosFiscales
+                  sede={s}
+                  alGuardar={cargar}
+                  onCerrar={() => setEditandoFiscal(null)}
+                />
               )}
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
@@ -459,6 +491,113 @@ function EditarCaja({
         Cancelar
       </Button>
       {error && <p className="w-full text-sm text-destructive">{error}</p>}
+    </form>
+  )
+}
+
+function EditarDatosFiscales({
+  sede,
+  alGuardar,
+  onCerrar,
+}: {
+  sede: Sede
+  alGuardar: () => Promise<void>
+  onCerrar: () => void
+}) {
+  const { error, enviando, enviar } = useFormulario(async () => {
+    await alGuardar()
+    onCerrar()
+  })
+  return (
+    <form
+      className="mt-3 grid gap-3 rounded-lg border border-border bg-background p-3 sm:grid-cols-2"
+      onSubmit={(e) => {
+        const f = new FormData(e.currentTarget)
+        void enviar(
+          e,
+          `/api/sedes/${sede.id}/fiscal`,
+          {
+            razonSocial: f.get('razonSocial'),
+            cuit: f.get('cuit'),
+            condicionIva: f.get('condicionIva'),
+            inicioActividades: f.get('inicioActividades'),
+            puntoVenta: f.get('puntoVenta'),
+          },
+          'PATCH',
+        )
+      }}
+    >
+      <p className="text-xs text-muted-foreground sm:col-span-2">
+        Datos del emisor para facturar en esta sede. Dejalos vacíos para usar los del comercio.
+      </p>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`fi-rs-${sede.id}`} className="text-xs">
+          Razón social
+        </Label>
+        <Input id={`fi-rs-${sede.id}`} name="razonSocial" defaultValue={sede.razonSocial ?? ''} />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`fi-cuit-${sede.id}`} className="text-xs">
+          CUIT
+        </Label>
+        <Input
+          id={`fi-cuit-${sede.id}`}
+          name="cuit"
+          inputMode="numeric"
+          defaultValue={sede.cuit ?? ''}
+          placeholder="20123456783"
+        />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`fi-iva-${sede.id}`} className="text-xs">
+          Condición frente al IVA
+        </Label>
+        <select
+          id={`fi-iva-${sede.id}`}
+          name="condicionIva"
+          className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+          defaultValue={sede.condicionIva ?? ''}
+        >
+          <option value="">Sin especificar</option>
+          {CONDICIONES_IVA.map((c) => (
+            <option key={c} value={c}>
+              {CONDICION_IVA_LABEL[c]}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`fi-pv-${sede.id}`} className="text-xs">
+          Punto de venta
+        </Label>
+        <Input
+          id={`fi-pv-${sede.id}`}
+          name="puntoVenta"
+          inputMode="numeric"
+          defaultValue={sede.puntoVenta ?? ''}
+          placeholder="1"
+        />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`fi-ia-${sede.id}`} className="text-xs">
+          Inicio de actividades
+        </Label>
+        <Input
+          id={`fi-ia-${sede.id}`}
+          name="inicioActividades"
+          type="date"
+          defaultValue={sede.inicioActividades ?? ''}
+        />
+      </div>
+      <div className="flex items-end gap-2">
+        <Button type="submit" size="sm" disabled={enviando}>
+          Guardar
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={onCerrar}>
+          Cancelar
+        </Button>
+      </div>
+      {error && <p className="text-sm text-destructive sm:col-span-2">{error}</p>}
     </form>
   )
 }

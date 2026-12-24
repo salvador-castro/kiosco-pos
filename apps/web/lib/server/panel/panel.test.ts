@@ -7,7 +7,15 @@ import { hashPassword } from '../credenciales'
 import { comercios, credenciales, eventosPanel, perfiles, sesiones } from '../db/schema'
 import type { DbLike } from '../db/tipo'
 import { hashToken } from '../tokens'
-import { crearCaja, crearSede, editarCaja, editarSede, eliminarCaja, listarSedes } from './sedes'
+import {
+  crearCaja,
+  crearSede,
+  editarCaja,
+  editarDatosFiscales,
+  editarSede,
+  eliminarCaja,
+  listarSedes,
+} from './sedes'
 import {
   BLOQUEO_MS,
   buscarSesion,
@@ -205,6 +213,35 @@ describe('sedes y cajas', () => {
     expect((await listarSedes(db, comercioId)).find((x) => x.id === sedeId)!.cajas).toEqual([])
     await expect(editarCaja(db, a, cajaId, { nombre: 'X', numero: 3 })).rejects.toMatchObject({
       status: 404,
+    })
+  })
+
+  it('edita los datos fiscales de una sede (los tres van juntos)', async () => {
+    const a = { comercioId, perfilId: (await db.select().from(perfiles).limit(1))[0]!.id }
+    const { id } = await crearSede(db, a, {
+      nombre: 'Belgrano',
+      codigo: 'BEL',
+      domicilio: null,
+      razonSocial: null,
+      cuit: null,
+      condicionIva: null,
+      inicioActividades: null,
+      puntoVenta: null,
+    })
+    await editarDatosFiscales(db, a, id, {
+      razonSocial: 'Kiosco SRL',
+      cuit: '30710000001',
+      condicionIva: 'responsable_inscripto',
+      inicioActividades: '2020-01-01',
+      puntoVenta: 3,
+    })
+    const sede = (await listarSedes(db, comercioId)).find((x) => x.id === id)
+    expect(sede).toMatchObject({
+      razonSocial: 'Kiosco SRL',
+      cuit: '30710000001',
+      condicionIva: 'responsable_inscripto',
+      inicioActividades: '2020-01-01',
+      puntoVenta: 3,
     })
   })
 
