@@ -1,6 +1,6 @@
 'use client'
 
-import { formatARS, formatPesosInput, parsePorcentaje } from '@kiosco/shared'
+import { formatARS, formatPesosInput, parsePesos, parsePorcentaje } from '@kiosco/shared'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -12,6 +12,7 @@ interface Resultado {
   productos: number
   cambios: number
   sinMargen: number
+  propiosSinTocar: number
   redondeo: { paso: number; modo: 'arriba' | 'cercano' | 'abajo' }
   muestra: {
     productoId: string
@@ -37,7 +38,13 @@ export function ActualizarPrecios({ alTerminar }: { alTerminar: () => void }) {
   const [categoriaId, setCategoriaId] = useState('')
   const [proveedorId, setProveedorId] = useState('')
   const [busqueda, setBusqueda] = useState('')
-  const [preciosDeSede, setPreciosDeSede] = useState(true)
+  const [modo, setModo] = useState<'porcentaje' | 'monto'>('porcentaje')
+  const [destino, setDestino] = useState<'general' | 'sedes'>('general')
+  const [preciosPropios, setPreciosPropios] = useState<'mantener' | 'aplicar' | 'quitar'>(
+    'mantener',
+  )
+  const [sedesDestino, setSedesDestino] = useState<string[]>([])
+  const [sedes, setSedes] = useState<{ id: string; nombre: string }[]>([])
   const [categorias, setCategorias] = useState<{ id: string; nombre: string }[]>([])
   const [proveedores, setProveedores] = useState<{ id: string; nombre: string }[]>([])
   const [vista, setVista] = useState<Resultado | null>(null)
@@ -50,6 +57,10 @@ export function ActualizarPrecios({ alTerminar }: { alTerminar: () => void }) {
       (r) => setCategorias(r.categorias),
       () => undefined,
     )
+    void api<{ sedes: { id: string; nombre: string }[] }>('/api/sedes').then(
+      (r) => setSedes(r.sedes),
+      () => undefined,
+    )
     void api<{ proveedores: { id: string; nombre: string }[] }>('/api/proveedores').then(
       (r) => setProveedores(r.proveedores),
       () => undefined,
@@ -60,29 +71,41 @@ export function ActualizarPrecios({ alTerminar }: { alTerminar: () => void }) {
     return (
       <div>
         <Button variant="outline" onClick={() => setAbierto(true)}>
-          Actualizar precios por porcentaje
+          Actualizar precios
         </Button>
       </div>
     )
   }
 
   const pedido = (confirmar: boolean) => {
-    const bps = parsePorcentaje(porcentaje)
-    if (bps === null || bps === 0) return null
+    const valor = modo === 'porcentaje' ? parsePorcentaje(porcentaje) : parsePesos(porcentaje)
+    if (valor === null || valor === 0) return null
+    if (base === 'precio' && destino === 'sedes' && !sedesDestino.length) return null
     return {
       base,
-      porcentajeBps: sentido * bps,
+      ...(modo === 'porcentaje' ? { porcentajeBps: sentido * valor } : { monto: sentido * valor }),
+      destino:
+        base === 'costo' || destino === 'general'
+          ? { tipo: 'general' as const, preciosPropios }
+          : { tipo: 'sedes' as const, sedeIds: sedesDestino },
       categoriaId: categoriaId || null,
       proveedorId: proveedorId || null,
       busqueda: busqueda.trim() || undefined,
-      preciosDeSede,
       confirmar,
     }
   }
 
   async function enviar(confirmar: boolean) {
     const body = pedido(confirmar)
-    if (!body) return setMsg('Escribí un porcentaje (por ejemplo, 10 o 7,5)')
+    if (!body) {
+      return setMsg(
+        destino === 'sedes' && !sedesDestino.length
+          ? 'Elegí al menos una sede'
+          : modo === 'porcentaje'
+            ? 'Escribí un porcentaje (por ejemplo, 10 o 7,5)'
+            : 'Escribí un monto (por ejemplo, 50)',
+      )
+    }
     setOcupado(true)
     setMsg(null)
     try {
@@ -116,9 +139,9 @@ export function ActualizarPrecios({ alTerminar }: { alTerminar: () => void }) {
       <CardHeader>
         <CardTitle>Actualizar precios</CardTitle>
         <CardDescription>
-          Sube o baja por un porcentaje el precio de venta (o el costo: con margen, el precio lo
-          sigue) de los productos que elijas. Primero se ve qué cambia; nada se guarda hasta
-          confirmar.
+          Sube o baja por un porcentaje o un monto el precio de venta (o el costo: con margen, el
+          precio lo sigue) de los productos que elijas. Primero se ve qué cambia; nada se guarda
+          hasta confirmar.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -148,11 +171,23 @@ export function ActualizarPrecios({ alTerminar }: { alTerminar: () => void }) {
             </select>
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="ap-pct">Porcentaje</Label>
+            <Label htmlFor="ap-modo">Cómo</Label>
+            <select
+              id="ap-modo"
+              className={selectCls}
+              value={modo}
+              onChange={(e) => cambiar(setModo)(e.target.value as 'porcentaje' | 'monto')}
+            >
+              <option value="porcentaje">Porcentaje</option>
+              <option value="monto">Monto fijo ($)</option>
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="ap-pct">{modo === 'porcentaje' ? 'Porcentaje' : 'Monto'}</Label>
             <Input
               id="ap-pct"
               inputMode="decimal"
-              placeholder="10"
+              placeholder={modo === 'porcentaje' ? '10' : '50'}
               value={porcentaje}
               onChange={(e) => cambiar(setPorcentaje)(e.target.value)}
             />
@@ -198,14 +233,59 @@ export function ActualizarPrecios({ alTerminar }: { alTerminar: () => void }) {
             />
           </div>
           {base === 'precio' && (
-            <label className="flex items-center gap-2 self-end text-sm">
-              <input
-                type="checkbox"
-                checked={preciosDeSede}
-                onChange={(e) => cambiar(setPreciosDeSede)(e.target.checked)}
-              />
-              También los precios propios de cada sede
-            </label>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="ap-dest">Dónde</Label>
+              <select
+                id="ap-dest"
+                className={selectCls}
+                value={destino}
+                onChange={(e) => cambiar(setDestino)(e.target.value as 'general' | 'sedes')}
+              >
+                <option value="general">Precio general</option>
+                <option value="sedes">Precio propio de algunas sedes</option>
+              </select>
+            </div>
+          )}
+          {base === 'precio' && destino === 'general' && (
+            <div className="flex flex-col gap-1 sm:col-span-2">
+              <Label htmlFor="ap-propios">Sedes con precio propio</Label>
+              <select
+                id="ap-propios"
+                className={selectCls}
+                value={preciosPropios}
+                onChange={(e) =>
+                  cambiar(setPreciosPropios)(e.target.value as 'mantener' | 'aplicar' | 'quitar')
+                }
+              >
+                <option value="mantener">Dejar su precio como está</option>
+                <option value="aplicar">Aplicarles el mismo cambio</option>
+                <option value="quitar">Quitarles el precio propio (usan el general)</option>
+              </select>
+            </div>
+          )}
+          {base === 'precio' && destino === 'sedes' && (
+            <div className="flex flex-wrap items-center gap-3 sm:col-span-4">
+              {sedes.map((sd) => (
+                <label key={sd.id} className="flex items-center gap-1 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={sedesDestino.includes(sd.id)}
+                    onChange={(e) =>
+                      cambiar(setSedesDestino)(
+                        e.target.checked
+                          ? [...sedesDestino, sd.id]
+                          : sedesDestino.filter((x) => x !== sd.id),
+                      )
+                    }
+                  />
+                  {sd.nombre}
+                </label>
+              ))}
+              <span className="text-xs text-muted-foreground">
+                Se escribe como precio propio de esas sedes (sobre su precio propio, o el general si
+                no tienen).
+              </span>
+            </div>
           )}
         </div>
 
@@ -235,6 +315,8 @@ export function ActualizarPrecios({ alTerminar }: { alTerminar: () => void }) {
               {vista.productos} productos coinciden; cambian {vista.cambios} precios.
               {vista.redondeo.paso > 0 &&
                 ` Redondeo a $${formatPesosInput(vista.redondeo.paso)} ${MODO[vista.redondeo.modo]}.`}
+              {vista.propiosSinTocar > 0 &&
+                ` ${vista.propiosSinTocar} precios propios de sede quedan como están.`}
               {vista.sinMargen > 0 &&
                 ` ${vista.sinMargen} no tienen margen: cambia su costo pero no su precio.`}
             </p>

@@ -78,7 +78,7 @@ beforeAll(async () => {
 }, 60_000)
 
 describe('actualización masiva de precios', () => {
-  it('previsualiza sin tocar nada, con redondeo y precios propios de sede', async () => {
+  it('previsualiza sin tocar nada; los precios propios de sede no se tocan solos', async () => {
     const r = await actualizarPrecios(db, actor, {
       base: 'precio',
       porcentajeBps: 1_000,
@@ -86,11 +86,18 @@ describe('actualización masiva de precios', () => {
     })
     expect(r.aplicado).toBe(false)
     expect(r.productos).toBe(2)
+    expect(r.propiosSinTocar).toBe(1)
     expect(r.muestra.map((c) => [c.nombre, c.sede, c.precioAnterior, c.precioNuevo])).toEqual([
       ['Agua', null, 600_00, 660_00],
-      ['Coca', null, 750_00, 830_00], // 825 → 830
-      ['Coca', 'Medrano', 900_00, 990_00],
+      ['Coca', null, 750_00, 830_00], // 825 → 830 (rounding up to $10)
     ])
+    const conPropios = await actualizarPrecios(db, actor, {
+      base: 'precio',
+      porcentajeBps: 1_000,
+      categoriaId: bebidas,
+      destino: { tipo: 'general', preciosPropios: 'aplicar' },
+    })
+    expect(conPropios.muestra.at(-1)).toMatchObject({ sede: 'Medrano', precioNuevo: 990_00 })
     expect((await producto(p.coca!)).precioVenta).toBe(750_00)
   })
 
@@ -99,16 +106,20 @@ describe('actualización masiva de precios', () => {
       base: 'precio',
       porcentajeBps: 1_000,
       categoriaId: bebidas,
+      destino: { tipo: 'general', preciosPropios: 'aplicar' },
       confirmar: true,
     })
     expect(r.aplicado).toBe(true)
     expect((await producto(p.coca!)).precioVenta).toBe(830_00)
     expect((await producto(p.alfajor!)).precioVenta).toBe(800_00)
-    const [ps] = await db
-      .select()
-      .from(productoSede)
-      .where(and(eq(productoSede.productoId, p.coca!), eq(productoSede.sedeId, sede.med!)))
-    expect(ps?.precioVenta).toBe(990_00)
+    const precioSede = async (productoId: string, sedeId: string) =>
+      (
+        await db
+          .select()
+          .from(productoSede)
+          .where(and(eq(productoSede.productoId, productoId), eq(productoSede.sedeId, sedeId)))
+      )[0]?.precioVenta
+    expect(await precioSede(p.coca!, sede.med!)).toBe(990_00)
     const h = await db.select().from(historialPrecios).where(eq(historialPrecios.loteId, r.loteId!))
     expect(h).toHaveLength(3)
     expect(h.every((x) => x.motivo === 'actualizacion_masiva')).toBe(true)
@@ -119,6 +130,33 @@ describe('actualización masiva de precios', () => {
     expect(ev?.detalle).toMatchObject({ cambios: 3, porcentajeBps: 1_000 })
     const [ajeno] = await db.select().from(productos).where(eq(productos.comercioId, otro))
     expect(ajeno?.precioVenta).toBe(100_00)
+
+    // A fixed amount only in Campus: it gets its own price; the general one stays.
+    await actualizarPrecios(db, actor, {
+      base: 'precio',
+      monto: 50_00,
+      busqueda: 'Agua',
+      destino: { tipo: 'sedes', sedeIds: [sede.cam!] },
+      confirmar: true,
+    })
+    expect((await producto(p.agua!)).precioVenta).toBe(660_00)
+    expect(await precioSede(p.agua!, sede.cam!)).toBe(710_00)
+  })
+
+  it('quitar los precios propios de sede los deja en el general', async () => {
+    await actualizarPrecios(db, actor, {
+      base: 'precio',
+      monto: 10_00,
+      categoriaId: bebidas,
+      destino: { tipo: 'general', preciosPropios: 'quitar' },
+      confirmar: true,
+    })
+    const propios = await db
+      .select()
+      .from(productoSede)
+      .where(eq(productoSede.comercioId, actor.comercioId))
+    expect(propios.every((x) => x.precioVenta === null)).toBe(true)
+    expect((await producto(p.coca!)).precioVenta).toBe(840_00)
   })
 
   it('por costo: con margen el precio lo sigue; sin margen queda igual', async () => {
@@ -132,7 +170,7 @@ describe('actualización masiva de precios', () => {
     const coca = await producto(p.coca!)
     expect([coca.costo, coca.precioVenta]).toEqual([600_00, 900_00])
     const agua = await producto(p.agua!)
-    expect([agua.costo, agua.precioVenta]).toEqual([360_00, 660_00])
+    expect([agua.costo, agua.precioVenta]).toEqual([360_00, 670_00])
   })
 })
 
