@@ -32,7 +32,8 @@ function github(llamadas: string[] = []): typeof fetch {
       return Response.json({
         version: 'v0.8.0',
         notes: 'Novedades',
-        platforms: { 'windows-x86_64': { signature: 'firma', url: URL_EXE } },
+        // tauri-action writes the API asset URL on a private repo, not browser_download_url.
+        platforms: { 'windows-x86_64': { signature: 'firma', url: 'https://api.github.com/a/2' } },
       })
     }
     if (u.endsWith('/releases/assets/2')) return new Response('EXE')

@@ -54,7 +54,9 @@ export function esMasNueva(candidata: string, actual: string): boolean {
 export function leerRelease(assets: Asset[], latest: LatestJson): Publicada {
   const plataformas: Publicada['plataformas'] = {}
   for (const [clave, p] of Object.entries(latest.platforms ?? {})) {
-    const asset = assets.find((a) => a.browser_download_url === p.url)
+    // On a private repo, tauri-action writes the API asset URL (api.github.com/.../assets/ID);
+    // on a public one, the browser_download_url. Match either.
+    const asset = assets.find((a) => a.url === p.url || a.browser_download_url === p.url)
     if (asset && p.signature) plataformas[clave] = { firma: p.signature, assetId: asset.id }
   }
   return {
