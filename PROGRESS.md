@@ -99,6 +99,8 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 **Estado de las cajas en el panel (0.8.1, 24/12):** con cada sincronización, la caja informa lo que no pudo subir (cuántos cambios, cuántos rechazó el servidor y el último motivo) y los datos del servidor que no pudo aplicar. El panel lo muestra en rojo debajo de cada caja, en "Sedes y cajas", y desaparece cuando se resuelve. Migración del servidor `0014_estado_cola_caja`. Una caja anterior a la 0.8.1 no informa nada (se ve como antes).
 
+**Reportes en el panel (24/12):** Panel → Reportes, con un rango de días de Argentina (hoy, 7 o 30 días, o fechas a elección) y filtro por sede. Muestra lo vendido, la cantidad de ventas, el ticket promedio y los descuentos. Lo desglosa por medio de pago (lo que cubrió cada medio, sin el vuelto), por sede y por día, y lista los 50 productos más vendidos. Las anuladas van aparte. Con `reportes.ver_costos` se ve un **margen estimado**: usa el costo actual del producto, porque la venta no guarda el costo del día.
+
 **Preguntas para el usuario (juntadas el 24/12, sin bloquear nada):**
 
 1. **Importación de Campus:** 18 productos tienen precio $0 en el sistema viejo (PURE PAPA, ARROZ, etc.; parecen ingredientes): ¿se importan con un precio, se importan sin controlar stock o se dejan afuera? Los códigos `C1` y `C10` tienen letras: ¿qué código numérico les ponemos? ¿Están bien los renombres de los duplicados (CHOCLO, BOCADITO BONAFIDE)? Detalle en `revisar.txt`.

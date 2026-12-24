@@ -19,6 +19,7 @@ const SECCIONES = [
   { ruta: '/productos', nombre: 'Productos' },
   { ruta: '/compras', nombre: 'Compras y envíos' },
   { ruta: '/facturacion', nombre: 'Facturación' },
+  { ruta: '/reportes', nombre: 'Reportes' },
 ] as const
 
 /** Session of the panel: redirects to /login when there's none. */
