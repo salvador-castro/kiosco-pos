@@ -529,6 +529,102 @@ export function registrarVenta(db: Db, actor: Actor, datos: DatosVenta, now = ne
   })
 }
 
+export interface AnulacionVenta {
+  ventaId: string
+  motivo: string
+  /** Encargado/dueño/admin who authorized it (PIN already checked by the dialog). */
+  autorizadoPor: string
+}
+
+/**
+ * Voids a completed sale from the register: marks it `anulada`, puts its stock back and
+ * audits it, in one batch. The sale must be in the caja's open shift and have no vale (a
+ * vale is settled by collecting it, not here). Its payments drop out of the shift's
+ * expected cash automatically (the shift sums only completed sales), so a cash refund needs
+ * no separate movement; card and transfer refunds are handled outside the system. The
+ * server issues the credit note on the next sync, seeing estado `anulada`; the caller then
+ * asks for it to print.
+ */
+export function anularVenta(db: Db, actor: Actor, datos: AnulacionVenta, now = new Date()) {
+  return enSerie(db, async () => {
+    // A cashier may start it; the encargado PIN is the real gate.
+    await exigirPermiso(db, actor, 'venta.cobrar')
+    const motivo = datos.motivo.trim()
+    if (motivo.length < 3) throw new ErrorNegocio('Escribí el motivo de la anulación')
+    await exigirPermiso(db, { ...actor, perfilId: datos.autorizadoPor }, 'venta.anular').catch(
+      () => {
+        throw new ErrorNegocio('Quien autorizó no puede anular ventas en esta sede')
+      },
+    )
+    const venta = await db.select().from(ventas).where(eq(ventas.id, datos.ventaId)).get()
+    if (!venta) throw new ErrorNegocio('La venta no existe')
+    if (venta.cajaId !== actor.cajaId) throw new ErrorNegocio('La venta es de otra caja')
+    if (venta.estado !== 'completada') throw new ErrorNegocio('La venta ya estaba anulada')
+    const turno = await turnoAbierto(db, actor.cajaId)
+    if (!turno || venta.turnoId !== turno.id) {
+      throw new ErrorNegocio('Solo se anulan ventas del turno abierto de esta caja')
+    }
+    const vale = await db
+      .select({ id: vales.id })
+      .from(vales)
+      .where(eq(vales.ventaId, venta.id))
+      .get()
+    if (vale) throw new ErrorNegocio('La venta tiene un vale: cobralo o anulá el vale primero')
+
+    const ts = iso(now)
+    const anulada = {
+      ...venta,
+      estado: 'anulada' as const,
+      updatedAt: ts,
+      version: venta.version + 1,
+    }
+    // One reversing movement per item the sale took out of stock.
+    const movs = await db
+      .select()
+      .from(movimientosStock)
+      .where(and(eq(movimientosStock.ventaId, venta.id), eq(movimientosStock.tipo, 'venta')))
+    const reversas = movs.map(
+      (m) =>
+        ({
+          id: newId(),
+          productoId: m.productoId,
+          tipo: 'anulacion',
+          cantidad: -m.cantidad,
+          costoUnitario: null,
+          motivo: `Anulación venta #${venta.numero}`,
+          ventaId: venta.id,
+          compraId: null,
+          recepcionId: null,
+          perfilId: actor.perfilId,
+          sedeId: actor.sedeId,
+          cajaId: actor.cajaId,
+          createdAt: ts,
+        }) satisfies typeof movimientosStock.$inferInsert,
+    )
+    await db.batch([
+      db
+        .update(ventas)
+        .set({ estado: anulada.estado, updatedAt: anulada.updatedAt, version: anulada.version })
+        .where(eq(ventas.id, venta.id)),
+      insertOutbox(db, 'ventas', venta.id, ventas, anulada, now),
+      ...reversas.flatMap((m) => [
+        db.insert(movimientosStock).values(m),
+        insertOutbox(db, 'movimientos_stock', m.id, movimientosStock, m, now),
+      ]),
+      ...insertEvento(
+        db,
+        actor,
+        'venta_anulada',
+        { venta_id: venta.id, numero: venta.numero, total: venta.total, motivo },
+        now,
+        datos.autorizadoPor,
+        turno.id,
+      ),
+    ])
+    return { id: venta.id, numero: venta.numero, total: venta.total }
+  })
+}
+
 // ---------------------------------------------------------------------------
 // Ticket
 // ---------------------------------------------------------------------------

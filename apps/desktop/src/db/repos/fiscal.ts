@@ -4,7 +4,7 @@
  */
 import { and, asc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import type { Db } from '../proxy'
-import { comprobantes, impresionesFiscales, sedes, ventas } from '../schema'
+import { comprobantes, impresionesFiscales, sedes, vales, ventas } from '../schema'
 import { aplicarPull } from '../../sync/repo'
 import { iso } from './comun'
 
@@ -121,7 +121,9 @@ export async function ventasConFactura(db: Db, cajaId: string, limite = 100) {
       fecha: ventas.fecha,
       total: ventas.total,
       estado: ventas.estado,
+      turnoId: ventas.turnoId,
       desde: sedes.facturacionDesde,
+      tieneVale: sql<number>`exists (select 1 from ${vales} where ${vales.ventaId} = ${ventas.id})`,
     })
     .from(ventas)
     .innerJoin(sedes, eq(sedes.id, ventas.sedeId))
@@ -147,6 +149,8 @@ export async function ventasConFactura(db: Db, cajaId: string, limite = 100) {
     fecha: v.fecha,
     total: v.total,
     estado: v.estado,
+    turnoId: v.turnoId,
+    tieneVale: !!v.tieneVale,
     seFactura: !!v.desde && new Date(v.fecha).getTime() >= new Date(v.desde).getTime(),
     factura: cs.find((c) => c.ventaId === v.id && !c.asociadoId) ?? null,
     notaCredito: cs.find((c) => c.ventaId === v.id && !!c.asociadoId) ?? null,

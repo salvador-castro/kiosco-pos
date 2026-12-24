@@ -21,6 +21,8 @@ import {
 import { db } from '@/db/client'
 import { ventasConFactura, type VentaConFactura } from '@/db/repos/fiscal'
 import { registrarReimpresion } from '@/db/repos/ventas'
+import { turnoAbierto } from '@/db/repos/turnos'
+import { AnularVentaDialog } from '@/features/caja/anular-venta-dialog'
 import { useActor } from '@/hooks/use-actor'
 import {
   avisarErrorImpresion,
@@ -77,10 +79,15 @@ export function FacturasPage() {
   const actor = useActor()
   const queryClient = useQueryClient()
   const [ocupado, setOcupado] = useState<string | null>(null)
+  const [anular, setAnular] = useState<VentaConFactura | null>(null)
   const lista = useQuery({
     queryKey: ['impresiones-fiscales', 'ventas', actor.cajaId],
     queryFn: () => ventasConFactura(db, actor.cajaId),
     refetchInterval: 15_000,
+  })
+  const turno = useQuery({
+    queryKey: ['turno', actor.cajaId],
+    queryFn: () => turnoAbierto(db, actor.cajaId),
   })
 
   const reimprimir = async (v: VentaConFactura) => {
@@ -139,6 +146,11 @@ export function FacturasPage() {
                 (!v.factura ||
                   v.factura.estado === 'pendiente' ||
                   v.factura.estado === 'en_proceso')
+              const sePuedeAnular =
+                v.estado === 'completada' &&
+                !v.tieneVale &&
+                !!turno.data &&
+                v.turnoId === turno.data.id
               return (
                 <TableRow key={v.id}>
                   <TableCell>
@@ -171,12 +183,30 @@ export function FacturasPage() {
                     >
                       Reimprimir
                     </Button>
+                    {sePuedeAnular && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-destructive"
+                        disabled={ocupado === v.id}
+                        onClick={() => setAnular(v)}
+                      >
+                        Anular
+                      </Button>
+                    )}
                   </TableCell>
                 </TableRow>
               )
             })}
           </TableBody>
         </Table>
+      )}
+      {anular && (
+        <AnularVentaDialog
+          venta={anular}
+          seFactura={anular.seFactura}
+          onCerrar={() => setAnular(null)}
+        />
       )}
     </Pagina>
   )

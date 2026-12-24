@@ -1,0 +1,1 @@
+ALTER TYPE "public"."tipo_evento_seguridad" ADD VALUE 'venta_anulada' BEFORE 'precio_modificado';

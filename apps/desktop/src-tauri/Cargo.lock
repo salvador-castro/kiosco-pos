@@ -2035,7 +2035,7 @@ dependencies = [
 
 [[package]]
 name = "kiosco-pos"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "bcrypt",
  "keyring",

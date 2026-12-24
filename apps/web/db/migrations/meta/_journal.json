@@ -120,6 +120,13 @@
       "when": 1798091298977,
       "tag": "0016_eventos_usuarios",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798112545674,
+      "tag": "0017_venta_anulada",
+      "breakpoints": true
     }
   ]
 }

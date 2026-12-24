@@ -57,6 +57,8 @@ export const TIPOS_EVENTO_SEGURIDAD = [
   // Cash register audit (who, product, quantity, amount, who authorized)
   'item_quitado',
   'venta_cancelada',
+  // A completed sale voided from the register (detalle: venta_id, numero, motivo, total)
+  'venta_anulada',
   'precio_modificado',
   'descuento_aplicado',
   // User management (perfil_id = who did it; detalle.usuario_id = affected user)

@@ -12,9 +12,10 @@ import {
 import { describe, expect, it } from 'vitest'
 import { crearProducto } from './productos'
 import { setupConAdmin } from './testing'
-import { abrirTurno, turnoAbierto } from './turnos'
+import { abrirTurno, efectivoEnCaja, turnoAbierto } from './turnos'
 import { crearUsuario } from './usuarios'
 import {
+  anularVenta,
   auditarCarritoHuerfano,
   buscarParaVenta,
   descartarCarritoRecuperable,
@@ -325,5 +326,90 @@ describe('auditoría y snapshot del carrito', () => {
     await guardarCarrito(db, actor, c)
     await guardarCarrito(db, actor, CARRITO_VACIO)
     expect(contar('carrito_actual')).toBe(0)
+  })
+})
+
+describe('anularVenta', () => {
+  async function conVenta() {
+    const s = await caja()
+    await abrirTurno(s.db, s.actor, { montoInicial: 0 }, T1)
+    const enc = await crearUsuario(s.db, s.pins, s.actor, {
+      nombre: 'Enc',
+      rol: 'encargado',
+      sedes: [s.actor.sedeId],
+      pin: '730194',
+      pinConfirmacion: '730194',
+    })
+    const cajero = await crearUsuario(s.db, s.pins, s.actor, {
+      nombre: 'Caj',
+      rol: 'cajero',
+      sedes: [s.actor.sedeId],
+      pin: '550022',
+      pinConfirmacion: '550022',
+    })
+    const c = agregar(CARRITO_VACIO, await s.producto('7790895000997'), 2000) // 2 × $800
+    const venta = await registrarVenta(
+      s.db,
+      s.actor,
+      { carrito: c, pagos: [{ medio: 'efectivo', monto: 160_000 }], politicaStock: 'avisar' },
+      T1,
+    )
+    return { ...s, enc, cajero, venta }
+  }
+
+  it('anula: devuelve stock, baja el efectivo esperado, audita y encola', async () => {
+    const { db, sqlite, actor, enc, venta, alfajorId } = await conVenta()
+    const turno = await turnoAbierto(db, actor.cajaId)
+    if (!turno) throw new Error('sin turno')
+    expect(await efectivoEnCaja(db, turno.id)).toBe(160_000)
+    const stock = () =>
+      (
+        sqlite.prepare('select stock from stock_actual where producto_id = ?').get(alfajorId) as {
+          stock: number
+        }
+      ).stock
+    expect(stock()).toBe(8_000)
+    sqlite.prepare('delete from outbox').run()
+    sqlite.prepare('delete from eventos_seguridad').run()
+
+    const r = await anularVenta(db, actor, {
+      ventaId: venta.id,
+      motivo: 'Se equivocó el cliente',
+      autorizadoPor: enc.id,
+    })
+    expect(r).toMatchObject({ numero: venta.numero, total: 160_000 })
+    expect(sqlite.prepare('select estado from ventas where id = ?').get(venta.id)).toEqual({
+      estado: 'anulada',
+    })
+    expect(stock()).toBe(10_000) // back to the initial stock
+    expect(await efectivoEnCaja(db, turno.id)).toBe(0) // the sale's cash no longer counts
+    const ev = eventos(sqlite)
+    expect(ev.map((e) => [e.tipo, e.autorizado_por])).toEqual([['venta_anulada', enc.id]])
+    expect(ev[0]?.detalle).toMatchObject({ numero: venta.numero, total: 160_000 })
+    const tablas = (
+      sqlite.prepare('select tabla, count(*) n from outbox group by tabla').all() as {
+        tabla: string
+        n: number
+      }[]
+    ).map((o) => `${o.tabla}:${o.n}`)
+    expect(tablas.sort()).toEqual(['eventos_seguridad:1', 'movimientos_stock:1', 'ventas:1'])
+  })
+
+  it('exige PIN de alguien que pueda anular, motivo, y no deja anular dos veces', async () => {
+    const { db, actor, cajero, enc, venta } = await conVenta()
+    await expect(
+      anularVenta(db, actor, { ventaId: venta.id, motivo: 'x', autorizadoPor: enc.id }),
+    ).rejects.toThrow(/motivo/)
+    await expect(
+      anularVenta(db, actor, { ventaId: venta.id, motivo: 'devolución', autorizadoPor: cajero.id }),
+    ).rejects.toThrow(/no puede anular/)
+    await anularVenta(db, actor, {
+      ventaId: venta.id,
+      motivo: 'devolución',
+      autorizadoPor: enc.id,
+    })
+    await expect(
+      anularVenta(db, actor, { ventaId: venta.id, motivo: 'devolución', autorizadoPor: enc.id }),
+    ).rejects.toThrow(/ya estaba anulada/)
   })
 })
