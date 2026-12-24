@@ -6,7 +6,7 @@ import {
   type Rol,
   type TipoEventoSeguridad,
 } from '@kiosco/shared'
-import { and, eq, getTableColumns, isNull } from 'drizzle-orm'
+import { and, eq, getTableColumns, isNull, sql } from 'drizzle-orm'
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
 import type { Db } from '../proxy'
 import { eventosSeguridad, outbox, perfiles, perfilSedes } from '../schema'
@@ -145,3 +145,26 @@ export const metaAlta = (now: Date) => ({
   deletedAt: null,
   version: 1,
 })
+
+/** sync_state keys holding the server's highest shift / sale number of this caja. */
+export const CLAVE_ULTIMO_SERVIDOR = {
+  turnos: 'ultimo_turno_servidor',
+  ventas: 'ultima_venta_servidor',
+} as const
+
+/**
+ * Next shift or sale number of a caja: after the local ones and after the ones the server
+ * already has (a PC that replaced another one starts with an empty base).
+ */
+export async function siguienteNumero(
+  db: Db,
+  tabla: keyof typeof CLAVE_ULTIMO_SERVIDOR,
+  cajaId: string,
+): Promise<number> {
+  const r = await db.get<[number]>(sql`
+    select max(
+      coalesce((select max(numero) from ${sql.identifier(tabla)} where caja_id = ${cajaId}), 0),
+      coalesce((select cast(valor as integer) from sync_state where clave = ${CLAVE_ULTIMO_SERVIDOR[tabla]}), 0)
+    ) + 1`)
+  return r?.[0] ?? 1
+}

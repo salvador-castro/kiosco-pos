@@ -90,6 +90,22 @@ export interface ResultadoPull {
   cursor: string
   /** false → there is more: call again right away with the new cursor. */
   completo: boolean
+  /**
+   * Highest shift and sale numbers the server has for this caja. Turnos and ventas don't
+   * come down, so a PC that replaces another one numbers from here instead of from 1.
+   */
+  ultimos: { turno: number; venta: number }
+}
+
+async function ultimosNumeros(db: DbLike, caja: Dispositivo): Promise<ResultadoPull['ultimos']> {
+  const max = async (t: typeof s.turnos | typeof s.ventas) => {
+    const [r] = await db
+      .select({ n: sql<string | null>`max(${t.numero})` })
+      .from(t)
+      .where(and(eq(t.comercioId, caja.comercioId), eq(t.cajaId, caja.cajaId)))
+    return Number(r?.n ?? 0)
+  }
+  return { turno: await max(s.turnos), venta: await max(s.ventas) }
 }
 
 export async function procesarPull(
@@ -107,6 +123,7 @@ export async function procesarPull(
     c = { d: c.d, h: Number(r!.h), t: 0, x: -1, i: '' }
   }
   const cambios: ResultadoPull['cambios'] = {}
+  const ultimos = await ultimosNumeros(db, caja)
   let restante = MAX_FILAS_PULL
 
   for (let t = c.t; t < TABLAS_PULL.length; t++) {
@@ -140,9 +157,15 @@ export async function procesarPull(
         cambios,
         cursor: codificarCursor({ ...c, t, x: Number(ultima.cambioTx), i: String(ultima[k]) }),
         completo: false,
+        ultimos,
       }
     }
   }
   // Round done: the next one starts where this one ended.
-  return { cambios, cursor: codificarCursor({ d: c.h, h: 0, t: 0, x: -1, i: '' }), completo: true }
+  return {
+    cambios,
+    cursor: codificarCursor({ d: c.h, h: 0, t: 0, x: -1, i: '' }),
+    completo: true,
+    ultimos,
+  }
 }

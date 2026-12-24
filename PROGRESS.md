@@ -69,7 +69,7 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 **Próximo paso exacto:**
 
-1. **Usuario:** desplegar en el VPS (`./deploy/deploy.sh`, migraciones 0007 y 0008) y probar la **0.6.1** en Campus (la primera sede que usa el sistema; después Medrano): vender con vale y efectivo, **F3 = vale** (sale solo el vale, sin ticket), firmar el papel, cobrarlo en la otra PC, ver el Z.
+1. **Usuario:** desplegar en el VPS (`./deploy/deploy.sh`, migraciones 0007 y 0008) y probar la **0.6.2** en Campus (arregla el error `turnos_numero_key` de una PC que reemplaza a otra: el pull trae los últimos números de turno y venta de la caja y el turno que chocó se renumera solo) (la primera sede que usa el sistema; después Medrano): vender con vale y efectivo, **F3 = vale** (sale solo el vale, sin ticket), firmar el papel, cobrarlo en la otra PC, ver el Z.
 2. **S (stock):** compras, ajustes y mermas, con su sincronización. Presentar el plan y esperar el OK.
 3. **Actualización automática** (`tauri-plugin-updater`, pedido del 22/12), **antes de instalar en el kiosco real**: la CI firma el `.exe` con una clave del usuario y lo publica (GitHub Releases o VPS); la caja avisa al iniciar o con el turno cerrado, baja, verifica la firma y se reinicia. El primer `.exe` con el actualizador se instala a mano. Presentar el plan y esperar el OK.
 4. **Probar el encabezado del ticket** (cambio de la 0.3.3, ya incluido en la 0.5.0): con datos fiscales en la sede, el ticket y el Z llevan arriba, en grande, la **razón social de la sede** (sin repetirla abajo); sin datos fiscales, la del comercio. La condición frente al IVA sale de la sede (Monotributo o Responsable inscripto). Decisión del usuario del 21/12 (opción a).

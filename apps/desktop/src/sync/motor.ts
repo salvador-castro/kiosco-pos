@@ -14,12 +14,16 @@ import {
   type CambiosPull,
   type ResultadoAplicar,
   type ResultadoPush,
+  type UltimosNumeros,
+  aplicarUltimosNumeros,
 } from './repo'
 
 export interface RespuestaPull {
   cambios: CambiosPull
   cursor: string
   completo: boolean
+  /** Absent on a server older than 0.6.2. */
+  ultimos?: UltimosNumeros
 }
 
 export interface TransporteSync {
@@ -56,6 +60,7 @@ export async function sincronizar(
   }
 
   let cursor = await leerSync(db, 'pull_cursor')
+  let ultimos: UltimosNumeros | undefined
   for (let i = 0; i < MAX_PAGINAS; i++) {
     const page = await transporte.pull(cursor)
     const ap = await aplicarPull(db, page.cambios)
@@ -64,8 +69,10 @@ export async function sincronizar(
     cursor = page.cursor
     // The cursor moves only after the page is applied: a crash re-downloads it (idempotent).
     await guardarSync(db, 'pull_cursor', cursor)
+    ultimos = page.ultimos ?? ultimos
     if (page.completo) break
   }
+  if (ultimos) await aplicarUltimosNumeros(db, ultimos)
 
   await db.batch([
     guardarSync(db, 'ultimo_ok', iso(ahora())),

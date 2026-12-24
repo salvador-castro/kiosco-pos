@@ -236,4 +236,29 @@ describe('sincronización de punta a punta', () => {
     expect(await listarVales(A.db, { estado: 'pagados' })).toHaveLength(1)
     expect(await listarVales(B.db, { estado: 'pendientes' })).toEqual([])
   })
+  it('una PC que reemplaza a otra no repite números de turno ni de venta', async () => {
+    const nueva = await caja(dispB, adminId)
+    // Opened before its first sync: takes number 1, which the server already has.
+    const turno = await abrirTurno(nueva.db, nueva.actor, { montoInicial: 0 })
+    expect(turno.numero).toBe(1)
+    expect((await sincronizar(nueva.db, nueva.transporte)).rechazados).toBe(1)
+    // That sync learned the caja's numbers: the shift moved past them and goes up now.
+    expect((await sincronizar(nueva.db, nueva.transporte)).rechazados).toBe(0)
+    expect(await estadoCola(nueva.db)).toMatchObject({ pendientes: 0, conError: 0 })
+
+    const r = await buscarParaVenta(
+      nueva.db,
+      nueva.actor.sedeId,
+      '7790895000997',
+      CONFIG_BALANZA_DEFAULT,
+    )
+    if (r.tipo !== 'producto') throw new Error(r.tipo)
+    const venta = await registrarVenta(nueva.db, nueva.actor, {
+      carrito: agregarItem(CARRITO_VACIO, r.producto, 1000, newId).carrito,
+      pagos: [{ medio: 'efectivo', monto: r.producto.precioVenta }],
+      politicaStock: 'avisar',
+    })
+    expect(venta.numero).toBe(2) // B already sold #1
+    expect((await sincronizar(nueva.db, nueva.transporte)).rechazados).toBe(0)
+  })
 })

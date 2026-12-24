@@ -42,6 +42,7 @@ import {
   iso,
   metaAlta,
   type Actor,
+  siguienteNumero,
 } from './comun'
 import { enSede, habilitadoEnSede, precioEfectivo } from './productos'
 import { exigirTurnoPropio, turnoAbierto } from './turnos'
@@ -363,12 +364,7 @@ export function registrarVenta(db: Db, actor: Actor, datos: DatosVenta, now = ne
       if (sinStock) throw new ErrorNegocio(`No hay stock suficiente de ${sinStock.descripcion}`)
     }
 
-    const ultima = await db
-      .select({ numero: ventas.numero })
-      .from(ventas)
-      .where(eq(ventas.cajaId, actor.cajaId))
-      .orderBy(desc(ventas.numero))
-      .get()
+    const numero = await siguienteNumero(db, 'ventas', actor.cajaId)
     const ts = iso(now)
     const venta = {
       id: newId(),
@@ -376,7 +372,7 @@ export function registrarVenta(db: Db, actor: Actor, datos: DatosVenta, now = ne
       cajaId: actor.cajaId,
       turnoId: turno.id,
       perfilId: actor.perfilId,
-      numero: (ultima?.numero ?? 0) + 1,
+      numero,
       fecha: ts,
       subtotal: t.subtotal,
       descuento: t.descuento,

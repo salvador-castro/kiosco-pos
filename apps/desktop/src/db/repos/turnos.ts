@@ -55,6 +55,7 @@ import {
   iso,
   metaAlta,
   type Actor,
+  siguienteNumero,
 } from './comun'
 
 export interface TurnoAbierto {
@@ -115,17 +116,12 @@ export function abrirTurno(db: Db, actor: Actor, apertura: AperturaTurno, now = 
     }
     const sugerido = await montoSugerido(db, actor.cajaId)
     const diferencia = diferenciaApertura(sugerido, montoInicial)
-    const ultimo = await db
-      .select({ numero: turnos.numero })
-      .from(turnos)
-      .where(eq(turnos.cajaId, actor.cajaId))
-      .orderBy(desc(turnos.numero))
-      .get()
+    const numero = await siguienteNumero(db, 'turnos', actor.cajaId)
     const fila = {
       id: newId(),
       sedeId: actor.sedeId,
       cajaId: actor.cajaId,
-      numero: (ultimo?.numero ?? 0) + 1,
+      numero,
       perfilId: actor.perfilId,
       abiertoEn: iso(now),
       montoSugerido: sugerido,
