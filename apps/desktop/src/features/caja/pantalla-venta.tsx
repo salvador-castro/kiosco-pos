@@ -68,6 +68,7 @@ type Dialogo =
   | { tipo: 'precio'; itemId: string }
   | { tipo: 'descuento' }
   | { tipo: 'cobro' }
+  | { tipo: 'vale' }
   | { tipo: 'cancelar' }
   | { tipo: 'imprimir'; ventaId: string; cajon: boolean }
   | { tipo: 'movimiento' }
@@ -82,6 +83,7 @@ interface UltimaVenta {
 
 const ATAJOS = [
   ['F2', 'Cobrar'],
+  ['F3', 'Vale'],
   ['F4', 'Cantidad'],
   ['F6', 'Descuento'],
   ['F7', 'Retiro / ingreso'],
@@ -191,7 +193,11 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
     }
   }
 
+  // Guards against a double Enter registering the same sale twice.
+  const cobrando = useRef(false)
   const cobrar = async (pagos: PagoIngresado[]) => {
+    if (cobrando.current) return
+    cobrando.current = true
     try {
       const r = await registrarVenta(db, actor, {
         carrito,
@@ -202,7 +208,11 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
       setUltima({ numero: r.numero, total: r.total, vuelto: r.vuelto })
       const cajon =
         cfg.cajon_al_cobrar_efectivo && pagos.some((p) => p.medio === 'efectivo' && p.monto > 0)
-      if (cfg.impresion_modo === 'siempre') {
+      // All in vale: the vale is the only paper (it carries the order and the signature).
+      const soloVale = pagos.every((p) => p.medio === 'vale')
+      if (soloVale) {
+        setDialogo(null)
+      } else if (cfg.impresion_modo === 'siempre') {
         setDialogo(null)
         imprimirTicket(r.id, cajon)
       } else {
@@ -214,6 +224,8 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
       void queryClient.invalidateQueries({ queryKey: ['productos'] })
     } catch (e) {
       toast.error(mensajeError(e))
+    } finally {
+      cobrando.current = false
     }
   }
 
@@ -272,6 +284,9 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
       switch (e.key) {
         case 'F2':
           if (hayItems) setDialogo({ tipo: 'cobro' })
+          break
+        case 'F3':
+          if (hayItems) setDialogo({ tipo: 'vale' })
           break
         case 'F4':
           if (seleccion) setDialogo({ tipo: 'cantidad', itemId: seleccion.id })
@@ -668,6 +683,16 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
           }
           setDialogo(null)
         }}
+      />
+
+      <Confirmar
+        abierto={dialogo?.tipo === 'vale'}
+        titulo="¿Dejar la venta en vale?"
+        descripcion={`Se registra la venta por ${formatARS(t.total)} sin cobrar y se imprime el vale para firmar.`}
+        accion="Hacer vale (Enter)"
+        cancelar="Volver (Esc)"
+        onConfirmar={() => void cobrar([{ medio: 'vale', monto: t.total }])}
+        onCerrar={() => setDialogo(null)}
       />
 
       <Confirmar
