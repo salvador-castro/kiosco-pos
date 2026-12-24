@@ -42,6 +42,8 @@ import { estadoCola } from './repo'
 import { cobrarVale, listarVales } from '../db/repos/vales'
 import { enviosPendientes, recibirEnvio } from '../db/repos/stock'
 import { registrarCompra } from '../../../web/lib/server/panel/stock'
+import { actualizarPrecios } from '../../../web/lib/server/panel/precios'
+import { detalleProducto, editarProducto } from '../../../web/lib/server/panel/producto'
 
 const json = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T
 
@@ -386,5 +388,28 @@ describe('sincronización de punta a punta', () => {
     await sincronizar(A.db, A.transporte)
     expect((await comprobantesDeVenta(A.db, v.id)).factura?.cae).toBe('76012345678901')
     expect(await impresionesListas(A.db)).toEqual([])
+  })
+
+  it('un precio cambiado en el panel (también el de la sede) llega a las cajas', async () => {
+    const actorPanel = { comercioId: dispB.comercioId, perfilId: adminId }
+    await actualizarPrecios(server, actorPanel, {
+      base: 'precio',
+      porcentajeBps: 1_000,
+      confirmar: true,
+    })
+    const d = await detalleProducto(server, dispB.comercioId, alfajor)
+    await editarProducto(server, actorPanel, alfajor, {
+      ...d.producto,
+      sedes: [
+        { sedeId: B.actor.sedeId, habilitado: true, precioVenta: 123_400, stockMinimo: null },
+      ],
+    })
+    const rb = await sincronizar(B.db, B.transporte)
+    expect(rb.erroresPull).toEqual([])
+    const p = await B.db.select().from(productos).where(eq(productos.id, alfajor)).get()
+    expect(p?.precioVenta).toBe(d.producto.precioVenta)
+    const r = await buscarParaVenta(B.db, B.actor.sedeId, '7790895000997', CONFIG_BALANZA_DEFAULT)
+    if (r.tipo !== 'producto') throw new Error(r.tipo)
+    expect(r.producto.precioVenta).toBe(123_400)
   })
 })

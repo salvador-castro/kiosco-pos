@@ -2,6 +2,8 @@
 
 import { formatARS, type ErrorFila } from '@kiosco/shared'
 import { useCallback, useEffect, useState } from 'react'
+import { ActualizarPrecios } from '@/components/panel/actualizar-precios'
+import { EditarProducto } from '@/components/panel/editar-producto'
 import { Encabezado, useMe } from '@/components/panel/encabezado'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -33,6 +35,7 @@ export default function ProductosPage() {
   const [busqueda, setBusqueda] = useState('')
   const [productos, setProductos] = useState<Producto[] | null>(null)
   const [errorLista, setErrorLista] = useState<string | null>(null)
+  const [editando, setEditando] = useState<string | null>(null)
 
   const cargar = useCallback(async (b: string) => {
     try {
@@ -54,11 +57,24 @@ export default function ProductosPage() {
   if (error) return <p className="p-6 text-destructive">{error}</p>
   if (!me) return <p className="p-6 text-muted-foreground">Cargando…</p>
   const importa = me.permisos.includes('productos.precio_general')
+  const masiva = me.permisos.includes('precios.actualizacion_masiva')
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-6">
       <Encabezado me={me} />
       {importa && <Importar alTerminar={() => void cargar(busqueda)} />}
+      {masiva && <ActualizarPrecios alTerminar={() => void cargar(busqueda)} />}
+      {editando && (
+        <EditarProducto
+          key={editando}
+          id={editando}
+          onCerrar={() => setEditando(null)}
+          onGuardado={() => {
+            setEditando(null)
+            void cargar(busqueda)
+          }}
+        />
+      )}
       <section className="flex flex-col gap-3">
         <div className="flex items-end justify-between gap-4">
           <h2 className="text-lg font-medium">Catálogo</h2>
@@ -90,7 +106,21 @@ export default function ProductosPage() {
                 {productos.map((p) => (
                   <tr key={p.id} className="border-t">
                     <td className="p-2">
-                      {p.nombre} {!p.activo && <Badge variant="outline">inactivo</Badge>}
+                      {importa ? (
+                        <button
+                          type="button"
+                          className="text-left underline-offset-2 hover:underline"
+                          onClick={() => {
+                            setEditando(p.id)
+                            window.scrollTo({ top: 0, behavior: 'smooth' })
+                          }}
+                        >
+                          {p.nombre}
+                        </button>
+                      ) : (
+                        p.nombre
+                      )}{' '}
+                      {!p.activo && <Badge variant="outline">inactivo</Badge>}
                     </td>
                     <td className="p-2 font-mono text-xs">{p.codigos.join(' · ')}</td>
                     <td className="p-2 text-muted-foreground">{p.categoria}</td>
