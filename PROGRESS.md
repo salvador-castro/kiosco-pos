@@ -113,6 +113,8 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 **Hardening del servidor (24/12):** encabezados de seguridad en todas las respuestas: CSP solo con el propio origen (en producción), HSTS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy` y `Permissions-Policy`, y sin `X-Powered-By`. Verificado con `next start`: la página no carga nada externo, y el QR del MFA es `data:` (permitido). Revisado: la IP sale de `X-Real-IP`, que nginx pisa, y Next escucha solo en 127.0.0.1, así que no se puede falsear.
 
+**Productos a revisar en el panel (24/12):** Panel → Productos tiene el filtro "Pendientes de revisión" (los que creó un encargado, con la marca "a revisar"). Al editarlo, el dueño o el admin ajusta sedes y precio y tilda "Marcar como revisado"; queda en el evento `producto_editado` con `revisado: true`. Las cajas reciben el cambio en el próximo pull.
+
 **Preguntas para el usuario (juntadas el 24/12, sin bloquear nada):**
 
 1. **Importación de Campus:** 18 productos tienen precio $0 en el sistema viejo (PURE PAPA, ARROZ, etc.; parecen ingredientes): ¿se importan con un precio, se importan sin controlar stock o se dejan afuera? Los códigos `C1` y `C10` tienen letras: ¿qué código numérico les ponemos? ¿Están bien los renombres de los duplicados (CHOCLO, BOCADITO BONAFIDE)? Detalle en `revisar.txt`.

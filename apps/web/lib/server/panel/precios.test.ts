@@ -15,6 +15,7 @@ import {
 import type { DbLike } from '../db/tipo'
 import { actualizarPrecios } from './precios'
 import { detalleProducto, editarProducto } from './producto'
+import { listarProductosPanel } from './productos'
 
 let db: DbLike
 let actor = { comercioId: '', perfilId: '' }
@@ -221,5 +222,18 @@ describe('edición de un producto', () => {
     await expect(
       editarProducto(db, actor, p.agua!, { ...d.producto, categoriaId: catAjena!.id, sedes: [] }),
     ).rejects.toMatchObject({ status: 400 })
+  })
+
+  it('marca como revisado un producto creado por un encargado', async () => {
+    await db.update(productos).set({ revisionPendiente: true }).where(eq(productos.id, p.agua!))
+    const pendientes = await listarProductosPanel(db, actor.comercioId, '', { pendientes: true })
+    expect(pendientes.map((x) => x.nombre)).toEqual(['Agua'])
+    const d = await detalleProducto(db, actor.comercioId, p.agua!)
+    // Editing without the flag keeps it pending.
+    await editarProducto(db, actor, p.agua!, { ...d.producto, sedes: [] })
+    expect((await producto(p.agua!)).revisionPendiente).toBe(true)
+    await editarProducto(db, actor, p.agua!, { ...d.producto, revisado: true, sedes: [] })
+    expect((await producto(p.agua!)).revisionPendiente).toBe(false)
+    expect(await listarProductosPanel(db, actor.comercioId, '', { pendientes: true })).toEqual([])
   })
 })

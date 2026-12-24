@@ -38,6 +38,8 @@ export const productoEdicionSchema = z.object({
   stockMinimo: cantidad,
   controlaStock: z.boolean(),
   activo: z.boolean(),
+  /** Marks a product created by an encargado as reviewed (dueño/admin). */
+  revisado: z.boolean().optional(),
   sedes: z
     .array(
       z.object({
@@ -173,10 +175,11 @@ export async function editarProducto(
       ).map((s) => s.id),
     )
     const historial: (typeof historialPrecios.$inferInsert)[] = []
-    const { sedes: porSede, ...general } = d
+    const { sedes: porSede, revisado, ...general } = d
+    const marcarRevisado = !!revisado && p.revisionPendiente
     await tx
       .update(productos)
-      .set(general)
+      .set({ ...general, ...(marcarRevisado ? { revisionPendiente: false } : {}) })
       .where(and(eq(productos.comercioId, actor.comercioId), eq(productos.id, id)))
     if (general.precioVenta !== p.precioVenta || general.costo !== p.costo) {
       historial.push({
@@ -257,7 +260,7 @@ export async function editarProducto(
       tipo: 'producto_editado',
       comercioId: actor.comercioId,
       perfilId: actor.perfilId,
-      detalle: { productoId: id, nombre: d.nombre },
+      detalle: { productoId: id, nombre: d.nombre, ...(marcarRevisado ? { revisado: true } : {}) },
     })
   })
 }

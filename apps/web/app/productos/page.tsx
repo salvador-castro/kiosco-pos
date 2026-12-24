@@ -19,6 +19,7 @@ interface Producto {
   categoria: string | null
   precioVenta: number
   activo: boolean
+  revisionPendiente: boolean
 }
 
 interface Resultado {
@@ -53,10 +54,11 @@ export default function ProductosPage() {
   const [errorLista, setErrorLista] = useState<string | null>(null)
   const [editando, setEditando] = useState<string | null>(null)
 
-  const cargar = useCallback(async (b: string) => {
+  const [pendientes, setPendientes] = useState(false)
+  const cargar = useCallback(async (b: string, soloPendientes = false) => {
     try {
       const r = await api<{ productos: Producto[] }>(
-        `/api/productos?busqueda=${encodeURIComponent(b)}`,
+        `/api/productos?busqueda=${encodeURIComponent(b)}${soloPendientes ? '&pendientes=1' : ''}`,
       )
       setProductos(r.productos)
       setErrorLista(null)
@@ -66,9 +68,9 @@ export default function ProductosPage() {
   }, [])
 
   useEffect(() => {
-    const t = setTimeout(() => void cargar(busqueda), 250)
+    const t = setTimeout(() => void cargar(busqueda, pendientes), 250)
     return () => clearTimeout(t)
-  }, [busqueda, cargar])
+  }, [busqueda, pendientes, cargar])
 
   if (error) return <p className="p-6 text-destructive">{error}</p>
   if (!me) return <p className="p-6 text-muted-foreground">Cargando…</p>
@@ -78,8 +80,8 @@ export default function ProductosPage() {
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-6">
       <Encabezado me={me} />
-      {importa && <Importar alTerminar={() => void cargar(busqueda)} />}
-      {masiva && <ActualizarPrecios alTerminar={() => void cargar(busqueda)} />}
+      {importa && <Importar alTerminar={() => void cargar(busqueda, pendientes)} />}
+      {masiva && <ActualizarPrecios alTerminar={() => void cargar(busqueda, pendientes)} />}
       {editando && (
         <EditarProducto
           key={editando}
@@ -87,7 +89,7 @@ export default function ProductosPage() {
           onCerrar={() => setEditando(null)}
           onGuardado={() => {
             setEditando(null)
-            void cargar(busqueda)
+            void cargar(busqueda, pendientes)
           }}
         />
       )}
@@ -105,6 +107,14 @@ export default function ProductosPage() {
               Exportar a Excel (CSV)
             </button>
           </div>
+          <label className="ml-auto flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={pendientes}
+              onChange={(e) => setPendientes(e.target.checked)}
+            />
+            Pendientes de revisión
+          </label>
           <Input
             className="max-w-xs"
             placeholder="Buscar por nombre o código"
@@ -148,6 +158,7 @@ export default function ProductosPage() {
                         p.nombre
                       )}{' '}
                       {!p.activo && <Badge variant="outline">inactivo</Badge>}
+                      {p.revisionPendiente && <Badge variant="secondary">a revisar</Badge>}
                     </td>
                     <td className="p-2 font-mono text-xs">{p.codigos.join(' · ')}</td>
                     <td className="p-2 text-muted-foreground">{p.categoria}</td>

@@ -35,13 +35,19 @@ export interface ProductoPanel {
   costo: number
   unidadVenta: 'unidad' | 'kg'
   activo: boolean
+  /** Created by an encargado, waiting for a dueño/admin to review it. */
+  revisionPendiente: boolean
 }
 
-/** First 200 live products, by name; `busqueda` matches the name or a code prefix. */
+/**
+ * First 200 live products, by name; `busqueda` matches the name or a code prefix and
+ * `pendientes` keeps only the ones waiting for review.
+ */
 export async function listarProductosPanel(
   db: DbLike,
   comercioId: string,
   busqueda = '',
+  { pendientes = false } = {},
 ): Promise<ProductoPanel[]> {
   const b = busqueda.trim().replace(/[\\%_]/g, (c) => `\\${c}`)
   const conCodigo = db
@@ -63,6 +69,7 @@ export async function listarProductosPanel(
       costo: productos.costo,
       unidadVenta: productos.unidadVenta,
       activo: productos.activo,
+      revisionPendiente: productos.revisionPendiente,
     })
     .from(productos)
     .leftJoin(
@@ -74,6 +81,7 @@ export async function listarProductosPanel(
         eq(productos.comercioId, comercioId),
         isNull(productos.deletedAt),
         b ? or(ilike(productos.nombre, `%${b}%`), inArray(productos.id, conCodigo)) : undefined,
+        pendientes ? eq(productos.revisionPendiente, true) : undefined,
       ),
     )
     .orderBy(asc(productos.nombre))

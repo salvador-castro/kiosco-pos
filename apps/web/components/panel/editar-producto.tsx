@@ -60,6 +60,7 @@ interface Form {
   stockMinimo: string
   controlaStock: boolean
   activo: boolean
+  revisado: boolean
   sedes: {
     sedeId: string
     nombre: string
@@ -88,6 +89,7 @@ function aForm(d: Detalle): Form {
     stockMinimo: cantidadInput(p.stockMinimo, p.unidadVenta),
     controlaStock: p.controlaStock,
     activo: p.activo,
+    revisado: p.revisionPendiente,
     sedes: d.sedes.map((s) => ({
       sedeId: s.sedeId,
       nombre: s.nombre,
@@ -187,6 +189,7 @@ export function EditarProducto({
           stockMinimo,
           controlaStock: f.controlaStock,
           activo: f.activo,
+          revisado: d.producto.revisionPendiente && f.revisado,
           sedes,
         },
       })
@@ -384,6 +387,16 @@ export function EditarProducto({
           })}
         </div>
 
+        {d.producto.revisionPendiente && (
+          <label className="flex items-center gap-2 border-t pt-3 text-sm">
+            <input
+              type="checkbox"
+              checked={f.revisado}
+              onChange={(e) => set({ revisado: e.target.checked })}
+            />
+            Marcar como revisado (lo creó un encargado: revisá en qué sedes se vende y su precio)
+          </label>
+        )}
         {error && <p className="text-sm text-destructive">{error}</p>}
         <div className="flex gap-2">
           <Button onClick={() => void guardar()} disabled={guardando}>
