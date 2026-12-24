@@ -18,6 +18,25 @@ interface Reporte {
   porMedio: { medio: MedioPago; total: number }[]
 }
 
+interface Envio {
+  id: string
+  numero: number
+  sede: string
+  estado: string
+  recibidoEn: string | null
+  items: { producto: string; enviado: number; recibido: number | null }[]
+}
+interface RecepcionDif {
+  id: string
+  numero: number
+  sede: string
+  recibidoEn: string | null
+  items: { producto: string; enviado: number; recibido: number }[]
+}
+
+/** Thousandths → "12" or "0,25". */
+const cant = (m: number) => (m / 1000).toLocaleString('es-AR', { maximumFractionDigits: 3 })
+
 function Panel({
   titulo,
   accion,
@@ -43,6 +62,7 @@ export default function InicioPage() {
   const [me, setMe] = useState<Me | null>(null)
   const [reporte, setReporte] = useState<Reporte | null>(null)
   const [faltantes, setFaltantes] = useState<number | null>(null)
+  const [recepcionesDif, setRecepcionesDif] = useState<RecepcionDif[]>([])
   const [sinReportes, setSinReportes] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -68,6 +88,25 @@ export default function InicioPage() {
         setFaltantes(r.faltantes)
       } catch {
         /* optional widget */
+      }
+      try {
+        const { envios } = await api<{ envios: Envio[] }>('/api/envios')
+        const difs = envios
+          .filter((e) => e.estado === 'recibido')
+          .map((e) => ({
+            id: e.id,
+            numero: e.numero,
+            sede: e.sede,
+            recibidoEn: e.recibidoEn,
+            items: e.items
+              .filter((i) => i.recibido !== null && i.recibido !== i.enviado)
+              .map((i) => ({ producto: i.producto, enviado: i.enviado, recibido: i.recibido! })),
+          }))
+          .filter((e) => e.items.length > 0)
+          .slice(0, 8)
+        setRecepcionesDif(difs)
+      } catch {
+        /* optional widget (needs envios.gestionar) */
       }
     })()
   }, [router])
@@ -108,6 +147,43 @@ export default function InicioPage() {
             hint={faltantes ? 'Productos en o bajo el mínimo' : 'Stock al día'}
           />
         </div>
+
+        {recepcionesDif.length > 0 && (
+          <div className="flex flex-col gap-3 rounded-xl border border-warning/40 bg-warning/10 p-5">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="size-4 text-warning" />
+              <h2 className="text-sm font-semibold">
+                Recepciones con diferencias ({recepcionesDif.length})
+              </h2>
+              <Link href="/compras" className="ml-auto text-xs text-primary hover:underline">
+                Ver envíos
+              </Link>
+            </div>
+            <ul className="flex flex-col gap-2 text-sm">
+              {recepcionesDif.map((e) => (
+                <li key={e.id} className="flex flex-col gap-0.5">
+                  <span className="font-medium">
+                    Envío #{e.numero} · {e.sede}
+                    {e.recibidoEn && (
+                      <span className="font-normal text-muted-foreground">
+                        {' '}
+                        · {new Date(e.recibidoEn).toLocaleDateString('es-AR')}
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-muted-foreground">
+                    {e.items
+                      .map(
+                        (i) =>
+                          `${i.producto}: envió ${cant(i.enviado)}, recibió ${cant(i.recibido)}`,
+                      )
+                      .join(' · ')}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {sinReportes ? (
           <Panel titulo="Ventas">
