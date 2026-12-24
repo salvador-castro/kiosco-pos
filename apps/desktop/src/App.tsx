@@ -21,6 +21,7 @@ import { SetupPage } from '@/features/setup/setup-page'
 import { EnviosPage } from '@/features/stock/envios-page'
 import { FacturasPage } from '@/features/caja/facturas-page'
 import { StockProductoPage } from '@/features/stock/stock-producto-page'
+import { ErroresSyncPage } from '@/features/sync/errores-sync-page'
 import { ValesPage } from '@/features/vales/vales-page'
 import { VincularPage } from '@/features/vincular/vincular-page'
 import { crearQueryClient } from '@/lib/query-client'
@@ -107,6 +108,14 @@ const router = createHashRouter([
             element: (
               <ConPermiso permiso="usuarios.gestionar">
                 <UsuariosPage />
+              </ConPermiso>
+            ),
+          },
+          {
+            path: 'sync/errores',
+            element: (
+              <ConPermiso permiso="sistema.sync">
+                <ErroresSyncPage />
               </ConPermiso>
             ),
           },

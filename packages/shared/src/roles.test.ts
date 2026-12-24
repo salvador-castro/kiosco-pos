@@ -31,6 +31,7 @@ const MATRIZ: Record<Permiso, Record<Rol, boolean>> = {
   'reportes.ver_costos': { admin: true, duenio: true, encargado: false, cajero: false },
   'reportes.cierre_propio': { admin: true, duenio: true, encargado: true, cajero: true },
   'panel.acceso': { admin: true, duenio: true, encargado: false, cajero: false },
+  'sistema.sync': { admin: true, duenio: true, encargado: true, cajero: false },
 }
 
 describe('matriz de permisos', () => {

@@ -70,6 +70,9 @@ export const PERMISOS = {
   'reportes.ver_costos': NEGOCIO,
   'reportes.cierre_propio': TODOS,
   'panel.acceso': NEGOCIO,
+  // Sistema
+  /** See the detail of sync errors (pending/rejected uploads and pull errors) on the caja. */
+  'sistema.sync': GESTION,
 } as const satisfies Record<string, readonly Rol[]>
 
 export type Permiso = keyof typeof PERMISOS

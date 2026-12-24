@@ -2,7 +2,14 @@ import type { ProductoInput } from '@kiosco/shared'
 import { describe, expect, it } from 'vitest'
 import { actualizarProducto, crearProducto } from '../db/repos/productos'
 import { setupConAdmin } from '../db/repos/testing'
-import { aplicarPull, armarLotePush, estadoCola, marcarResultadoPush } from './repo'
+import {
+  aplicarPull,
+  armarLotePush,
+  detalleErroresSync,
+  estadoCola,
+  guardarSync,
+  marcarResultadoPush,
+} from './repo'
 
 const T0 = new Date('2026-12-21T12:00:00.000Z')
 const T1 = new Date('2026-12-21T12:01:00.000Z')
@@ -67,6 +74,56 @@ describe('cola de envío', () => {
     })
     expect((await armarLotePush(db, new Date(T0.getTime() + 20_000))).cambios).toHaveLength(0)
     expect((await armarLotePush(db, new Date(T0.getTime() + 31_000))).cambios).toHaveLength(1)
+  })
+})
+
+describe('detalle de errores de sync', () => {
+  it('sin errores, listas vacías', async () => {
+    const { db } = await setupConAdmin()
+    expect(await detalleErroresSync(db)).toEqual({ push: [], pull: [] })
+  })
+
+  it('lista los envíos rechazados con su motivo e intentos', async () => {
+    const { db, actor } = await setupConAdmin()
+    await crearProducto(db, actor, PRODUCTO, T0)
+    const lote = await armarLotePush(db, T0)
+    const [primero, ...resto] = lote.cambios
+    if (!primero) throw new Error('lote vacío')
+    await marcarResultadoPush(
+      db,
+      lote,
+      {
+        aceptados: resto.map((c) => c.id),
+        rechazados: [{ id: primero.id, codigo: 'duplicado', motivo: 'Ya existe' }],
+      },
+      T0,
+    )
+    const { push, pull } = await detalleErroresSync(db)
+    expect(pull).toEqual([])
+    expect(push).toHaveLength(1)
+    expect(push[0]).toMatchObject({
+      tabla: primero.tabla,
+      intentos: 1,
+      ultimoError: 'duplicado: Ya existe',
+    })
+    expect(push[0]?.entidadId).toBeTruthy()
+    expect(push[0]?.proximoIntentoEn).not.toBeNull()
+  })
+
+  it('lee los errores del último pull desde sync_state', async () => {
+    const { db } = await setupConAdmin()
+    const errores = [
+      { tabla: 'productos', id: 'p-1', error: 'NOT NULL constraint failed' },
+      { tabla: 'categorias', id: 'c-1', error: 'boom' },
+    ]
+    await guardarSync(db, 'errores_pull', JSON.stringify(errores))
+    expect((await detalleErroresSync(db)).pull).toEqual(errores)
+  })
+
+  it('ignora un valor corrupto de errores_pull', async () => {
+    const { db } = await setupConAdmin()
+    await guardarSync(db, 'errores_pull', 'no es json')
+    expect((await detalleErroresSync(db)).pull).toEqual([])
   })
 })
 

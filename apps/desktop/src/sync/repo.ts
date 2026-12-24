@@ -11,10 +11,12 @@ import { numeroTicket, SIN_PIN } from '@kiosco/shared'
 import {
   and,
   asc,
+  desc,
   eq,
   getTableColumns,
   getTableName,
   inArray,
+  isNotNull,
   isNull,
   lte,
   max,
@@ -433,4 +435,64 @@ export async function estadoCola(db: Db): Promise<EstadoCola> {
              order by rowid desc limit 1)
       from outbox where enviado_en is null`)
   return { pendientes: r?.[0] ?? 0, conError: r?.[1] ?? 0, ultimoError: r?.[2] ?? null }
+}
+
+/** One upload the server keeps rejecting (outbox entry, not yet sent, with a last error). */
+export interface ErrorPush {
+  id: string
+  tabla: string
+  entidadId: string
+  intentos: number
+  proximoIntentoEn: string | null
+  ultimoError: string
+  createdAt: string
+}
+
+/** One row the last pull could not apply locally (from sync_state 'errores_pull'). */
+export interface ErrorPull {
+  tabla: string
+  id: string
+  error: string
+}
+
+export interface DetalleErroresSync {
+  push: ErrorPush[]
+  pull: ErrorPull[]
+}
+
+/**
+ * Detail behind the footer's "N con error": the uploads the server rejected (still in the
+ * outbox, retrying) and the rows the last pull could not apply. For the admin screen.
+ */
+export async function detalleErroresSync(db: Db): Promise<DetalleErroresSync> {
+  const push = await db
+    .select({
+      id: s.outbox.id,
+      tabla: s.outbox.tabla,
+      entidadId: s.outbox.entidadId,
+      intentos: s.outbox.intentos,
+      proximoIntentoEn: s.outbox.proximoIntentoEn,
+      ultimoError: s.outbox.ultimoError,
+      createdAt: s.outbox.createdAt,
+    })
+    .from(s.outbox)
+    .where(and(isNull(s.outbox.enviadoEn), isNotNull(s.outbox.ultimoError)))
+    .orderBy(desc(s.outbox.createdAt))
+    .all()
+
+  let pull: ErrorPull[] = []
+  const guardado = await leerSync(db, 'errores_pull')
+  if (guardado) {
+    try {
+      const parsed: unknown = JSON.parse(guardado)
+      if (Array.isArray(parsed)) pull = parsed as ErrorPull[]
+    } catch {
+      // A corrupt value just means no pull errors to show.
+    }
+  }
+
+  return {
+    push: push.map((p) => ({ ...p, ultimoError: p.ultimoError ?? '' })),
+    pull,
+  }
 }

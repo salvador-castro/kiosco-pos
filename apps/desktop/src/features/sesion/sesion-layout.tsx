@@ -2,6 +2,7 @@ import { APP_NAME, can, ROL_LABEL, type Permiso } from '@kiosco/shared'
 import { useQuery } from '@tanstack/react-query'
 import {
   Building2,
+  CloudAlert,
   FileText,
   ChartColumn,
   Lock,
@@ -47,6 +48,7 @@ const MENU: ItemMenu[] = [
   { to: '/reportes', label: 'Reportes', icono: ChartColumn, permiso: 'reportes.ver' },
   { to: '/usuarios', label: 'Usuarios', icono: Users, permiso: 'usuarios.gestionar' },
   { to: '/ajustes', label: 'Ajustes', icono: Settings, permiso: 'ajustes.impresora' },
+  { to: '/sync/errores', label: 'Sincronización', icono: CloudAlert, permiso: 'sistema.sync' },
 ]
 
 /** Logged-in shell: header, side menu, Ctrl+L / inactivity lock and the authorization dialog. */
