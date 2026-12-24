@@ -17,6 +17,7 @@ export interface Me {
 const SECCIONES = [
   { ruta: '/', nombre: 'Sedes y cajas' },
   { ruta: '/productos', nombre: 'Productos' },
+  { ruta: '/stock', nombre: 'Stock' },
   { ruta: '/compras', nombre: 'Compras y envíos' },
   { ruta: '/facturacion', nombre: 'Facturación' },
   { ruta: '/reportes', nombre: 'Reportes' },
