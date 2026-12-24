@@ -2,7 +2,12 @@ name: Desktop (.exe)
 
 # Builds the Windows NSIS installer.
 #  - Manual run / push to main touching the desktop app: uploads the .exe as a workflow artifact.
-#  - Tag v*: also creates a draft GitHub Release with the installer attached.
+#  - Tag v*: also creates a draft GitHub Release with the installer attached. Publishing that
+#    release is what offers the update to the cajas (through the own server, see
+#    apps/web/lib/server/actualizaciones.ts).
+#  - Auto-update needs the signing key: secret TAURI_SIGNING_PRIVATE_KEY (+ _PASSWORD) and
+#    variable KIOSCO_UPDATER_PUBKEY (README, "Actualización automática"). Without them the
+#    build still works, but the app doesn't update itself.
 on:
   workflow_dispatch:
   push:
@@ -21,6 +26,8 @@ concurrency:
 jobs:
   build-windows:
     runs-on: windows-latest
+    env:
+      HAY_FIRMA: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
     permissions:
       contents: write
     steps:
@@ -42,10 +49,15 @@ jobs:
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # Built into the binary (option_env!): the caja checks the installer with it.
+          KIOSCO_UPDATER_PUBKEY: ${{ vars.KIOSCO_UPDATER_PUBKEY }}
         with:
           projectPath: apps/desktop
           tauriScript: pnpm tauri
-          args: --bundles nsis
+          args: ${{ env.HAY_FIRMA == 'true' && '--bundles nsis --config src-tauri/tauri.updater.conf.json' || '--bundles nsis' }}
+          includeUpdaterJson: ${{ env.HAY_FIRMA == 'true' }}
           uploadWorkflowArtifacts: true
           # Empty unless the run was triggered by a tag → no release on branch pushes.
           tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}

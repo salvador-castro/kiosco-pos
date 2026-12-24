@@ -50,4 +50,9 @@ export const servidor = {
   /** With the device token (keyring, in Rust). */
   syncPush: (cambios: CambioPush[]) => llamar<ResultadoPush>('sync_push', { cambios }),
   syncPull: (cursor: string | null) => llamar<RespuestaPull>('sync_pull', { cursor }),
+  /** Auto-update (src-tauri/src/actualizacion.rs): only builds made by CI can do it. */
+  actualizacionHabilitada: () => llamar<boolean>('actualizacion_habilitada'),
+  actualizacionBuscar: () =>
+    llamar<{ version: string; notas: string | null } | null>('actualizacion_buscar'),
+  actualizacionInstalar: () => llamar<null>('actualizacion_instalar'),
 }

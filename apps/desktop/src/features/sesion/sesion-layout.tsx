@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button'
 import { db } from '@/db/client'
 import { CONFIG_DEFAULTS, leerConfig } from '@/db/repos/config'
 import { AutorizacionEncargadoDialog } from '@/features/autorizacion/autorizacion'
+import { AvisoActualizacion } from '@/features/sync/aviso-actualizacion'
 import { useAutobloqueo } from '@/hooks/use-autobloqueo'
 import { VistaPreviaDialog } from '@/impresion/vista-previa'
 import { cn } from '@/lib/utils'
@@ -64,6 +65,7 @@ export function SesionLayout() {
           </span>
         </div>
         <div className="flex items-center gap-3">
+          <AvisoActualizacion />
           <span className="text-sm">
             {perfil.nombre} <span className="text-muted-foreground">· {ROL_LABEL[perfil.rol]}</span>
           </span>

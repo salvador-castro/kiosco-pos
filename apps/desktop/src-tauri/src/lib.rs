@@ -1,3 +1,4 @@
+mod actualizacion;
 mod db;
 mod impresora;
 mod pin;
@@ -43,6 +44,7 @@ fn init_db(app: &tauri::AppHandle) -> Result<(Db, migrations::MigrationReport), 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let state = init_db(app.handle());
             if let Err(e) = &state {
@@ -74,7 +76,10 @@ pub fn run() {
             servidor::servidor_cerrar_sesion,
             servidor::dispositivo_estado,
             servidor::sync_push,
-            servidor::sync_pull
+            servidor::sync_pull,
+            actualizacion::actualizacion_habilitada,
+            actualizacion::actualizacion_buscar,
+            actualizacion::actualizacion_instalar
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar la aplicación");

@@ -160,8 +160,27 @@ pnpm build:exe
 
 ### Publicar una versión
 
-1. Subí la versión en `apps/desktop/package.json`, `apps/desktop/src-tauri/tauri.conf.json` y `apps/desktop/src-tauri/Cargo.toml`.
-2. Commit y tag: `git tag v0.2.0 && git push --tags`.
-3. La CI crea un **Release en borrador** con el `.exe` adjunto. Revisalo y publicalo.
+1. `pnpm version:desktop X.Y.Z` (sincroniza `package.json`, `tauri.conf.json`, `Cargo.toml` y `Cargo.lock`) y commit.
+2. Tag: `git tag vX.Y.Z && git push --tags`.
+3. La CI crea un **Release en borrador** con el `.exe` (y, con la firma configurada, `latest.json` y la firma). Revisalo y **publicalo**: recién ahí las cajas ven la actualización.
 
-> El auto-update (`tauri-plugin-updater`) y la firma de código se agregan en la Fase 4. Mientras tanto, Windows SmartScreen va a advertir que el instalador no está firmado.
+### Actualización automática
+
+Las cajas preguntan cada 30 minutos a **nuestro servidor** (`/api/caja/actualizacion`, con el token de la caja) si hay una versión publicada más nueva. Como el repo es privado, el servidor lee el último Release publicado de GitHub con su propio token y le pasa el instalador a la caja. La caja verifica la firma con la clave pública que lleva adentro: ni el servidor ni GitHub pueden colarle un instalador que no firmó la CI. En la caja aparece **"Actualizar a X.Y.Z"** arriba; instala solo con el turno de esa caja cerrado y se reinicia sola (las ventas y la cola quedan guardadas).
+
+Configuración, una sola vez:
+
+1. **Clave de firma** (en tu máquina, no en el repo):
+   ```bash
+   pnpm --filter @kiosco/desktop tauri signer generate -w ~/.tauri/kiosco-pos.key
+   ```
+   Elegí una contraseña. Guardá **la clave privada y la contraseña** en tu gestor de contraseñas: si se pierden, las cajas no aceptan más actualizaciones y hay que reinstalar a mano en cada PC.
+2. **GitHub → Settings → Secrets and variables → Actions:**
+   - Secrets: `TAURI_SIGNING_PRIVATE_KEY` (el contenido de `~/.tauri/kiosco-pos.key`) y `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+   - Variables: `KIOSCO_UPDATER_PUBKEY` (el contenido de `~/.tauri/kiosco-pos.key.pub`).
+3. **VPS:** un token de GitHub _fine-grained_ solo para este repo, con permiso **Contents: Read-only**, en `apps/web/.env.local` como `ACTUALIZACIONES_GITHUB_TOKEN=…`; después `pm2 reload kiosco-web`.
+4. **La primera versión con la clave se instala a mano** en cada PC (las anteriores no la tienen). Desde ahí, se actualizan solas.
+
+Sin la clave (builds locales, `pnpm dev:desktop` o la CI sin los secrets) la app funciona igual pero no se actualiza sola.
+
+> **Firma de código (pendiente):** Windows SmartScreen advierte que el instalador no está firmado ("Descargar archivo no seguro" en Chrome, "Más información → Ejecutar de todas formas"). Es independiente de la firma de actualizaciones: hace falta un certificado de firma de código (por ejemplo, Azure Trusted Signing o un certificado OV). Con la actualización automática solo se ve la primera vez que se instala a mano.

@@ -27,7 +27,7 @@ pub struct ErrorServidor {
 }
 
 impl ErrorServidor {
-    fn local(code: &str, message: impl Into<String>) -> Self {
+    pub(crate) fn local(code: &str, message: impl Into<String>) -> Self {
         Self {
             status: 0,
             code: code.into(),
@@ -36,11 +36,11 @@ impl ErrorServidor {
     }
 }
 
-type Resultado<T> = Result<T, ErrorServidor>;
+pub(crate) type Resultado<T> = Result<T, ErrorServidor>;
 
 pub struct Servidor {
     http: reqwest::Client,
-    base: String,
+    pub(crate) base: String,
     /// Admin session (Bearer) while linking the PC.
     sesion: Mutex<Option<String>>,
     /// Device token, read once from the keyring (each read may hit the OS store).
@@ -154,7 +154,7 @@ impl Servidor {
         })
     }
 
-    fn token_caja(&self) -> Resultado<String> {
+    pub(crate) fn token_caja(&self) -> Resultado<String> {
         let mut cache = self.dispositivo.lock().unwrap();
         if cache.is_none() {
             *cache = token_dispositivo();
@@ -201,9 +201,9 @@ impl Servidor {
     }
 }
 
-type Estado<'a> = tauri::State<'a, Result<Servidor, String>>;
+pub(crate) type Estado<'a> = tauri::State<'a, Result<Servidor, String>>;
 
-fn servidor<'a>(s: &'a Estado<'_>) -> Resultado<&'a Servidor> {
+pub(crate) fn servidor<'a>(s: &'a Estado<'_>) -> Resultado<&'a Servidor> {
     s.inner()
         .as_ref()
         .map_err(|e| ErrorServidor::local("config", e.clone()))
