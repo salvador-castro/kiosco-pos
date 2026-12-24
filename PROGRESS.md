@@ -133,6 +133,15 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 **Anular venta en la caja (0.8.2, 24/12):** en la caja, Facturas → 'Anular' en una venta del turno abierto (sin vale). Pide motivo y PIN de encargado. Marca la venta `anulada`, devuelve el stock y audita (`venta_anulada`). El efectivo de esa venta deja de contar en el turno solo, así que se devuelve de la caja; tarjeta y transferencia, por fuera. Si la venta estaba facturada, al anular se pide la nota de crédito al servidor y se imprime (si hay conexión; si no, queda en la cola del servidor). Solo ventas del turno abierto de esa caja (decisión por defecto; las de días anteriores quedan para una acción futura del panel). Migraciones: servidor ` 0017_venta_anulada`, caja ` 0011_venta_anulada`. Cierra la pregunta 4.
 
+**Checklist para probar la 0.8.2 en la app real (caja):**
+
+- [ ] **Antes de empezar:** instalar el `.exe` 0.8.2 (o `pnpm dev:desktop`). Si es una PC con datos reales, copiar la base antes (`%APPDATA%\ar.kiosco.pos` en Windows; ver "Base local" en CLAUDE.md) y restaurarla al terminar.
+- [ ] **Vender y anular (sin factura):** hacer una venta en efectivo en el turno abierto. En Facturas → "Anular", poner motivo y PIN de encargado. Verificar: la venta queda marcada **anulada**, el stock de esos productos **vuelve** (Stock o historial del producto), y el efectivo de esa venta **deja de contar** en el turno (Reportes → turno abierto).
+- [ ] **Permiso:** con un **cajero** no tiene que aparecer "Anular" (o pedir autorización de encargado); con **encargado/dueño/admin**, sí.
+- [ ] **Anular una venta facturada (requiere ARCA configurado):** vender en una sede que factura, anular, y verificar que se emite e imprime la **nota de crédito** (o queda en la cola del servidor si no hay conexión y baja sola al reconectar).
+- [ ] **Solo turno abierto:** una venta de un turno ya cerrado **no** se puede anular desde la caja.
+- [ ] **Sincronización:** con otra caja o el panel, confirmar que la anulación y el ajuste de stock se ven del otro lado. Si algo no sube, abrir **Sincronización** (menú, rol admin) y revisar el detalle del error.
+
 **Hecho sin el usuario (noche del 24/12):** facturación en el servidor y en la caja (0.8.0), estado de las cajas (0.8.1), y en el panel: reportes, edición de productos y precios masivos, usuarios, stock por sede con faltantes, productos a revisar, exportación a CSV y encabezados de seguridad. Todo con tests y la CI en verde. **Lo que queda necesita respuestas (preguntas 1 a 9) o acciones del usuario (pasos de abajo).**
 
 **CRUD completo del administrador online (24/12, noche; todo web, con tests y build en verde):**
