@@ -7,6 +7,7 @@ import {
   comercios,
   envios,
   historialPrecios,
+  movimientosStock,
   perfiles,
   productos,
   proveedores,
@@ -16,6 +17,7 @@ import type { DbLike } from '../db/tipo'
 import { procesarPull } from '../sync/pull'
 import { procesarPush } from '../sync/push'
 import {
+  anularCompra,
   anularEnvio,
   crearEnvioManual,
   listarCompras,
@@ -214,6 +216,32 @@ describe('compras y envíos', () => {
     await expect(anularEnvio(db, actor, envioCam)).rejects.toMatchObject({ status: 409 })
     const r = await push(cajaMed, ...recepcion(cajaMed, m.id, []))
     expect(r.rechazados[0]).toMatchObject({ codigo: 'invalido', motivo: 'El envío fue anulado' })
+  })
+
+  it('anular la compra revierte el stock recibido y cancela los envíos pendientes', async () => {
+    const [compra] = await listarCompras(db, actor.comercioId)
+    expect(compra!.anulada).toBe(false)
+    await anularCompra(db, actor, compra!.id)
+
+    const envs = await db.select().from(envios).where(eq(envios.compraId, compra!.id))
+    expect(envs.find((e) => e.sedeId === med)!.estado).toBe('anulado')
+    expect(envs.find((e) => e.sedeId === cam)!.estado).toBe('recibido')
+
+    // Reversal: negative ajuste for exactly what entered Campus (alfajor 27_000, coca 10_000).
+    const ajustes = (await db.select().from(movimientosStock)).filter(
+      (m) => m.tipo === 'ajuste' && m.compraId === compra!.id,
+    )
+    expect(ajustes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ productoId: alfajor, sedeId: cam, cantidad: -27_000 }),
+        expect.objectContaining({ productoId: coca, sedeId: cam, cantidad: -10_000 }),
+      ]),
+    )
+    expect(ajustes).toHaveLength(2)
+
+    const [after] = await listarCompras(db, actor.comercioId)
+    expect(after!.anulada).toBe(true)
+    await expect(anularCompra(db, actor, compra!.id)).rejects.toMatchObject({ status: 409 })
   })
 
   it('rechaza productos o sedes de otro comercio', async () => {

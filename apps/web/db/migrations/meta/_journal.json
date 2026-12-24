@@ -134,6 +134,20 @@
       "when": 1798114261904,
       "tag": "0018_crud_sedes_cajas",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798115216302,
+      "tag": "0019_anular_compra",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798115223294,
+      "tag": "0020_compras_anuladas_append_only",
+      "breakpoints": true
     }
   ]
 }

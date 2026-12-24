@@ -16,6 +16,7 @@ import { ApiError } from '../auth'
 import {
   compraItems,
   compras,
+  comprasAnuladas,
   envioItems,
   envios,
   eventosPanel,
@@ -395,6 +396,98 @@ export async function listarEnvios(db: DbLike, comercioId: string): Promise<Envi
   }))
 }
 
+/**
+ * Voids a purchase: pending envíos are cancelled, and for each already-received envío a
+ * negative `ajuste` movement reverses exactly what entered the sede (so the cajas see the
+ * stock come back down on their next pull). The product cost is left as the purchase set it.
+ */
+export async function anularCompra(
+  db: DbLike,
+  actor: Actor,
+  compraId: string,
+  ahora = new Date(),
+): Promise<void> {
+  const [compra] = await db
+    .select({ id: compras.id, numero: compras.numeroComprobante })
+    .from(compras)
+    .where(and(eq(compras.id, compraId), eq(compras.comercioId, actor.comercioId)))
+  if (!compra) throw new ApiError(404, 'compra_inexistente', 'La compra no existe')
+  const [yaAnulada] = await db
+    .select({ id: comprasAnuladas.id })
+    .from(comprasAnuladas)
+    .where(
+      and(eq(comprasAnuladas.comercioId, actor.comercioId), eq(comprasAnuladas.compraId, compraId)),
+    )
+  if (yaAnulada) throw new ApiError(409, 'compra_anulada', 'La compra ya está anulada')
+
+  const envs = await db
+    .select({ id: envios.id, sedeId: envios.sedeId, estado: envios.estado })
+    .from(envios)
+    .where(and(eq(envios.comercioId, actor.comercioId), eq(envios.compraId, compraId)))
+
+  const motivo = `Anulación de compra${compra.numero ? ` ${compra.numero}` : ''}`
+
+  await db.transaction(async (tx) => {
+    for (const env of envs) {
+      if (env.estado === 'anulado') continue
+      if (env.estado === 'pendiente') {
+        // Never received, so no stock to reverse: just stop it reaching the caja.
+        await tx.update(envios).set({ estado: 'anulado' }).where(eq(envios.id, env.id))
+        continue
+      }
+      // Received: subtract what actually entered (reception quantities, not what was sent).
+      const [recep] = await tx
+        .select({ id: recepciones.id })
+        .from(recepciones)
+        .where(and(eq(recepciones.comercioId, actor.comercioId), eq(recepciones.envioId, env.id)))
+      if (!recep) continue
+      const recibidos = await tx
+        .select({
+          productoId: movimientosStock.productoId,
+          total: sql<number>`sum(${movimientosStock.cantidad})::int`,
+        })
+        .from(movimientosStock)
+        .where(
+          and(
+            eq(movimientosStock.comercioId, actor.comercioId),
+            eq(movimientosStock.recepcionId, recep.id),
+            eq(movimientosStock.tipo, 'recepcion'),
+          ),
+        )
+        .groupBy(movimientosStock.productoId)
+      for (const r of recibidos) {
+        if (!r.total || r.total <= 0) continue
+        await tx.insert(movimientosStock).values({
+          id: newId(),
+          comercioId: actor.comercioId,
+          productoId: r.productoId,
+          sedeId: env.sedeId,
+          tipo: 'ajuste',
+          cantidad: -r.total,
+          motivo,
+          compraId,
+          perfilId: actor.perfilId,
+          createdAt: ahora,
+        })
+      }
+    }
+    await tx.insert(comprasAnuladas).values({
+      id: newId(),
+      comercioId: actor.comercioId,
+      compraId,
+      perfilId: actor.perfilId,
+      motivo,
+      createdAt: ahora,
+    })
+    await tx.insert(eventosPanel).values({
+      tipo: 'compra_anulada',
+      comercioId: actor.comercioId,
+      perfilId: actor.perfilId,
+      detalle: { compraId, envios: envs.length },
+    })
+  })
+}
+
 export interface CompraPanel {
   id: string
   fecha: string
@@ -402,6 +495,7 @@ export interface CompraPanel {
   numeroComprobante: string | null
   total: number
   items: number
+  anulada: boolean
 }
 
 export async function listarCompras(db: DbLike, comercioId: string): Promise<CompraPanel[]> {
@@ -413,6 +507,7 @@ export async function listarCompras(db: DbLike, comercioId: string): Promise<Com
       numeroComprobante: compras.numeroComprobante,
       total: compras.total,
       items: sql<number>`(select count(*)::int from compra_items ci where ci.compra_id = "compras"."id")`,
+      anulada: sql<boolean>`exists (select 1 from compras_anuladas ca where ca.compra_id = "compras"."id")`,
     })
     .from(compras)
     .leftJoin(

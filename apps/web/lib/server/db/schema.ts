@@ -79,6 +79,7 @@ export const TIPOS_EVENTO_PANEL = [
   'caja_pc_reemplazada',
   'productos_importados',
   'compra_registrada',
+  'compra_anulada',
   'envio_creado',
   'envio_anulado',
   'arca_certificado_cargado',
@@ -686,6 +687,29 @@ export const compras = pgTable(
     fkComercio('compras_proveedor_fk', t, t.proveedorId, proveedores),
     fkComercio('compras_perfil_fk', t, t.perfilId, perfiles),
     index('compras_comercio_fecha_idx').on(t.comercioId, t.fecha.desc()),
+  ],
+)
+
+/**
+ * Append-only record that a purchase was voided from the panel (compras is append-only, so
+ * the void can't live as a column on it). The stock impact is reversed with `ajuste`
+ * movements at the same time; the product cost is left as the purchase set it.
+ */
+export const comprasAnuladas = pgTable(
+  'compras_anuladas',
+  {
+    id: uuid('id').primaryKey(),
+    comercioId: comercioId(),
+    compraId: uuid('compra_id').notNull(),
+    perfilId: uuid('perfil_id').notNull(),
+    motivo: text('motivo'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    claveComercio('compras_anuladas', t),
+    fkComercio('compras_anuladas_compra_fk', t, t.compraId, compras),
+    fkComercio('compras_anuladas_perfil_fk', t, t.perfilId, perfiles),
+    uniqueIndex('compras_anuladas_compra_key').on(t.comercioId, t.compraId),
   ],
 )
 

@@ -49,6 +49,7 @@ interface Compra {
   numeroComprobante: string | null
   total: number
   items: number
+  anulada: boolean
 }
 
 const hoy = () => {
@@ -92,6 +93,22 @@ export default function ComprasPage() {
     void cargar()
   }, [me, cargar])
 
+  async function anular(c: Compra) {
+    if (
+      !window.confirm(
+        `¿Anular la compra ${c.numeroComprobante ?? `del ${c.fecha.split('-').reverse().join('/')}`}?\n\nSe cancelan los envíos pendientes y se descuenta de cada sede el stock que ya se había recibido. No se puede deshacer.`,
+      )
+    ) {
+      return
+    }
+    try {
+      await api(`/api/compras/${c.id}/anular`, { method: 'POST' })
+      await cargar()
+    } catch (e) {
+      setErrorLista(mensajeDeError(e))
+    }
+  }
+
   if (error) return <p className="p-6 text-destructive">{error}</p>
   if (!me) return <p className="p-6 text-muted-foreground">Cargando…</p>
   if (!me.permisos.includes('compras.gestionar')) {
@@ -132,16 +149,36 @@ export default function ComprasPage() {
                   <th className="p-2 font-medium">Comprobante</th>
                   <th className="p-2 text-right font-medium">Productos</th>
                   <th className="p-2 text-right font-medium">Total</th>
+                  <th className="p-2" />
                 </tr>
               </thead>
               <tbody>
                 {compras.map((c) => (
-                  <tr key={c.id} className="border-t">
+                  <tr key={c.id} className={`border-t ${c.anulada ? 'text-muted-foreground' : ''}`}>
                     <td className="p-2">{c.fecha.split('-').reverse().join('/')}</td>
                     <td className="p-2">{c.proveedor ?? '—'}</td>
-                    <td className="p-2">{c.numeroComprobante ?? '—'}</td>
+                    <td className="p-2">
+                      {c.numeroComprobante ?? '—'}
+                      {c.anulada && (
+                        <Badge variant="outline" className="ml-2">
+                          anulada
+                        </Badge>
+                      )}
+                    </td>
                     <td className="p-2 text-right tabular-nums">{c.items}</td>
                     <td className="p-2 text-right tabular-nums">{formatARS(c.total)}</td>
+                    <td className="p-2 text-right">
+                      {!c.anulada && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-destructive"
+                          onClick={() => void anular(c)}
+                        >
+                          Anular
+                        </Button>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
