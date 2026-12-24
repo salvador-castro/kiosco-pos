@@ -5,6 +5,7 @@ import { Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { ActualizarPrecios } from '@/components/panel/actualizar-precios'
 import { EditarProducto } from '@/components/panel/editar-producto'
+import { GestionTaxonomia } from '@/components/panel/gestion-taxonomia'
 import { useMe } from '@/components/panel/encabezado'
 import { Shell } from '@/components/panel/shell'
 import { Badge } from '@/components/ui/badge'
@@ -58,6 +59,7 @@ export default function ProductosPage() {
 
   const [pendientes, setPendientes] = useState(false)
   const [creando, setCreando] = useState(false)
+  const [gestionando, setGestionando] = useState(false)
   const [pagina, setPagina] = useState(0)
   const [total, setTotal] = useState(0)
   const [porPagina, setPorPagina] = useState(50)
@@ -95,6 +97,21 @@ export default function ProductosPage() {
     <Shell me={me} titulo="Productos">
       {importa && <Importar alTerminar={() => void cargar(busqueda, pendientes)} />}
       {masiva && <ActualizarPrecios alTerminar={() => void cargar(busqueda, pendientes)} />}
+      {importa && gestionando && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Categorías y proveedores</CardTitle>
+            <CardDescription>
+              Renombrá o eliminá los rubros y proveedores del catálogo. Al eliminar uno, los
+              productos que lo usaban quedan sin asignar.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-6 sm:grid-cols-2">
+            <GestionTaxonomia titulo="Categorías" base="categorias" clave="categorias" />
+            <GestionTaxonomia titulo="Proveedores" base="proveedores" clave="proveedores" />
+          </CardContent>
+        </Card>
+      )}
       {importa && creando && (
         <NuevoProducto
           onCerrar={() => setCreando(false)}
@@ -125,6 +142,11 @@ export default function ProductosPage() {
               <Button size="sm" onClick={() => setCreando((v) => !v)}>
                 <Plus className="size-4" />
                 Nuevo producto
+              </Button>
+            )}
+            {importa && (
+              <Button size="sm" variant="outline" onClick={() => setGestionando((v) => !v)}>
+                Categorías y proveedores
               </Button>
             )}
             <button

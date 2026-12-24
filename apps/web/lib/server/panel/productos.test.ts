@@ -22,6 +22,7 @@ import {
   listarProductosPanel,
 } from './productos'
 import { crearProducto } from './producto'
+import { crearTaxonomia, eliminarTaxonomia, renombrarTaxonomia } from './taxonomia'
 
 let db: DbLike
 let actor: { comercioId: string; perfilId: string }
@@ -206,5 +207,49 @@ describe('crear un producto a mano', () => {
     ).rejects.toMatchObject({ status: 409 })
     // Another comercio can reuse the same name and code.
     await expect(crearProducto(db, otro, nuevo)).resolves.toMatchObject({ id: expect.any(String) })
+  })
+})
+
+describe('categorías y proveedores (taxonomía)', () => {
+  it('crea, renombra, rechaza duplicados y elimina desvinculando productos', async () => {
+    const { id } = await crearTaxonomia(db, 'categoria', actor, 'Golosinas')
+    await expect(crearTaxonomia(db, 'categoria', actor, 'golosinas')).rejects.toMatchObject({
+      status: 409,
+    })
+    await renombrarTaxonomia(db, 'categoria', actor, id, 'Golosinas y chicles')
+    expect((await db.select().from(categorias).where(eq(categorias.id, id)))[0]!.nombre).toBe(
+      'Golosinas y chicles',
+    )
+
+    const prod = await crearProducto(db, actor, {
+      nombre: 'Chicle menta',
+      codigos: [],
+      unidadVenta: 'unidad',
+      categoriaId: id,
+      proveedorId: null,
+      costo: 10_000,
+      margenBps: null,
+      precioVenta: 20_000,
+      alicuotaIvaBps: 2100,
+      stockMinimo: 0,
+      controlaStock: true,
+      activo: true,
+      sedes: [],
+    })
+    await eliminarTaxonomia(db, 'categoria', actor, id)
+    // The category is gone and the product no longer points at it.
+    expect(
+      (await db.select().from(categorias).where(eq(categorias.id, id)))[0]!.deletedAt,
+    ).not.toBeNull()
+    expect(
+      (await db.select().from(productos).where(eq(productos.id, prod.id)))[0]!.categoriaId,
+    ).toBeNull()
+  })
+
+  it('no toca taxonomía de otro comercio', async () => {
+    const { id } = await crearTaxonomia(db, 'proveedor', actor, 'Distribuidora X')
+    await expect(renombrarTaxonomia(db, 'proveedor', otro, id, 'Y')).rejects.toMatchObject({
+      status: 404,
+    })
   })
 })
