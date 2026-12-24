@@ -16,7 +16,9 @@ import {
   type ResultadoPush,
   type UltimosNumeros,
   aplicarUltimosNumeros,
+  estadoCola,
 } from './repo'
+import type { EstadoColaReporte } from '../lib/servidor'
 
 export interface RespuestaPull {
   cambios: CambiosPull
@@ -28,7 +30,8 @@ export interface RespuestaPull {
 
 export interface TransporteSync {
   push(cambios: CambioPush[]): Promise<ResultadoPush>
-  pull(cursor: string | null): Promise<RespuestaPull>
+  /** `cola`: the queue state, sent with the first page (the panel shows it). */
+  pull(cursor: string | null, cola?: EstadoColaReporte): Promise<RespuestaPull>
 }
 
 export interface ResumenSync {
@@ -36,6 +39,25 @@ export interface ResumenSync {
   rechazados: number
   recibidos: number
   erroresPull: ResultadoAplicar['errores']
+}
+
+/** What's still waiting here, and the previous round's download errors. */
+async function reporteCola(db: Db): Promise<EstadoColaReporte> {
+  const c = await estadoCola(db)
+  let errores: ResultadoAplicar['errores'] = []
+  try {
+    errores = JSON.parse((await leerSync(db, 'errores_pull')) ?? '[]') as typeof errores
+  } catch {
+    // unreadable: report none
+  }
+  const e = errores[0]
+  return {
+    pendientes: c.pendientes,
+    conError: c.conError,
+    ultimoError: c.ultimoError,
+    erroresPull: errores.length,
+    ultimoErrorPull: e ? `${e.tabla}: ${e.error}` : null,
+  }
 }
 
 /** Batches / pages per round, so one round never runs forever. */
@@ -101,8 +123,9 @@ async function sincronizarAhora(
 
   let cursor = await leerSync(db, 'pull_cursor')
   let ultimos: UltimosNumeros | undefined
+  const cola = await reporteCola(db)
   for (let i = 0; i < MAX_PAGINAS; i++) {
-    const page = await transporte.pull(cursor)
+    const page = await transporte.pull(cursor, i === 0 ? cola : undefined)
     const ap = await aplicarPull(db, page.cambios)
     r.recibidos += ap.aplicadas
     r.erroresPull.push(...ap.errores)

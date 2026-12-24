@@ -1070,6 +1070,14 @@ export const sesiones = pgTable(
   ],
 )
 
+export interface EstadoColaCaja {
+  pendientes: number
+  conError: number
+  ultimoError: string | null
+  erroresPull: number
+  ultimoErrorPull: string | null
+}
+
 /** A PC linked to a caja ("Vincular esta PC"). Only the SHA-256 of its token is stored. */
 export const dispositivosCaja = pgTable(
   'dispositivos_caja',
@@ -1086,6 +1094,12 @@ export const dispositivosCaja = pgTable(
     vinculadoPor: uuid('vinculado_por').references(() => perfiles.id, { onDelete: 'set null' }),
     creadoEn: ts('creado_en').notNull().defaultNow(),
     ultimoUsoEn: ts('ultimo_uso_en'),
+    /**
+     * What the caja reports with each pull (null: an app older than 0.8.1): changes not
+     * uploaded yet, how many the server rejected (with the latest reason) and how many
+     * downloaded rows it couldn't apply.
+     */
+    estadoCola: jsonb('estado_cola').$type<EstadoColaCaja>(),
     revocadoEn: ts('revocado_en'),
     revocadoPor: uuid('revocado_por').references(() => perfiles.id, { onDelete: 'set null' }),
   },

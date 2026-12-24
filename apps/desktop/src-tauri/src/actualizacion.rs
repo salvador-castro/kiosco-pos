@@ -24,9 +24,12 @@ fn error(e: impl std::fmt::Display) -> ErrorServidor {
 }
 
 fn updater(app: &AppHandle, estado: &Estado<'_>) -> Resultado<Updater> {
-    let pubkey = PUBKEY.map(str::trim).filter(|k| !k.is_empty()).ok_or_else(|| {
-        ErrorServidor::local("sin_actualizador", "Esta versión no se actualiza sola")
-    })?;
+    let pubkey = PUBKEY
+        .map(str::trim)
+        .filter(|k| !k.is_empty())
+        .ok_or_else(|| {
+            ErrorServidor::local("sin_actualizador", "Esta versión no se actualiza sola")
+        })?;
     let s = servidor(estado)?;
     let token = s.token_caja()?;
     let url = format!(
@@ -72,7 +75,10 @@ pub async fn actualizacion_buscar(
 pub async fn actualizacion_instalar(app: AppHandle, estado: Estado<'_>) -> Resultado<()> {
     let u = updater(&app, &estado)?;
     let Some(update) = u.check().await.map_err(error)? else {
-        return Err(ErrorServidor::local("sin_actualizacion", "Ya tenés la última versión"));
+        return Err(ErrorServidor::local(
+            "sin_actualizacion",
+            "Ya tenés la última versión",
+        ));
     };
     update
         .download_and_install(|_, _| {}, || {})

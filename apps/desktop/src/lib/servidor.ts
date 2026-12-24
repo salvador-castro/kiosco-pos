@@ -30,6 +30,15 @@ async function llamar<T>(comando: string, args?: Record<string, unknown>): Promi
   }
 }
 
+/** Queue state sent with the first pull page (shown in the panel). */
+export interface EstadoColaReporte {
+  pendientes: number
+  conError: number
+  ultimoError: string | null
+  erroresPull: number
+  ultimoErrorPull: string | null
+}
+
 export interface SedeServidor {
   id: string
   nombre: string
@@ -49,7 +58,8 @@ export const servidor = {
   cerrarSesion: () => llamar<null>('servidor_cerrar_sesion'),
   /** With the device token (keyring, in Rust). */
   syncPush: (cambios: CambioPush[]) => llamar<ResultadoPush>('sync_push', { cambios }),
-  syncPull: (cursor: string | null) => llamar<RespuestaPull>('sync_pull', { cursor }),
+  syncPull: (cursor: string | null, cola?: EstadoColaReporte) =>
+    llamar<RespuestaPull>('sync_pull', { cursor, cola: cola ?? null }),
   /** Invoice (or credit note) of a pushed sale, requested to ARCA by the server now. */
   arcaFacturar: (ventaId: string) =>
     llamar<{ comprobantes: Record<string, unknown>[] }>('arca_facturar', { ventaId }),

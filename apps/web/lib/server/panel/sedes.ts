@@ -5,7 +5,7 @@
 import type { SedeDatos } from '@kiosco/shared'
 import { and, asc, eq, isNull } from 'drizzle-orm'
 import { ApiError } from '../auth'
-import { cajas, dispositivosCaja, eventosPanel, sedes } from '../db/schema'
+import { cajas, dispositivosCaja, eventosPanel, sedes, type EstadoColaCaja } from '../db/schema'
 import { errorPg } from '../db/errores'
 import type { DbLike } from '../db/tipo'
 
@@ -32,6 +32,8 @@ export interface SedeConCajas {
     /** Last contact of its PC (push/pull), ISO; null if it never synced. */
     ultimaSync: string | null
     versionApp: string | null
+    /** Queue state the caja reported in its last pull (null: unlinked or older app). */
+    estadoCola: EstadoColaCaja | null
   }[]
 }
 
@@ -72,6 +74,7 @@ export async function listarSedes(db: DbLike, comercioId: string): Promise<SedeC
       numero: cajas.numero,
       dispositivo: dispositivosCaja.id,
       ultimoUso: dispositivosCaja.ultimoUsoEn,
+      estadoCola: dispositivosCaja.estadoCola,
       versionApp: cajas.versionApp,
     })
     .from(cajas)
@@ -85,13 +88,14 @@ export async function listarSedes(db: DbLike, comercioId: string): Promise<SedeC
     ...s,
     cajas: filasCajas
       .filter((c) => c.sedeId === s.id)
-      .map(({ id, nombre, numero, dispositivo, ultimoUso, versionApp }) => ({
+      .map(({ id, nombre, numero, dispositivo, ultimoUso, versionApp, estadoCola }) => ({
         id,
         nombre,
         numero,
         pcVinculada: dispositivo !== null,
         ultimaSync: ultimoUso?.toISOString() ?? null,
         versionApp,
+        estadoCola: dispositivo === null ? null : estadoCola,
       })),
   }))
 }

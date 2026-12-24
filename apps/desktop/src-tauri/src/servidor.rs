@@ -367,15 +367,55 @@ pub async fn sync_push(estado: Estado<'_>, cambios: Value) -> Resultado<Value> {
     .await
 }
 
+/// The caja's queue state, reported with the first pull page (the panel shows it).
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EstadoCola {
+    pendientes: u64,
+    con_error: u64,
+    ultimo_error: Option<String>,
+    errores_pull: u64,
+    ultimo_error_pull: Option<String>,
+}
+
+/// Query string of the pull: cursor and, when given, the queue state.
+fn query_pull(cursor: Option<&str>, cola: Option<&EstadoCola>) -> String {
+    let mut q: Vec<String> = Vec::new();
+    if let Some(c) = cursor {
+        q.push(format!("cursor={}", codificar_query(c)));
+    }
+    if let Some(e) = cola {
+        q.push("cola=1".into());
+        q.push(format!("pendientes={}", e.pendientes));
+        q.push(format!("con_error={}", e.con_error));
+        q.push(format!("errores_pull={}", e.errores_pull));
+        for (clave, v) in [
+            ("ultimo_error", &e.ultimo_error),
+            ("ultimo_error_pull", &e.ultimo_error_pull),
+        ] {
+            if let Some(v) = v {
+                let corto: String = v.chars().take(300).collect();
+                q.push(format!("{clave}={}", codificar_query(&corto)));
+            }
+        }
+    }
+    if q.is_empty() {
+        "/api/sync/pull".into()
+    } else {
+        format!("/api/sync/pull?{}", q.join("&"))
+    }
+}
+
 /// Changes since `cursor` (none: everything): `{ cambios, cursor, completo }`.
 #[tauri::command]
-pub async fn sync_pull(estado: Estado<'_>, cursor: Option<String>) -> Resultado<Value> {
+pub async fn sync_pull(
+    estado: Estado<'_>,
+    cursor: Option<String>,
+    cola: Option<EstadoCola>,
+) -> Resultado<Value> {
     let s = servidor(&estado)?;
     let t = s.token_caja()?;
-    let ruta = match cursor {
-        Some(c) => format!("/api/sync/pull?cursor={}", codificar_query(&c)),
-        None => "/api/sync/pull".to_string(),
-    };
+    let ruta = query_pull(cursor.as_deref(), cola.as_ref());
     s.pedir(reqwest::Method::GET, &ruta, None, Some(&t)).await
 }
 
@@ -409,6 +449,22 @@ fn codificar_query(v: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn query_del_pull_con_estado_de_la_cola() {
+        assert_eq!(query_pull(None, None), "/api/sync/pull");
+        let e = EstadoCola {
+            pendientes: 3,
+            con_error: 1,
+            ultimo_error: Some("invalido: Ya existe".into()),
+            errores_pull: 0,
+            ultimo_error_pull: None,
+        };
+        assert_eq!(
+            query_pull(Some("abc_-"), Some(&e)),
+            "/api/sync/pull?cursor=abc_-&cola=1&pendientes=3&con_error=1&errores_pull=0&ultimo_error=invalido%3A%20Ya%20existe"
+        );
+    }
 
     #[test]
     fn solo_https_salvo_localhost() {

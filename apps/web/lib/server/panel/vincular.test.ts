@@ -5,7 +5,14 @@ import { cajas, comercios, eventosPanel, perfiles, perfilSedes, sedes } from '..
 import type { DbLike } from '../db/tipo'
 import { hashToken } from '../tokens'
 import type { Contexto } from './sesion'
-import { buscarDispositivo, versionDeUserAgent, vincularCaja } from './vincular'
+import { listarSedes } from './sedes'
+import {
+  buscarDispositivo,
+  estadoColaDeQuery,
+  guardarEstadoCola,
+  versionDeUserAgent,
+  vincularCaja,
+} from './vincular'
 
 let db: DbLike
 const ctx: Contexto = { ip: null, userAgent: 'test', ahora: new Date('2026-12-21T12:00:00Z') }
@@ -129,6 +136,33 @@ describe('vincular esta PC', () => {
     await expect(
       vincularCaja(db, actor(), datos({ cajaId: ids.cajaOtro }), ctx),
     ).rejects.toMatchObject({ status: 404 })
+  })
+})
+
+describe('estado de la cola de la caja', () => {
+  it('llega en la query del pull y el panel lo muestra en su caja', async () => {
+    expect(estadoColaDeQuery(new URLSearchParams('cursor=x'))).toBeNull()
+    const e = estadoColaDeQuery(
+      new URLSearchParams(
+        'cola=1&pendientes=3&con_error=1&ultimo_error=invalido%3A%20Ya%20existe&errores_pull=-2',
+      ),
+    )
+    expect(e).toEqual({
+      pendientes: 3,
+      conError: 1,
+      ultimoError: 'invalido: Ya existe',
+      erroresPull: 0,
+      ultimoErrorPull: null,
+    })
+    const r = await vincularCaja(db, actor(), datos({ reemplazar: true }), ctx)
+    const d = await buscarDispositivo(db, hashToken(r.token))
+    if (!d || !e) throw new Error('sin dispositivo')
+    await guardarEstadoCola(db, d, e)
+    await guardarEstadoCola(db, d, e) // unchanged: no write
+    const caja = (await listarSedes(db, ids.comercio))
+      .flatMap((x) => x.cajas)
+      .find((c) => c.id === r.cajaId)
+    expect(caja?.estadoCola).toEqual(e)
   })
 })
 

@@ -1,0 +1,1 @@
+ALTER TABLE "dispositivos_caja" ADD COLUMN "estado_cola" jsonb;

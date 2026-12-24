@@ -99,6 +99,13 @@
       "when": 1798089271517,
       "tag": "0013_arca_facturacion_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798090428320,
+      "tag": "0014_estado_cola_caja",
+      "breakpoints": true
     }
   ]
 }

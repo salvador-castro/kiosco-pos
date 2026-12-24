@@ -14,6 +14,7 @@ import {
   perfiles,
   perfilSedes,
   sedes,
+  type EstadoColaCaja,
 } from '../db/schema'
 import type { DbLike } from '../db/tipo'
 import { hashToken, nuevoToken } from '../tokens'
@@ -287,6 +288,41 @@ async function marcarUltimoUso(db: DbLike, dispositivoId: string) {
           isNull(dispositivosCaja.ultimoUsoEn),
           sql`${dispositivosCaja.ultimoUsoEn} < now() - interval '30 seconds'`,
         ),
+      ),
+    )
+}
+
+const entero = (v: string | null) => {
+  const n = Number(v)
+  return Number.isSafeInteger(n) && n >= 0 && n <= 1_000_000_000 ? n : 0
+}
+const textoCorto = (v: string | null) => (v ? v.slice(0, 300) : null)
+
+/**
+ * The caja's queue state, sent in the pull's query (`cola=1&pendientes=…`); null when the
+ * app doesn't send it (older than 0.8.1).
+ */
+export function estadoColaDeQuery(q: URLSearchParams): EstadoColaCaja | null {
+  if (q.get('cola') !== '1') return null
+  return {
+    pendientes: entero(q.get('pendientes')),
+    conError: entero(q.get('con_error')),
+    ultimoError: textoCorto(q.get('ultimo_error')),
+    erroresPull: entero(q.get('errores_pull')),
+    ultimoErrorPull: textoCorto(q.get('ultimo_error_pull')),
+  }
+}
+
+/** Stores the caja's queue state (written only when it changes). */
+export async function guardarEstadoCola(db: DbLike, caja: Dispositivo, e: EstadoColaCaja) {
+  const json = JSON.stringify(e)
+  await db
+    .update(dispositivosCaja)
+    .set({ estadoCola: e })
+    .where(
+      and(
+        eq(dispositivosCaja.id, caja.dispositivoId),
+        sql`${dispositivosCaja.estadoCola} is distinct from ${json}::jsonb`,
       ),
     )
 }

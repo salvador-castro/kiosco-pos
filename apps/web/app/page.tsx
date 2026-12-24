@@ -22,7 +22,38 @@ interface Sede {
     pcVinculada: boolean
     ultimaSync: string | null
     versionApp: string | null
+    estadoCola: {
+      pendientes: number
+      conError: number
+      ultimoError: string | null
+      erroresPull: number
+      ultimoErrorPull: string | null
+    } | null
   }[]
+}
+
+/** What the caja couldn't upload or apply, as it reported it in its last sync. */
+function EstadoCola({ e }: { e: NonNullable<Sede['cajas'][number]['estadoCola']> }) {
+  if (!e.pendientes && !e.erroresPull) return null
+  return (
+    <div className="ml-8 flex flex-col gap-0.5 text-xs">
+      {e.pendientes > 0 && (
+        <span className={e.conError ? 'text-destructive' : 'text-muted-foreground'}>
+          {e.pendientes === 1 ? '1 cambio sin subir' : `${e.pendientes} cambios sin subir`}
+          {e.conError > 0 && ` (${e.conError} rechazados por el servidor)`}
+          {e.ultimoError && `: ${e.ultimoError}`}
+        </span>
+      )}
+      {e.erroresPull > 0 && (
+        <span className="text-destructive">
+          {e.erroresPull === 1
+            ? '1 dato del servidor no se pudo aplicar en la caja'
+            : `${e.erroresPull} datos del servidor no se pudieron aplicar en la caja`}
+          {e.ultimoErrorPull && `: ${e.ultimoErrorPull}`}
+        </span>
+      )}
+    </div>
+  )
 }
 
 /** "hace 2 min", "hace 3 h", or the date; never synced → "nunca sincronizó". */
@@ -85,24 +116,27 @@ export default function PanelPage() {
               ) : (
                 <ul className="flex flex-col gap-1 text-sm">
                   {s.cajas.map((c) => (
-                    <li key={c.id} className="flex items-center gap-2">
-                      <span className="font-mono">#{c.numero}</span> {c.nombre}
-                      <Badge variant={c.pcVinculada ? 'default' : 'outline'}>
-                        {c.pcVinculada ? 'PC vinculada' : 'Sin PC'}
-                      </Badge>
-                      {c.pcVinculada && (
-                        <span
-                          className="text-xs text-muted-foreground"
-                          title={
-                            c.ultimaSync
-                              ? new Date(c.ultimaSync).toLocaleString('es-AR')
-                              : undefined
-                          }
-                        >
-                          {haceCuanto(c.ultimaSync)}
-                          {c.versionApp ? ` · v${c.versionApp}` : ''}
-                        </span>
-                      )}
+                    <li key={c.id} className="flex flex-col gap-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono">#{c.numero}</span> {c.nombre}
+                        <Badge variant={c.pcVinculada ? 'default' : 'outline'}>
+                          {c.pcVinculada ? 'PC vinculada' : 'Sin PC'}
+                        </Badge>
+                        {c.pcVinculada && (
+                          <span
+                            className="text-xs text-muted-foreground"
+                            title={
+                              c.ultimaSync
+                                ? new Date(c.ultimaSync).toLocaleString('es-AR')
+                                : undefined
+                            }
+                          >
+                            {haceCuanto(c.ultimaSync)}
+                            {c.versionApp ? ` · v${c.versionApp}` : ''}
+                          </span>
+                        )}
+                      </div>
+                      {c.estadoCola && <EstadoCola e={c.estadoCola} />}
                     </li>
                   ))}
                 </ul>
