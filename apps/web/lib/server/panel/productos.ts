@@ -39,9 +39,8 @@ export interface ProductoPanel {
   revisionPendiente: boolean
 }
 
-/**
 /** Default page size for the panel product list. */
-export const PRODUCTOS_POR_PAGINA = 50
+export const PRODUCTOS_POR_PAGINA = 10
 
 /** The shared filter of the panel product list (name or code prefix, pending review). */
 function condicionesProductos(

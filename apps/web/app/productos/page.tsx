@@ -1,11 +1,10 @@
 'use client'
 
 import { formatARS, parsePesos, type ErrorFila } from '@kiosco/shared'
-import { Plus } from 'lucide-react'
+import { Pencil, Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { ActualizarPrecios } from '@/components/panel/actualizar-precios'
 import { EditarProducto } from '@/components/panel/editar-producto'
-import { GestionTaxonomia } from '@/components/panel/gestion-taxonomia'
 import { useMe } from '@/components/panel/encabezado'
 import { Shell } from '@/components/panel/shell'
 import { Badge } from '@/components/ui/badge'
@@ -59,7 +58,6 @@ export default function ProductosPage() {
 
   const [pendientes, setPendientes] = useState(false)
   const [creando, setCreando] = useState(false)
-  const [gestionando, setGestionando] = useState(false)
   const [pagina, setPagina] = useState(0)
   const [total, setTotal] = useState(0)
   const [porPagina, setPorPagina] = useState(50)
@@ -97,21 +95,6 @@ export default function ProductosPage() {
     <Shell me={me} titulo="Productos">
       {importa && <Importar alTerminar={() => void cargar(busqueda, pendientes)} />}
       {masiva && <ActualizarPrecios alTerminar={() => void cargar(busqueda, pendientes)} />}
-      {importa && gestionando && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Categorías y proveedores</CardTitle>
-            <CardDescription>
-              Renombrá o eliminá los rubros y proveedores del catálogo. Al eliminar uno, los
-              productos que lo usaban quedan sin asignar.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-6 sm:grid-cols-2">
-            <GestionTaxonomia titulo="Categorías" base="categorias" clave="categorias" />
-            <GestionTaxonomia titulo="Proveedores" base="proveedores" clave="proveedores" />
-          </CardContent>
-        </Card>
-      )}
       {importa && creando && (
         <NuevoProducto
           onCerrar={() => setCreando(false)}
@@ -142,11 +125,6 @@ export default function ProductosPage() {
               <Button size="sm" onClick={() => setCreando((v) => !v)}>
                 <Plus className="size-4" />
                 Nuevo producto
-              </Button>
-            )}
-            {importa && (
-              <Button size="sm" variant="outline" onClick={() => setGestionando((v) => !v)}>
-                Categorías y proveedores
               </Button>
             )}
             <button
@@ -191,36 +169,36 @@ export default function ProductosPage() {
             <table className="w-full text-sm">
               <thead className="bg-muted/50 text-left">
                 <tr>
+                  <th className="p-2 font-medium">Código</th>
                   <th className="p-2 font-medium">Producto</th>
-                  <th className="p-2 font-medium">Códigos</th>
-                  <th className="p-2 font-medium">Categoría</th>
                   <th className="p-2 text-right font-medium">Precio</th>
+                  {importa && <th className="w-16 p-2 text-right font-medium">Acción</th>}
                 </tr>
               </thead>
               <tbody>
                 {productos.map((p) => (
                   <tr key={p.id} className="border-t">
+                    <td className="p-2 font-mono text-xs">{p.codigos.join(' · ')}</td>
                     <td className="p-2">
-                      {importa ? (
-                        <button
-                          type="button"
-                          className="text-left underline-offset-2 hover:underline"
+                      {p.nombre} {!p.activo && <Badge variant="outline">inactivo</Badge>}
+                      {p.revisionPendiente && <Badge variant="secondary">a revisar</Badge>}
+                    </td>
+                    <td className="p-2 text-right tabular-nums">{formatARS(p.precioVenta)}</td>
+                    {importa && (
+                      <td className="p-2 text-right">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label={`Editar ${p.nombre}`}
                           onClick={() => {
                             setEditando(p.id)
                             window.scrollTo({ top: 0, behavior: 'smooth' })
                           }}
                         >
-                          {p.nombre}
-                        </button>
-                      ) : (
-                        p.nombre
-                      )}{' '}
-                      {!p.activo && <Badge variant="outline">inactivo</Badge>}
-                      {p.revisionPendiente && <Badge variant="secondary">a revisar</Badge>}
-                    </td>
-                    <td className="p-2 font-mono text-xs">{p.codigos.join(' · ')}</td>
-                    <td className="p-2 text-muted-foreground">{p.categoria}</td>
-                    <td className="p-2 text-right tabular-nums">{formatARS(p.precioVenta)}</td>
+                          <Pencil className="size-4" />
+                        </Button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

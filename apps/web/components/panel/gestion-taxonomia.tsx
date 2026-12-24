@@ -17,7 +17,7 @@ export function GestionTaxonomia({
   base,
   clave,
 }: {
-  titulo: string
+  titulo?: string
   /** API segment, e.g. "categorias". */
   base: string
   /** Response key, e.g. "categorias". */
@@ -81,7 +81,7 @@ export function GestionTaxonomia({
 
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold">{titulo}</h3>
+      {titulo && <h3 className="text-sm font-semibold">{titulo}</h3>}
       <div className="flex gap-2">
         <Input
           value={nuevo}
