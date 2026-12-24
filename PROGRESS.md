@@ -111,6 +111,8 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 **Exportación (Fase 4, 24/12):** Panel → Productos → "Exportar a Excel (CSV)" baja todo el catálogo con las mismas columnas que la importación (separador `;`, decimales con coma, se abre directo en Excel). Panel → Reportes → "Descargar CSV" baja el reporte que está en pantalla.
 
+**Hardening del servidor (24/12):** encabezados de seguridad en todas las respuestas: CSP solo con el propio origen (en producción), HSTS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy` y `Permissions-Policy`, y sin `X-Powered-By`. Verificado con `next start`: la página no carga nada externo, y el QR del MFA es `data:` (permitido). Revisado: la IP sale de `X-Real-IP`, que nginx pisa, y Next escucha solo en 127.0.0.1, así que no se puede falsear.
+
 **Preguntas para el usuario (juntadas el 24/12, sin bloquear nada):**
 
 1. **Importación de Campus:** 18 productos tienen precio $0 en el sistema viejo (PURE PAPA, ARROZ, etc.; parecen ingredientes): ¿se importan con un precio, se importan sin controlar stock o se dejan afuera? Los códigos `C1` y `C10` tienen letras: ¿qué código numérico les ponemos? ¿Están bien los renombres de los duplicados (CHOCLO, BOCADITO BONAFIDE)? Detalle en `revisar.txt`.
