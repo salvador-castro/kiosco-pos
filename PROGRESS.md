@@ -147,6 +147,12 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 - **Certificado ARCA:** `claveDeEnv()` ahora tira un error claro (503 "falta `ENCRYPTION_KEY`") en vez de un 500 opaco, para diagnosticar "no me deja importar certificados".
 - **Login** estilo TailAdmin (sin accesos sociales ni registro).
 
+**Migraciones del servidor probadas en Postgres local (24/12, macOS, Postgres de Homebrew en `localhost:5432`; no se tocó el VPS):**
+
+- **Desde cero:** base nueva `kiosco_mig_scratch`, `pnpm db:migrate` aplicó las **22** migraciones (0000–0021) sin error; una segunda corrida quedó "al día" (idempotente). Resultado: 36 tablas, 67 triggers, 22 filas en `drizzle.__drizzle_migrations`.
+- **Desde la 0006 con datos:** base `kiosco_mig_data` con 0000–0006 aplicadas, datos insertados (comercio, sede, caja, perfil, categoría, producto, movimiento de stock) y luego `pnpm db:migrate` aplicó 0007–0021 **encima de los datos** sin error; idempotente al repetir. Los datos sobrevivieron (comercios=1, productos=1, movimientos=1; 36 tablas, 22 migraciones). Ambas bases de prueba se borraron al terminar.
+- También corren siempre en CI con PGlite (`apps/web/db/migrations.test.ts`).
+
 **Pendiente del administrador online:**
 
 - **Importar certificados ARCA ("no me deja"):** falta el **texto exacto del error** que ve el usuario. Lo más probable: `ENCRYPTION_KEY` mal configurada en el VPS (32 bytes en base64) —ahora el panel lo dice claro— o el `.key` no está en PEM sin cifrar.
