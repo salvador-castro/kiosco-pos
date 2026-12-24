@@ -27,6 +27,8 @@ import { createTestDb } from '../db/testing'
 import { sincronizar, type TransporteSync } from './motor'
 import { estadoCola } from './repo'
 import { cobrarVale, listarVales } from '../db/repos/vales'
+import { enviosPendientes, recibirEnvio } from '../db/repos/stock'
+import { registrarCompra } from '../../../web/lib/server/panel/stock'
 
 const json = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T
 
@@ -289,5 +291,46 @@ describe('sincronización de punta a punta', () => {
     expect(v?.numero).toBe(3)
     const [vale] = await listarVales(nueva.db, { estado: 'pendientes', busqueda: '000003' })
     expect(vale?.numero).toMatch(/-000003$/)
+  })
+  it('una compra del panel llega como envío, la A lo recibe y el stock sube en las dos', async () => {
+    const comercioId = dispB.comercioId
+    await registrarCompra(
+      server,
+      { comercioId, perfilId: adminId },
+      {
+        proveedorId: null,
+        proveedorNuevo: 'Distribuidora',
+        numeroComprobante: null,
+        fecha: '2026-12-24',
+        notas: null,
+        items: [
+          {
+            productoId: alfajor,
+            cantidad: 24_000,
+            costoUnitario: 55_000,
+            reparto: [{ sedeId: B.actor.sedeId, cantidad: 24_000 }],
+          },
+        ],
+      },
+    )
+    await sincronizar(A.db, A.transporte)
+    await sincronizar(B.db, B.transporte)
+    const antes = (await stockDe(B.db, B.actor.sedeId, [alfajor])).get(alfajor) ?? 0
+    const [envio] = await enviosPendientes(A.db, A.actor.sedeId)
+    if (!envio) throw new Error('sin envío')
+    expect(await enviosPendientes(B.db, B.actor.sedeId)).toHaveLength(1)
+
+    await recibirEnvio(A.db, A.actor, { envioId: envio.id, recibido: [], notas: null })
+    const ra = await sincronizar(A.db, A.transporte)
+    expect(ra.rechazados).toBe(0)
+    expect((await estadoCola(A.db)).pendientes).toBe(0)
+
+    const rb = await sincronizar(B.db, B.transporte)
+    expect(rb.erroresPull).toEqual([])
+    expect(await enviosPendientes(B.db, B.actor.sedeId)).toEqual([])
+    expect((await stockDe(B.db, B.actor.sedeId, [alfajor])).get(alfajor)).toBe(antes + 24_000)
+    // The new cost came down too.
+    const p = await B.db.select().from(productos).where(eq(productos.id, alfajor)).get()
+    expect(p?.costo).toBe(55_000)
   })
 })

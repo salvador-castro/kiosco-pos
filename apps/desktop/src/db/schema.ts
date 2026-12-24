@@ -14,6 +14,7 @@
  */
 import {
   CONDICIONES_IVA,
+  ESTADOS_ENVIO,
   ESTADOS_FISCALES,
   ESTADOS_TURNO,
   ESTADOS_VENTA,
@@ -585,6 +586,77 @@ export const compraItems = sqliteTable(
   ],
 )
 
+/**
+ * Stock sent to this sede from the panel (compra or by hand). Comes down in the pull; the
+ * stock enters when a caja receives it (`recepciones` + movements of tipo recepcion).
+ */
+export const envios = sqliteTable(
+  'envios',
+  {
+    id: id(),
+    sedeId: text('sede_id')
+      .notNull()
+      .references(() => sedes.id),
+    numero: integer('numero').notNull(),
+    /** The panel's purchase (not on the cajas). */
+    compraId: text('compra_id'),
+    estado: text('estado', { enum: ESTADOS_ENVIO }).notNull().default('pendiente'),
+    notas: text('notas'),
+    /** Who created it in the panel (no FK: may be a panel-only user). */
+    perfilId: text('perfil_id').notNull(),
+    recibidoEn: text('recibido_en'),
+    recibidoPor: text('recibido_por'),
+    ...sincronizable,
+  },
+  (t) => [
+    enumCheck('envios_estado_chk', 'estado', ESTADOS_ENVIO),
+    index('envios_sede_estado_idx').on(t.sedeId, t.estado),
+  ],
+)
+
+export const envioItems = sqliteTable(
+  'envio_items',
+  {
+    id: id(),
+    sedeId: text('sede_id').notNull(),
+    envioId: text('envio_id')
+      .notNull()
+      .references(() => envios.id),
+    productoId: text('producto_id')
+      .notNull()
+      .references(() => productos.id),
+    /** Thousandths sent. */
+    cantidad: integer('cantidad').notNull(),
+    costoUnitario: integer('costo_unitario'),
+    createdAt: text('created_at').notNull().default(nowIso),
+  },
+  (t) => [
+    check('envio_items_cantidad_chk', sql`${t.cantidad} > 0`),
+    index('envio_items_envio_idx').on(t.envioId),
+  ],
+)
+
+/** Append-only: this sede received an envío (one per envío). */
+export const recepciones = sqliteTable(
+  'recepciones',
+  {
+    id: id(),
+    envioId: text('envio_id')
+      .notNull()
+      .references(() => envios.id),
+    sedeId: text('sede_id')
+      .notNull()
+      .references(() => sedes.id),
+    cajaId: text('caja_id')
+      .notNull()
+      .references(() => cajas.id),
+    perfilId: text('perfil_id').notNull(),
+    notas: text('notas'),
+    createdAt: text('created_at').notNull().default(nowIso),
+  },
+  (t) => [uniqueIndex('recepciones_envio_uq').on(t.envioId)],
+)
+
 /** Append-only: stock = SUM(cantidad). Never updated, so no merge conflicts. */
 export const movimientosStock = sqliteTable(
   'movimientos_stock',
@@ -604,6 +676,8 @@ export const movimientosStock = sqliteTable(
     motivo: text('motivo'),
     ventaId: text('venta_id').references(() => ventas.id),
     compraId: text('compra_id').references(() => compras.id),
+    /** The reception that brought it in (tipo recepcion). */
+    recepcionId: text('recepcion_id').references(() => recepciones.id),
     perfilId: text('perfil_id').references(() => perfiles.id),
     /** Null when it doesn't come from a register (e.g. the web panel). */
     cajaId: text('caja_id').references(() => cajas.id),

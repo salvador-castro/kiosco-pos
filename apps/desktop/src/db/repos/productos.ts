@@ -90,8 +90,8 @@ export interface FiltroProductos {
   busqueda?: string
   categoriaId?: string | null
   proveedorId?: string | null
-  /** activos = active and enabled in the sede. */
-  estado?: 'activos' | 'inactivos' | 'todos'
+  /** activos = active and enabled in the sede; faltantes = activos at or under their min stock. */
+  estado?: 'activos' | 'inactivos' | 'todos' | 'faltantes'
   limite?: number
   desde?: number
 }
@@ -140,6 +140,14 @@ export async function listarProductos(
   const condiciones: (SQL | undefined)[] = [isNull(productos.deletedAt)]
   if (estado === 'activos') condiciones.push(activoYHabilitado)
   if (estado === 'inactivos') condiciones.push(sql`not ${activoYHabilitado}`)
+  if (estado === 'faltantes') {
+    const minimo = sql`coalesce(${productoSede.stockMinimo}, ${productos.stockMinimo})`
+    condiciones.push(
+      activoYHabilitado,
+      eq(productos.controlaStock, true),
+      sql`${minimo} > 0 and coalesce(${stockActual.stock}, 0) <= ${minimo}`,
+    )
+  }
   if (categoriaId) condiciones.push(eq(productos.categoriaId, categoriaId))
   if (proveedorId) condiciones.push(eq(productos.proveedorId, proveedorId))
 
@@ -194,7 +202,13 @@ export async function listarProductos(
       .orderBy(asc(sql`lower(${productos.nombre})`))
       .limit(limite)
       .offset(desde),
-    db.select({ n: count() }).from(productos).leftJoin(productoSede, join.ps).where(where).get(),
+    db
+      .select({ n: count() })
+      .from(productos)
+      .leftJoin(productoSede, join.ps)
+      .leftJoin(stockActual, join.stock)
+      .where(where)
+      .get(),
   ])
   return {
     filas: filas.map((f) => ({

@@ -18,6 +18,8 @@ import { SedesPage } from '@/features/sedes/sedes-page'
 import { SesionLayout } from '@/features/sesion/sesion-layout'
 import { UsuariosPage } from '@/features/usuarios/usuarios-page'
 import { SetupPage } from '@/features/setup/setup-page'
+import { EnviosPage } from '@/features/stock/envios-page'
+import { StockProductoPage } from '@/features/stock/stock-producto-page'
 import { ValesPage } from '@/features/vales/vales-page'
 import { VincularPage } from '@/features/vincular/vincular-page'
 import { crearQueryClient } from '@/lib/query-client'
@@ -50,6 +52,22 @@ const router = createHashRouter([
             ...r,
             element: <ConPermiso permiso="catalogo.abm">{r.element}</ConPermiso>,
           })),
+          {
+            path: 'productos/:id/stock',
+            element: (
+              <ConPermiso permiso="stock.gestionar">
+                <StockProductoPage />
+              </ConPermiso>
+            ),
+          },
+          {
+            path: 'envios',
+            element: (
+              <ConPermiso permiso="envios.recibir">
+                <EnviosPage />
+              </ConPermiso>
+            ),
+          },
           {
             path: 'productos/pendientes',
             element: (

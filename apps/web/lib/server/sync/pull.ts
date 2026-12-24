@@ -33,6 +33,9 @@ const PG: Record<TablaPull, PgTable> = {
   producto_codigos: s.productoCodigos,
   historial_precios: s.historialPrecios,
   config: s.config,
+  envios: s.envios,
+  envio_items: s.envioItems,
+  recepciones: s.recepciones,
   movimientos_stock: s.movimientosStock,
   vales: s.vales,
   cobros_vale: s.cobrosVale,
@@ -71,6 +74,10 @@ function filtro(tabla: TablaPull, cols: Record<string, PgColumn>, caja: Disposit
   // All stock of this sede, this caja's included: a replaced PC starts from an empty base
   // (the caja inserts movements with do-nothing, so the ones it has are kept).
   if (tabla === 'movimientos_stock') return and(base, eq(cols.sedeId!, caja.sedeId))!
+  // Envíos, their items and receptions: only the sede's.
+  if (tabla === 'envios' || tabla === 'envio_items' || tabla === 'recepciones') {
+    return and(base, eq(cols.sedeId!, caja.sedeId))!
+  }
   return base
 }
 

@@ -50,6 +50,9 @@ const LOCALES: Record<string, SQLiteTable> = {
   ventas: s.ventas,
   venta_items: s.ventaItems,
   venta_pagos: s.ventaPagos,
+  envios: s.envios,
+  envio_items: s.envioItems,
+  recepciones: s.recepciones,
   movimientos_stock: s.movimientosStock,
   eventos_seguridad: s.eventosSeguridad,
   vales: s.vales,
@@ -70,13 +73,23 @@ export const TABLAS_PULL = [
   'producto_codigos',
   'historial_precios',
   'config',
+  'envios',
+  'envio_items',
+  'recepciones',
   'movimientos_stock',
   'vales',
   'cobros_vale',
 ] as const
 
 /** Never updated once written: a pulled copy is inserted once. */
-const SOLO_AGREGAR = new Set(['historial_precios', 'movimientos_stock', 'vales', 'cobros_vale'])
+const SOLO_AGREGAR = new Set([
+  'historial_precios',
+  'movimientos_stock',
+  'vales',
+  'cobros_vale',
+  'envio_items',
+  'recepciones',
+])
 
 type Fila = Record<string, unknown>
 type Columnas = Record<string, SQLiteColumn>
@@ -228,7 +241,8 @@ function aLocal(tabla: string, t: SQLiteTable, fila: Fila): Fila {
   }
   if (tabla === 'perfiles' && (v.pinHash === null || v.pinHash === undefined)) v.pinHash = SIN_PIN
   if (tabla === 'config') v.valor = valorConfigSql(v.valor)
-  // Another caja's movement: its sale/purchase isn't in this PC; only the quantity matters.
+  // Another caja's movement: its sale/purchase isn't in this PC; only the quantity matters
+  // (its reception is: recepciones come down before movimientos_stock).
   if (tabla === 'movimientos_stock') Object.assign(v, { ventaId: null, compraId: null })
   // A pulled vale payment's shift isn't in this PC (the ones made here are already local).
   if (tabla === 'cobros_vale') v.turnoId = null

@@ -22,6 +22,7 @@
  */
 import {
   CONDICIONES_IVA,
+  ESTADOS_ENVIO,
   ESTADOS_FISCALES,
   ESTADOS_TURNO,
   ESTADOS_VENTA,
@@ -73,6 +74,9 @@ export const TIPOS_EVENTO_PANEL = [
   'caja_vinculada',
   'caja_pc_reemplazada',
   'productos_importados',
+  'compra_registrada',
+  'envio_creado',
+  'envio_anulado',
 ] as const
 export type TipoEventoPanel = (typeof TIPOS_EVENTO_PANEL)[number]
 export const tipoEventoPanel = pgEnum('tipo_evento_panel', TIPOS_EVENTO_PANEL)
@@ -84,6 +88,7 @@ export const tipoMovimientoCaja = pgEnum('tipo_movimiento_caja', TIPOS_MOVIMIENT
 export const estadoTurno = pgEnum('estado_turno', ESTADOS_TURNO)
 export const estadoVenta = pgEnum('estado_venta', ESTADOS_VENTA)
 export const estadoFiscal = pgEnum('estado_fiscal', ESTADOS_FISCALES)
+export const estadoEnvio = pgEnum('estado_envio', ESTADOS_ENVIO)
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' })
 const id = () => uuid('id').primaryKey().defaultRandom()
@@ -643,6 +648,133 @@ export const ventaPagos = pgTable(
   ],
 )
 
+/** Purchases (panel). They update the product cost and generate one envío per sede. */
+export const compras = pgTable(
+  'compras',
+  {
+    id: uuid('id').primaryKey(),
+    comercioId: comercioId(),
+    proveedorId: uuid('proveedor_id'),
+    numeroComprobante: text('numero_comprobante'),
+    /** Date of the supplier's invoice. */
+    fecha: date('fecha', { mode: 'string' }).notNull(),
+    total: centavos('total').notNull(),
+    perfilId: uuid('perfil_id').notNull(),
+    notas: text('notas'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    claveComercio('compras', t),
+    fkComercio('compras_proveedor_fk', t, t.proveedorId, proveedores),
+    fkComercio('compras_perfil_fk', t, t.perfilId, perfiles),
+    index('compras_comercio_fecha_idx').on(t.comercioId, t.fecha.desc()),
+  ],
+)
+
+export const compraItems = pgTable(
+  'compra_items',
+  {
+    id: uuid('id').primaryKey(),
+    comercioId: comercioId(),
+    compraId: uuid('compra_id').notNull(),
+    productoId: uuid('producto_id').notNull(),
+    /** Thousandths. */
+    cantidad: integer('cantidad').notNull(),
+    costoUnitario: centavos('costo_unitario').notNull(),
+    subtotal: centavos('subtotal').notNull(),
+  },
+  (t) => [
+    fkComercio('compra_items_compra_fk', t, t.compraId, compras),
+    fkComercio('compra_items_producto_fk', t, t.productoId, productos),
+    check('compra_items_cantidad_chk', sql`${t.cantidad} > 0 and ${t.costoUnitario} >= 0`),
+    index('compra_items_compra_idx').on(t.compraId),
+  ],
+)
+
+/**
+ * Stock sent to a sede, from a compra or by hand. Pulled by the cajas of that sede; the
+ * stock enters only when one of them receives it (`recepciones`).
+ */
+export const envios = pgTable(
+  'envios',
+  {
+    id: uuid('id').primaryKey(),
+    comercioId: comercioId(),
+    sedeId: uuid('sede_id').notNull(),
+    /** Per comercio, shown as "Envío N". */
+    numero: integer('numero').notNull(),
+    compraId: uuid('compra_id'),
+    estado: estadoEnvio('estado').notNull().default('pendiente'),
+    notas: text('notas'),
+    perfilId: uuid('perfil_id').notNull(),
+    recibidoEn: ts('recibido_en'),
+    recibidoPor: uuid('recibido_por'),
+    ...sincronizable,
+    ...cambioTx,
+  },
+  (t) => [
+    claveComercio('envios', t),
+    fkComercio('envios_sede_fk', t, t.sedeId, sedes),
+    fkComercio('envios_compra_fk', t, t.compraId, compras),
+    fkComercio('envios_perfil_fk', t, t.perfilId, perfiles),
+    fkComercio('envios_recibido_por_fk', t, t.recibidoPor, perfiles),
+    uniqueIndex('envios_numero_key').on(t.comercioId, t.numero),
+    index('envios_sede_cambio_idx').on(t.comercioId, t.sedeId, t.cambioTx),
+  ],
+)
+
+export const envioItems = pgTable(
+  'envio_items',
+  {
+    id: uuid('id').primaryKey(),
+    comercioId: comercioId(),
+    /** Copied from the envío so the pull can filter by sede without a join. */
+    sedeId: uuid('sede_id').notNull(),
+    envioId: uuid('envio_id').notNull(),
+    productoId: uuid('producto_id').notNull(),
+    /** Thousandths sent. */
+    cantidad: integer('cantidad').notNull(),
+    costoUnitario: centavos('costo_unitario'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    ...cambioTx,
+  },
+  (t) => [
+    fkComercio('envio_items_envio_fk', t, t.envioId, envios),
+    fkComercio('envio_items_producto_fk', t, t.productoId, productos),
+    fkComercio('envio_items_sede_fk', t, t.sedeId, sedes),
+    check('envio_items_cantidad_chk', sql`${t.cantidad} > 0`),
+    index('envio_items_envio_idx').on(t.envioId),
+    index('envio_items_sede_cambio_idx').on(t.comercioId, t.sedeId, t.cambioTx),
+  ],
+)
+
+/**
+ * Append-only: a caja received an envío. One per envío (two cajas receiving the same one
+ * offline: the second is rejected, and so are its stock movements, which point here).
+ * Inserting it marks the envío as received.
+ */
+export const recepciones = pgTable(
+  'recepciones',
+  {
+    id: uuid('id').primaryKey(),
+    ...deCaja(),
+    envioId: uuid('envio_id').notNull(),
+    perfilId: uuid('perfil_id').notNull(),
+    notas: text('notas'),
+    createdAt: ts('created_at').notNull(),
+    ...cambioTx,
+  },
+  (t) => [
+    claveComercio('recepciones', t),
+    fkComercio('recepciones_envio_fk', t, t.envioId, envios),
+    fkComercio('recepciones_sede_fk', t, t.sedeId, sedes),
+    fkComercio('recepciones_caja_fk', t, t.cajaId, cajas),
+    fkComercio('recepciones_perfil_fk', t, t.perfilId, perfiles),
+    uniqueIndex('recepciones_envio_key').on(t.envioId),
+    index('recepciones_sede_cambio_idx').on(t.comercioId, t.sedeId, t.cambioTx),
+  ],
+)
+
 /** Append-only: stock per sede = SUM(cantidad). Pulled by every caja of the sede. */
 export const movimientosStock = pgTable(
   'movimientos_stock',
@@ -657,8 +789,9 @@ export const movimientosStock = pgTable(
     costoUnitario: centavos('costo_unitario'),
     motivo: text('motivo'),
     ventaId: uuid('venta_id'),
-    /** FK when compras sync (S). */
     compraId: uuid('compra_id'),
+    /** The reception that brought this stock in (tipo recepcion). */
+    recepcionId: uuid('recepcion_id'),
     perfilId: uuid('perfil_id'),
     /** Null when it doesn't come from a caja (panel). */
     cajaId: uuid('caja_id'),
@@ -669,12 +802,19 @@ export const movimientosStock = pgTable(
     fkComercio('movimientos_stock_producto_fk', t, t.productoId, productos),
     fkComercio('movimientos_stock_sede_fk', t, t.sedeId, sedes),
     fkComercio('movimientos_stock_venta_fk', t, t.ventaId, ventas),
+    fkComercio('movimientos_stock_compra_fk', t, t.compraId, compras),
+    fkComercio('movimientos_stock_recepcion_fk', t, t.recepcionId, recepciones),
     fkComercio('movimientos_stock_perfil_fk', t, t.perfilId, perfiles),
     fkComercio('movimientos_stock_caja_fk', t, t.cajaId, cajas),
     check('movimientos_stock_cantidad_chk', sql`${t.cantidad} <> 0`),
     check(
       'movimientos_stock_motivo_chk',
       sql`${t.tipo} not in ('ajuste', 'merma') or length(trim(coalesce(${t.motivo}, ''))) > 0`,
+    ),
+    // ::text: 'recepcion' is added to the enum in the same migration.
+    check(
+      'movimientos_stock_recepcion_chk',
+      sql`(${t.tipo}::text = 'recepcion') = (${t.recepcionId} is not null)`,
     ),
     index('movimientos_stock_sede_cambio_idx').on(t.comercioId, t.sedeId, t.cambioTx),
     index('movimientos_stock_producto_idx').on(t.comercioId, t.sedeId, t.productoId),

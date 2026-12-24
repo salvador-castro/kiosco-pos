@@ -64,6 +64,13 @@
       "when": 1797945636867,
       "tag": "0008_vales",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798087928140,
+      "tag": "0009_stock_envios",
+      "breakpoints": true
     }
   ]
 }

@@ -32,6 +32,7 @@ export interface ProductoPanel {
   categoria: string | null
   precioVenta: number
   costo: number
+  unidadVenta: 'unidad' | 'kg'
   activo: boolean
 }
 
@@ -59,6 +60,7 @@ export async function listarProductosPanel(
       categoria: categorias.nombre,
       precioVenta: productos.precioVenta,
       costo: productos.costo,
+      unidadVenta: productos.unidadVenta,
       activo: productos.activo,
     })
     .from(productos)
@@ -306,4 +308,13 @@ export async function importarProductos(
     })
   })
   return { ...resultado, creados: validas.length }
+}
+
+/** Suppliers of the comercio, by name (panel pickers). */
+export async function listarProveedores(db: DbLike, comercioId: string) {
+  return db
+    .select({ id: proveedores.id, nombre: proveedores.nombre })
+    .from(proveedores)
+    .where(and(eq(proveedores.comercioId, comercioId), isNull(proveedores.deletedAt)))
+    .orderBy(asc(proveedores.nombre))
 }

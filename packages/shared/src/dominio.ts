@@ -35,8 +35,29 @@ export const MEDIO_PAGO_LABEL: Record<MedioPago, string> = {
   vale: 'Vale',
 }
 
-export const TIPOS_MOVIMIENTO_STOCK = ['compra', 'venta', 'ajuste', 'anulacion', 'merma'] as const
+/** `recepcion`: stock that came in an envío, entered when the sede receives it. */
+export const TIPOS_MOVIMIENTO_STOCK = [
+  'compra',
+  'venta',
+  'ajuste',
+  'anulacion',
+  'merma',
+  'recepcion',
+] as const
 export type TipoMovimientoStock = (typeof TIPOS_MOVIMIENTO_STOCK)[number]
+
+export const TIPO_MOVIMIENTO_STOCK_LABEL: Record<TipoMovimientoStock, string> = {
+  compra: 'Compra',
+  venta: 'Venta',
+  ajuste: 'Ajuste',
+  anulacion: 'Anulación',
+  merma: 'Merma',
+  recepcion: 'Envío recibido',
+}
+
+/** Stock sent to a sede (from a compra or by hand): it enters when the sede receives it. */
+export const ESTADOS_ENVIO = ['pendiente', 'recibido', 'anulado'] as const
+export type EstadoEnvio = (typeof ESTADOS_ENVIO)[number]
 
 /** Settings → Stock: what to do when a sale would leave stock below zero. */
 export const POLITICAS_STOCK_NEGATIVO = ['permitir', 'avisar', 'bloquear'] as const

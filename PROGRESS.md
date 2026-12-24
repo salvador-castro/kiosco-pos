@@ -2,16 +2,16 @@
 
 Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo relevante entre fases). La especificación está en [`PROJECT_SPEC.md`](./PROJECT_SPEC.md); las reglas para agentes, en [`CLAUDE.md`](./CLAUDE.md).
 
-| Fase                    | Estado                                     | Cierre     |
-| ----------------------- | ------------------------------------------ | ---------- |
-| 0 — Setup               | ✅ Completa                                | 17/11/2026 |
-| Ajustes pre-Fase 1      | ✅ Completos y verificados en maxiKiosco   | 18/11/2026 |
-| 1 — MVP local (sin red) | 🚧 En curso: bloque 7 cerrado (19/12)      | —          |
-| 2 — Servidor + sync     | 🚧 F2.1 y F2.2 ✅ (0.5.0 probada); sigue S | —          |
-| 3 — ARCA                | Pendiente                                  | —          |
-| 4 — Extras              | Pendiente                                  | —          |
+| Fase                    | Estado                                         | Cierre     |
+| ----------------------- | ---------------------------------------------- | ---------- |
+| 0 — Setup               | ✅ Completa                                    | 17/11/2026 |
+| Ajustes pre-Fase 1      | ✅ Completos y verificados en maxiKiosco       | 18/11/2026 |
+| 1 — MVP local (sin red) | 🚧 En curso: bloque 7 cerrado (19/12)          | —          |
+| 2 — Servidor + sync     | 🚧 F2.1 y F2.2 ✅; S hecho (0.7.0, sin probar) | —          |
+| 3 — ARCA                | Pendiente                                      | —          |
+| 4 — Extras              | Pendiente                                      | —          |
 
-## ▶ Dónde quedamos (21/12/2026, macOS)
+## ▶ Dónde quedamos (24/12/2026, macOS)
 
 **Cambio de backend (decisión del usuario, 21/12): sin Supabase.** Postgres + API propia (Next.js) en el VPS del usuario (Ubuntu 24.04, 2 GB, ya tiene Postgres 18, Node 22 con nvm, pm2, nginx y certbot; no es el de clapton). URL provisoria: `https://kiosco.salvacastro.com.ar`. Build en el VPS. Backups diarios a Google Drive con rclone, sin copia en el VPS. Las cajas sincronizan solo por la API (pull periódico, sin Realtime). MySQL descartado.
 
@@ -67,10 +67,27 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 - Datos: `vales` y `cobros_vale` (append-only) en SQLite (migración `0008_vales`, reconstruye `venta_pagos` y `arqueos_caja` por el CHECK del medio) y en Postgres (`0007_vales` con `ALTER TYPE medio_pago ADD VALUE 'vale'`, `0008_vales_triggers`). Bajan a todas las cajas del comercio. El servidor no rechaza un pago que supere lo pendiente (dos cajas sin internet podrían cobrar el mismo vale y la plata es real); la caja sí lo impide.
 - Probado: tests de la caja (venta mixta con vale, impresión, pago parcial y total, arqueo y Z, sin turno), de punta a punta (vale en la caja A cobrado en la B, pagado en las dos), del servidor (alcance, medio inválido, pull a otra sede) y de migraciones; migraciones en Postgres real local (dos veces) y la de SQLite sobre una base con datos. **No probado en la app real.**
 
+**S (stock) hecho (24/12, trabajo autónomo; versión a probar: 0.7.0; falta desplegar el servidor):**
+
+- **Catálogo de Campus** (commit `2fb4fe8`): códigos cortos de 1 a 3 dígitos e **importación de productos por CSV** en el panel (`/productos`: vista previa, errores por línea, sede para el stock inicial, confirmar). El CSV de Campus ya está armado en `~/Downloads/kiosco-importar/productos-campus.csv` (533 filas, 515 válidas) con las notas en `revisar.txt` (en la Mac).
+- **Compras y envíos (panel, `/compras`):** compra con proveedor (existente o nuevo), comprobante, fecha, ítems con costo y reparto por sede (muestra lo "sin asignar"); actualiza el costo (historial de precios con motivo "compra"; el precio no cambia) y genera un envío numerado por sede. Envío sin compra. Lista de envíos con enviado/recibido y diferencias en rojo; **anular** un envío pendiente. API: `/api/compras`, `/api/envios`, `/api/envios/:id/anular`, `/api/proveedores`.
+- **Recepción (caja, menú "Envíos", `envios.recibir`):** se carga lo que llegó (vacío = lo enviado, 0 = no llegó); si no coincide, nota obligatoria. Recepción + movimientos `recepcion` + outbox en un batch. El servidor rechaza recibir un envío anulado, de otra sede o por segunda vez, y marca el envío como recibido (baja a las demás cajas de la sede).
+- **Ajustes y mermas + historial (caja, producto → "Stock e historial", `stock.gestionar`):** sumar/restar por conteo o merma, con motivo; lista de movimientos de la sede.
+- **Faltantes (caja, Productos → filtro "Faltantes"):** activos que controlan stock con stock ≤ mínimo (el de la sede si lo tiene).
+- Datos: Postgres `0010_stock_envios` + `0011_stock_envios_triggers` (compras, compra_items, envios, envio_items, recepciones; `movimientos_stock.recepcion_id` con check `tipo = recepcion ⇔ recepcion_id`). SQLite `0009_stock_envios` (reconstruye `movimientos_stock` y la vista `stock_actual`; drizzle-kit generó un `INSERT … SELECT` con la columna nueva y hubo que corregirlo a mano antes de publicar). Las cajas 0.6.x siguen sincronizando contra el servidor nuevo (`recepcion_id` es opcional en el push).
+- Probado: 6 tests del servidor (compra → costo, envíos por sede, pull por sede, recepción con diferencias, duplicada, de otra sede, anulada, aislamiento entre comercios), migraciones en PGlite, 5 tests de la caja, test de Rust de la migración con datos y **de punta a punta** (compra en el panel → envío en las dos cajas → recibe A → baja a B con el stock y el costo). `next build` OK. **No probado en la app real ni contra Postgres real.**
+- Fuera de este bloque: el panel todavía no tiene reportes (se sacó el link) ni editar productos (solo importar y listar); compras sin editar ni anular (append-only: se corrige con un envío/ajuste).
+
+**Preguntas para el usuario (juntadas el 24/12, sin bloquear nada):**
+
+1. **Importación de Campus:** 18 productos tienen precio $0 en el sistema viejo (PURE PAPA, ARROZ, etc.; parecen ingredientes): ¿se importan con un precio, se importan sin controlar stock o se dejan afuera? Los códigos `C1` y `C10` tienen letras: ¿qué código numérico les ponemos? ¿Están bien los renombres de los duplicados (CHOCLO, BOCADITO BONAFIDE)? Detalle en `revisar.txt`.
+2. **Diferencias en la recepción:** hoy quedan en la nota de la recepción y en rojo en el panel. ¿Alcanza o querés un aviso (por ejemplo, en la pantalla principal del panel)?
+3. **Compras:** ¿hace falta anular o editar una compra ya registrada, o alcanza con corregir con un envío o un ajuste?
+
 **Próximo paso exacto:**
 
-1. **Usuario:** desplegar en el VPS (`./deploy/deploy.sh`, migraciones 0007 y 0008) y probar la **0.6.3** en Campus (arregla los errores `turnos_numero_key` y `movimiento_stock_venta_fk` de una PC que reemplaza a otra: el pull trae los últimos números de turno y venta de la caja, y los turnos y ventas que chocaron se renumeran solos y se reintentan) (la primera sede que usa el sistema; después Medrano): vender con vale y efectivo, **F3 = vale** (sale solo el vale, sin ticket), firmar el papel, cobrarlo en la otra PC, ver el Z.
-2. **S (stock):** compras, ajustes y mermas, con su sincronización. Presentar el plan y esperar el OK.
+1. **Usuario:** desplegar en el VPS (`./deploy/deploy.sh`, migraciones 0007 a 0011), importar el CSV de Campus en el panel y probar la **0.7.0** (incluye la 0.6.3) en Campus. De la 0.6.3 (arregla los errores `turnos_numero_key` y `movimiento_stock_venta_fk` de una PC que reemplaza a otra: el pull trae los últimos números de turno y venta de la caja, y los turnos y ventas que chocaron se renumeran solos y se reintentan) (la primera sede que usa el sistema; después Medrano): vender con vale y efectivo, **F3 = vale** (sale solo el vale, sin ticket), firmar el papel, cobrarlo en la otra PC, ver el Z.
+2. **Probar S (0.7.0):** en el panel, una compra repartida a Campus (y un envío sin compra); en la caja, Envíos → recibir con una diferencia, Stock e historial (ajuste y merma), Productos → Faltantes; en la otra PC, que el stock baje y el envío no aparezca más.
    - **Decisiones del 24/12 (catálogo de Campus, sale del sistema anterior `STOCK.DBF`, 533 productos):** se permiten **códigos cortos de 1 a 3 dígitos** (costumbre del buffet: café chico = 6, Pepsi = 1); los códigos con símbolos se importan sin ellos si no chocan, y los que no se pueden limpiar quedan sin código y se listan para revisar; stock inicial 0 (el sistema anterior no lo lleva); el producto **PRUEBA** se importa y se usa para pruebas.
    - **Para la Fase 3:** Campus es **Responsable Inscripto** (constancia de ARCA del 24/12): Factura B a consumidor final con "IVA contenido" (Ley 27.743) y A a responsables inscriptos; punto de venta 6. El certificado vigente vence el 11/08/2028. **El sistema nuevo reemplaza al viejo, nunca conviven** (decisión del 24/12): se reutilizan ese certificado y el punto de venta 6; la numeración sigue desde el último comprobante autorizado en ARCA. Al pasar, la autorización de WSAA del sistema viejo puede seguir vigente hasta 12 h y ARCA no da otra para el mismo certificado mientras tanto: hacer el cambio con el sistema viejo apagado desde la noche anterior (o prever ese caso en la caja).
 3. **Actualización automática** (`tauri-plugin-updater`, pedido del 22/12), **antes de instalar en el kiosco real**: la CI firma el `.exe` con una clave del usuario y lo publica (GitHub Releases o VPS); la caja avisa al iniciar o con el turno cerrado, baja, verifica la firma y se reinicia. El primer `.exe` con el actualizador se instala a mano. Presentar el plan y esperar el OK.

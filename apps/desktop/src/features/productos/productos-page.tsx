@@ -163,6 +163,7 @@ export function ProductosPage() {
             <SelectItem value="activos">Activos</SelectItem>
             <SelectItem value="inactivos">Inactivos</SelectItem>
             <SelectItem value="todos">Todos</SelectItem>
+            <SelectItem value="faltantes">Faltantes</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -191,7 +192,7 @@ export function ProductosPage() {
             </TableHeader>
             <TableBody>
               {productos.data?.filas.map((p) => {
-                const bajo = p.controlaStock && p.stock < p.stockMinimo
+                const bajo = p.controlaStock && p.stockMinimo > 0 && p.stock <= p.stockMinimo
                 return (
                   <TableRow
                     key={p.id}

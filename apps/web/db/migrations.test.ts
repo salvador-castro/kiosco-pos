@@ -206,4 +206,38 @@ describe('migraciones del servidor', () => {
         values ('0193a000-0000-7000-8000-00000000e006', '${COMERCIO}', '${SEDE}', '${CAJA}', '${VALE}', '${T}', '${PERFIL}', 'vale', 300, now())`),
     ).toMatch(/cobros_vale_monto_chk/)
   })
+  it('envíos y recepciones: cambio_tx, append-only y el stock recibido apunta a su recepción', async () => {
+    const P = '0193a000-0000-7000-8000-00000000f001'
+    const E = '0193a000-0000-7000-8000-00000000f002'
+    const R = '0193a000-0000-7000-8000-00000000f003'
+    await pg.exec(`
+      insert into productos (id, comercio_id, nombre, precio_venta) values ('${P}', '${COMERCIO}', 'Alfajor', 100);
+      insert into envios (id, comercio_id, sede_id, numero, perfil_id) values ('${E}', '${COMERCIO}', '${SEDE}', 1, '${PERFIL}');
+      insert into envio_items (id, comercio_id, sede_id, envio_id, producto_id, cantidad)
+        values ('0193a000-0000-7000-8000-00000000f004', '${COMERCIO}', '${SEDE}', '${E}', '${P}', 1000);
+      insert into recepciones (id, comercio_id, sede_id, caja_id, envio_id, perfil_id, created_at)
+        values ('${R}', '${COMERCIO}', '${SEDE}', '${CAJA}', '${E}', '${PERFIL}', now());
+      insert into movimientos_stock (id, comercio_id, producto_id, sede_id, tipo, cantidad, recepcion_id, created_at)
+        values ('0193a000-0000-7000-8000-00000000f005', '${COMERCIO}', '${P}', '${SEDE}', 'recepcion', 1000, '${R}', now());
+    `)
+    const r = await pg.query<{ tx: string; v: number }>(
+      `select cambio_tx::text as tx, version as v from envios`,
+    )
+    expect(Number(r.rows[0]!.tx)).toBeGreaterThan(0)
+    await pg.exec(`update envios set estado = 'recibido'`)
+    const r2 = await pg.query<{ v: number }>(`select version as v from envios`)
+    expect(r2.rows[0]!.v).toBe(2)
+    expect(await err(`update recepciones set notas = 'x'`)).toMatch(/append-only/)
+    expect(await err(`update envio_items set cantidad = 1`)).toMatch(/append-only/)
+    expect(
+      await err(`
+        insert into recepciones (id, comercio_id, sede_id, caja_id, envio_id, perfil_id, created_at)
+        values ('0193a000-0000-7000-8000-00000000f006', '${COMERCIO}', '${SEDE}', '${CAJA}', '${E}', '${PERFIL}', now())`),
+    ).toMatch(/recepciones_envio_key/)
+    expect(
+      await err(`
+        insert into movimientos_stock (id, comercio_id, producto_id, sede_id, tipo, cantidad, created_at)
+        values ('0193a000-0000-7000-8000-00000000f007', '${COMERCIO}', '${P}', '${SEDE}', 'recepcion', 1000, now())`),
+    ).toMatch(/movimientos_stock_recepcion_chk/)
+  })
 })

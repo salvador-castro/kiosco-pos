@@ -7,7 +7,7 @@ import { and, eq, getTableColumns, getTableName, sql, type SQL } from 'drizzle-o
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import { z } from 'zod'
 import { errorPg } from '../db/errores'
-import { perfiles, turnos, ventas } from '../db/schema'
+import { envios, perfiles, turnos, ventas } from '../db/schema'
 import type { DbLike } from '../db/tipo'
 import type { Dispositivo } from '../panel/vincular'
 import { TABLAS_PUSH, type TablaPush } from './tablas'
@@ -118,6 +118,15 @@ async function validarAlcance(
   if (tabla === 'cobros_vale') {
     await ventaOTurnoDeLaCaja(db, caja, 'turno', String(fila.turno_id))
   }
+  if (tabla === 'recepciones') {
+    const [e] = await db
+      .select({ sedeId: envios.sedeId, estado: envios.estado })
+      .from(envios)
+      .where(and(eq(envios.id, String(fila.envio_id)), eq(envios.comercioId, caja.comercioId)))
+    if (!e) throw new Rechazado('referencia_faltante', 'El envío no existe')
+    if (e.sedeId !== caja.sedeId) throw new Rechazado('ajeno', 'El envío es de otra sede')
+    if (e.estado === 'anulado') throw new Rechazado('invalido', 'El envío fue anulado')
+  }
   if (tabla === 'perfiles') {
     // Panel accounts (with email): a caja can change their name or PIN, not their role,
     // nor disable or delete them (only from the panel).
@@ -199,6 +208,17 @@ async function aplicar(db: DbLike, caja: Dispositivo, tabla: string, filaCruda: 
     escritas = await insert
       .onConflictDoUpdate({ target: objetivo, set, setWhere: and(...condiciones) })
       .returning({ x: sql`1` })
+  }
+  // A new reception marks its envío as received (the cajas of the sede get it in the pull).
+  if (tabla === 'recepciones' && escritas.length > 0) {
+    await db
+      .update(envios)
+      .set({
+        estado: 'recibido',
+        recibidoEn: fila.created_at as Date,
+        recibidoPor: String(fila.perfil_id),
+      })
+      .where(and(eq(envios.id, String(fila.envio_id)), eq(envios.comercioId, caja.comercioId)))
   }
   // Nothing written: a repeated or older change (fine), or someone else's id (rejected).
   if (escritas.length === 0 && !(await esPropia(db, caja, tabla, def, clave))) {

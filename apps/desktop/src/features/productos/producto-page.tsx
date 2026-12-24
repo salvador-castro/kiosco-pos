@@ -102,6 +102,7 @@ function FormularioProducto({
   // read-only on existing products; their sede's values go in "Por sede". On a new
   // product they set the price (it also becomes their sede's own price) but no cost.
   const puedeGeneral = usePuede('productos.precio_general')
+  const puedeStock = usePuede('stock.gestionar')
   const bloqueaGenerales = !!id && !puedeGeneral
   const ayudaGeneral = (deTuSede: string) =>
     `Lo cambian el dueño o el admin. ${deTuSede} de tu sede está en «Por sede».`
@@ -186,9 +187,16 @@ function FormularioProducto({
       titulo={id ? 'Editar producto' : 'Nuevo producto'}
       descripcion={stock !== null ? `Stock en esta sede: ${stock}` : undefined}
       acciones={
-        <Button variant="ghost" onClick={() => void navigate('/productos')}>
-          <ArrowLeft /> Volver
-        </Button>
+        <>
+          {id && puedeStock && (
+            <Button variant="outline" onClick={() => void navigate(`/productos/${id}/stock`)}>
+              Stock e historial
+            </Button>
+          )}
+          <Button variant="ghost" onClick={() => void navigate('/productos')}>
+            <ArrowLeft /> Volver
+          </Button>
+        </>
       }
     >
       <form

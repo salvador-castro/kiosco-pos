@@ -566,3 +566,48 @@ fn migra_sedes_a_datos_fiscales() {
     )
     .unwrap();
 }
+
+/// 0009_stock_envios rebuilds `movimientos_stock` (new `recepcion_id`, `recepcion` type):
+/// existing movements and the `stock_actual` view survive.
+#[test]
+fn migra_movimientos_stock_a_recepciones() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = Db::open(&dir.path().join("kiosco.db")).unwrap();
+    let hasta_v9 = &migrations::MIGRATIONS[..9];
+    assert_eq!(hasta_v9.last().unwrap().0, "0008_vales");
+    db.with_conn(|c| migrations::run_with(c, hasta_v9, None, "test"))
+        .unwrap();
+    db.with_conn(|c| {
+        Ok(c.execute_batch(
+            "insert into sedes (id, nombre, codigo) values ('sd1', 'Medrano', 'MED');
+             insert into cajas (id, sede_id, nombre, numero) values ('c1', 'sd1', 'Caja 1', 1);
+             insert into perfiles (id, nombre, rol, pin_hash) values ('admin1', 'Ana', 'admin', 'x');
+             insert into productos (id, nombre, precio_venta) values ('p1', 'Alfajor', 100000);
+             insert into movimientos_stock (id, producto_id, sede_id, tipo, cantidad, motivo, perfil_id, caja_id)
+               values ('m1', 'p1', 'sd1', 'ajuste', 10000, 'stock inicial', 'admin1', 'c1'),
+                      ('m2', 'p1', 'sd1', 'venta', -3000, null, 'admin1', 'c1');",
+        )?)
+    })
+    .unwrap();
+    let report = db
+        .with_conn(|c| migrations::run_with(c, migrations::MIGRATIONS, None, "test"))
+        .unwrap();
+    assert_eq!(report.from_version, 9);
+
+    let uno = |sql: &str| -> Json {
+        let r = db.query(&stmt(sql, vec![], Method::Get)).unwrap().rows;
+        r.as_array().unwrap()[0].clone()
+    };
+    assert_eq!(
+        uno("select stock from stock_actual where producto_id = 'p1' and sede_id = 'sd1'"),
+        json!(7000)
+    );
+    assert_eq!(
+        uno("select count(*) from movimientos_stock where recepcion_id is null"),
+        json!(2)
+    );
+    assert_eq!(
+        uno("select count(*) from pragma_foreign_key_check"),
+        json!(0)
+    );
+}

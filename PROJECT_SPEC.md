@@ -148,7 +148,7 @@ Todas las tablas sincronizables llevan: `id uuid pk`, `comercio_id`, `created_at
 - `productos` (nivel comercio): código de barras (único por comercio, admite varios códigos vía `producto_codigos`), nombre, categoría, proveedor, **`unidad_venta` (`unidad` | `kg`)**, `costo`, `margen_bps`, `precio_venta` (**precio general**), `alicuota_iva_bps`, `stock_minimo`, `controla_stock`, `activo`.
 - `producto_sede`: producto + sede (único): **habilitado**, `precio_venta` propio opcional (si es null se usa el general), `stock_minimo` propio opcional.
 - `historial_precios`: producto, **sede (null = precio general)**, precio anterior, precio nuevo, usuario, motivo, `lote_id` (para actualizaciones masivas).
-- `movimientos_stock`: producto, **sede**, caja, tipo (`compra` | `venta` | `ajuste` | `anulacion` | `merma`), cantidad (±), costo unitario, motivo, referencia (venta_id / compra_id), usuario. Stock = suma por **(producto, sede)**.
+- `movimientos_stock`: producto, **sede**, caja, tipo (`compra` | `venta` | `ajuste` | `anulacion` | `merma` | `recepcion`), cantidad (±), costo unitario, motivo, referencia (venta_id / compra_id / recepcion_id), usuario. Stock = suma por **(producto, sede)**.
 - `compras` + `compra_items`: ingreso de mercadería por remito o factura de proveedor, por sede.
 - `turnos` (antes `sesiones_caja`): caja, sede, **usuario dueño del turno**, apertura (monto sugerido por el traspaso, monto confirmado, diferencia de apertura), cierre (arqueo, efectivo que queda en caja), diferencia, estado, cierre forzado (quién y quién autorizó).
 - `arqueos_caja`: turno, medio de pago, calculado, declarado.
@@ -194,7 +194,11 @@ Generá las migraciones con Drizzle (`apps/web/db/migrations`), con índices (c�
 - Alertas de stock mínimo (el de la sede, si está definido) y listado de faltantes para hacer el pedido.
 - **Stock negativo configurable en Ajustes:** `permitir` | `avisar` (default) | `bloquear`.
 - Historial de movimientos por producto y sede.
-- **Dónde va cada parte:** compras y envíos los hace el dueño desde cualquier lugar, así que encajan en el **panel web**; la **recepción** va en la **app de la caja**. La ubicación exacta de cada pantalla se define al planificar el bloque de stock.
+- **Dónde va cada parte (0.7.0, 24/12):**
+  - **Panel web, "Compras":** nueva compra (proveedor existente o nuevo, comprobante, fecha, ítems con cantidad, costo y reparto por sede; muestra lo "sin asignar"), envío sin compra, lista de envíos con lo enviado y lo recibido (las diferencias se marcan en rojo) y **anular** un envío pendiente. La compra cambia el costo y anota el cambio en el historial de precios; el precio de venta no cambia (el margen se recalcula).
+  - **Caja, "Envíos":** los envíos pendientes de la sede; se carga lo que llegó (vacío = lo enviado) y, si algo no coincide, una nota obligatoria. La recepción sube al servidor, que marca el envío como recibido; un envío se recibe una sola vez.
+  - **Caja, "Stock e historial"** (desde el producto, `stock.gestionar`): sumar o restar por conteo, merma, y la lista de movimientos de la sede.
+  - **Caja, Productos → "Faltantes":** activos que controlan stock y están en su mínimo o debajo.
 
 ### 6.4 Caja / turnos
 - **Varios turnos por día por caja, cada uno de un usuario** (por ejemplo 8–12, 12–17 y 17–22). Solo el dueño del turno vende en él.

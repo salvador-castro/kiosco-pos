@@ -71,6 +71,20 @@
       "when": 1798087264433,
       "tag": "0009_panel_productos",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798087600679,
+      "tag": "0010_stock_envios",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798087618166,
+      "tag": "0011_stock_envios_triggers",
+      "breakpoints": true
     }
   ]
 }
