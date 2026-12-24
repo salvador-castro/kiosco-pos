@@ -240,4 +240,37 @@ describe('migraciones del servidor', () => {
         values ('0193a000-0000-7000-8000-00000000f007', '${COMERCIO}', '${P}', '${SEDE}', 'recepcion', 1000, now())`),
     ).toMatch(/movimientos_stock_recepcion_chk/)
   })
+  it('comprobantes: cambio_tx, versión y checks de CAE y número', async () => {
+    const T = '0193a000-0000-7000-8000-00000000f101'
+    const V = '0193a000-0000-7000-8000-00000000f102'
+    await pg.exec(`
+      insert into turnos (id, comercio_id, sede_id, caja_id, numero, perfil_id, abierto_en)
+        values ('${T}', '${COMERCIO}', '${SEDE}', '${CAJA}', 9, '${PERFIL}', now());
+      insert into ventas (id, comercio_id, sede_id, caja_id, turno_id, perfil_id, numero, fecha, subtotal, total)
+        values ('${V}', '${COMERCIO}', '${SEDE}', '${CAJA}', '${T}', '${PERFIL}', 99, now(), 100, 100);
+    `)
+    const ins = (id: string, tipo = 6, estado = 'pendiente') =>
+      `insert into comprobantes (id, comercio_id, sede_id, caja_id, venta_id, ambiente, cuit, punto_venta, tipo, total, neto, iva, alicuotas, estado)
+        values ('${id}', '${COMERCIO}', '${SEDE}', '${CAJA}', '${V}', 'homologacion', '20123456786', 3, ${tipo}, 100, 83, 17, '[]', '${estado}')`
+    expect(await err(ins('0193a000-0000-7000-8000-00000000f103', 6, 'autorizado'))).toMatch(
+      /comprobantes_autorizado_chk/,
+    )
+    expect(await err(ins('0193a000-0000-7000-8000-00000000f104', 2))).toMatch(
+      /comprobantes_tipo_chk/,
+    )
+    await pg.exec(ins('0193a000-0000-7000-8000-00000000f105'))
+    // One invoice per sale.
+    expect(await err(ins('0193a000-0000-7000-8000-00000000f106'))).toMatch(
+      /comprobantes_factura_key/,
+    )
+    expect(await err(`update comprobantes set estado = 'en_proceso'`)).toMatch(
+      /comprobantes_numero_chk/,
+    )
+    await pg.exec(`update comprobantes set estado = 'en_proceso', numero = 1, fecha = current_date`)
+    const r = await pg.query<{ tx: string; v: number }>(
+      `select cambio_tx::text as tx, version as v from comprobantes`,
+    )
+    expect(Number(r.rows[0]!.tx)).toBeGreaterThan(0)
+    expect(r.rows[0]!.v).toBe(2)
+  })
 })

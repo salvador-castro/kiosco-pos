@@ -439,5 +439,6 @@ export const TABLAS_PULL = [
   'movimientos_stock',
   'vales',
   'cobros_vale',
+  'comprobantes',
 ] as const
 export type TablaPull = (typeof TABLAS_PULL)[number]

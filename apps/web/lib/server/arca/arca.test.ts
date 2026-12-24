@@ -122,6 +122,26 @@ describe('WSFE', () => {
     })
   })
 
+  it('Factura B con varias alícuotas: un AlicIva por alícuota', () => {
+    const d = detalle({
+      ...base,
+      total: 231_50,
+      iva: 31_50,
+      alicuotas: [
+        { idArca: 4, base: 100_00, iva: 10_50 },
+        { idArca: 5, base: 100_00, iva: 21_00 },
+      ],
+    })
+    expect(d).toMatchObject({ ImpTotal: '231.50', ImpNeto: '200.00', ImpIVA: '31.50' })
+    expect(d.Iva).toEqual({
+      AlicIva: [
+        { Id: '4', BaseImp: '100.00', Importe: '10.50' },
+        { Id: '5', BaseImp: '100.00', Importe: '21.00' },
+      ],
+    })
+    expect(() => detalleCae({ ...base, alicuotas: [{ idArca: 5, base: 1, iva: 1 }] })).toThrow()
+  })
+
   it('Factura C: sin IVA discriminado', () => {
     const d = detalle({ ...base, tipo: TIPO_COMPROBANTE.facturaC, iva: 0 })
     expect(d).toMatchObject({ ImpNeto: '121.00', ImpIVA: '0.00' })
@@ -158,7 +178,7 @@ describe('WSFE', () => {
       parsearConsulta({
         ResultGet: { CbteFch: '20261219', ImpTotal: '10', ImpIVA: '0', CodAutorizacion: '7651' },
       }),
-    ).toEqual({ fecha: '20261219', total: 10_00, iva: 0, cae: '7651' })
+    ).toMatchObject({ fecha: '20261219', total: 10_00, iva: 0, cae: '7651' })
   })
 
   it('puntos de venta para web services', () => {

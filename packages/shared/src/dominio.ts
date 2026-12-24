@@ -73,3 +73,10 @@ export type EstadoVenta = (typeof ESTADOS_VENTA)[number]
 /** ARCA state of a sale ('no_fiscal' until Fase 3 invoices it). */
 export const ESTADOS_FISCALES = ['no_fiscal', 'pendiente', 'autorizado', 'rechazado'] as const
 export type EstadoFiscal = (typeof ESTADOS_FISCALES)[number]
+
+/**
+ * An ARCA voucher (server): `en_proceso` while its number is reserved and the request may
+ * have reached ARCA (a retry first asks ARCA whether it was authorized).
+ */
+export const ESTADOS_COMPROBANTE = ['pendiente', 'en_proceso', 'autorizado', 'rechazado'] as const
+export type EstadoComprobante = (typeof ESTADOS_COMPROBANTE)[number]

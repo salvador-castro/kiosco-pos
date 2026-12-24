@@ -39,10 +39,19 @@ const PG: Record<TablaPull, PgTable> = {
   movimientos_stock: s.movimientosStock,
   vales: s.vales,
   cobros_vale: s.cobrosVale,
+  comprobantes: s.comprobantes,
 }
 
 /** Server-only columns that never reach a caja. */
-const OCULTAS = new Set(['comercio_id', 'cambio_tx', 'email', 'ambiente', 'ultimo_sync'])
+const OCULTAS = new Set([
+  'comercio_id',
+  'cambio_tx',
+  'email',
+  'ambiente',
+  'ultimo_sync',
+  'intentos',
+  'proximo_intento',
+])
 
 const cursorSchema = z.object({
   /** Round: [d, h). h = 0 → start a new round from d. */
@@ -75,16 +84,22 @@ function filtro(tabla: TablaPull, cols: Record<string, PgColumn>, caja: Disposit
   // (the caja inserts movements with do-nothing, so the ones it has are kept).
   if (tabla === 'movimientos_stock') return and(base, eq(cols.sedeId!, caja.sedeId))!
   // Envíos, their items and receptions: only the sede's.
-  if (tabla === 'envios' || tabla === 'envio_items' || tabla === 'recepciones') {
+  if (
+    tabla === 'envios' ||
+    tabla === 'envio_items' ||
+    tabla === 'recepciones' ||
+    tabla === 'comprobantes'
+  ) {
     return and(base, eq(cols.sedeId!, caja.sedeId))!
   }
   return base
 }
 
-function serializar(tabla: TablaPull, cols: Record<string, PgColumn>, fila: Fila): Fila {
+export function serializar(tabla: TablaPull, cols: Record<string, PgColumn>, fila: Fila): Fila {
   const out: Fila = {}
   for (const [k, col] of Object.entries(cols)) {
-    if (OCULTAS.has(col.name)) continue
+    // A voucher keeps its environment: the caja marks test (homologación) ones on paper.
+    if (OCULTAS.has(col.name) && !(tabla === 'comprobantes' && col.name === 'ambiente')) continue
     const v = fila[k]
     out[col.name] = v instanceof Date ? v.toISOString() : v
   }

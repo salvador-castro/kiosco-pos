@@ -85,6 +85,20 @@
       "when": 1798087618166,
       "tag": "0011_stock_envios_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798089270924,
+      "tag": "0012_arca_facturacion",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798089271517,
+      "tag": "0013_arca_facturacion_triggers",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,10 @@
-import { toArcaImporte } from '@kiosco/shared'
+import {
+  LETRA_COMPROBANTE,
+  TIPOS_COMPROBANTE,
+  toArcaImporte,
+  type AlicuotaDesglose,
+  type TipoComprobante,
+} from '@kiosco/shared'
 import { ArcaError, URLS_ARCA, escaparXml, postSoap, type AmbienteArca } from './soap'
 import type { TicketAcceso } from './wsaa'
 
@@ -9,13 +15,8 @@ import type { TicketAcceso } from './wsaa'
 
 const NS = 'http://ar.gov.afip.dif.FEV1/'
 
-export const TIPO_COMPROBANTE = {
-  facturaB: 6,
-  notaCreditoB: 8,
-  facturaC: 11,
-  notaCreditoC: 13,
-} as const
-export type TipoComprobante = (typeof TIPO_COMPROBANTE)[keyof typeof TIPO_COMPROBANTE]
+export const TIPO_COMPROBANTE = TIPOS_COMPROBANTE
+export type { TipoComprobante }
 
 export interface AuthWsfe {
   ticket: TicketAcceso
@@ -111,6 +112,8 @@ export interface SolicitudCae {
   total: number
   /** VAT included in the total, in centavos. Factura C has none (monotributo). */
   iva: number
+  /** Breakdown per rate (A/B). Without it, everything is taken as 21%. */
+  alicuotas?: Pick<AlicuotaDesglose, 'idArca' | 'base' | 'iva'>[]
   /** For a credit note: the invoice it cancels (same CUIT). */
   asociado?: {
     tipo: TipoComprobante
@@ -121,18 +124,29 @@ export interface SolicitudCae {
   }
 }
 
-const CLASE_B: readonly number[] = [TIPO_COMPROBANTE.facturaB, TIPO_COMPROBANTE.notaCreditoB]
-
 /**
  * Consumidor final, sin identificar (DocTipo 99, DocNro 0), concept "productos".
  * Factura B carries the 21% VAT breakdown; Factura C carries none.
  */
 export function detalleCae(s: SolicitudCae): string {
-  const esB = CLASE_B.includes(s.tipo)
-  const neto = esB ? s.total - s.iva : s.total
+  // A and B discriminate VAT; C (monotributo) doesn't.
+  const esB = LETRA_COMPROBANTE[s.tipo] !== 'C'
+  const alicuotas = esB ? (s.alicuotas ?? [{ idArca: 5, base: s.total - s.iva, iva: s.iva }]) : []
+  const neto = esB ? alicuotas.reduce((a, x) => a + x.base, 0) : s.total
+  const totalIva = alicuotas.reduce((a, x) => a + x.iva, 0)
+  if (esB && neto + totalIva !== s.total) {
+    throw new ArcaError('El neto más el IVA no da el total del comprobante')
+  }
   const iva = esB
-    ? `<ar:Iva><ar:AlicIva><ar:Id>5</ar:Id><ar:BaseImp>${toArcaImporte(neto)}</ar:BaseImp>` +
-      `<ar:Importe>${toArcaImporte(s.iva)}</ar:Importe></ar:AlicIva></ar:Iva>`
+    ? '<ar:Iva>' +
+      alicuotas
+        .map(
+          (x) =>
+            `<ar:AlicIva><ar:Id>${x.idArca}</ar:Id><ar:BaseImp>${toArcaImporte(x.base)}</ar:BaseImp>` +
+            `<ar:Importe>${toArcaImporte(x.iva)}</ar:Importe></ar:AlicIva>`,
+        )
+        .join('') +
+      '</ar:Iva>'
     : ''
   const a = s.asociado
   const asociado = a
@@ -152,7 +166,7 @@ export function detalleCae(s: SolicitudCae): string {
     '<ar:ImpTotConc>0.00</ar:ImpTotConc>',
     `<ar:ImpNeto>${toArcaImporte(neto)}</ar:ImpNeto>`,
     '<ar:ImpOpEx>0.00</ar:ImpOpEx><ar:ImpTrib>0.00</ar:ImpTrib>',
-    `<ar:ImpIVA>${toArcaImporte(esB ? s.iva : 0)}</ar:ImpIVA>`,
+    `<ar:ImpIVA>${toArcaImporte(totalIva)}</ar:ImpIVA>`,
     '<ar:MonId>PES</ar:MonId><ar:MonCotiz>1</ar:MonCotiz>',
     // RG 5616: receiver's VAT condition, 5 = consumidor final.
     '<ar:CondicionIVAReceptorId>5</ar:CondicionIVAReceptorId>',
@@ -194,6 +208,8 @@ export interface ComprobanteEmitido {
   total: number
   iva: number
   cae: string
+  /** yyyymmdd, or '' if ARCA didn't send it. */
+  caeVencimiento: string
 }
 
 /** ARCA amounts ("121.5") to centavos, without float drift. */
@@ -212,6 +228,7 @@ export function parsearConsulta(r: Nodo): ComprobanteEmitido {
     total: centavosDeArca(c.ImpTotal),
     iva: centavosDeArca(c.ImpIVA),
     cae: String(c.CodAutorizacion ?? ''),
+    caeVencimiento: String(c.FchVto ?? ''),
   }
 }
 

@@ -22,6 +22,7 @@
  */
 import {
   CONDICIONES_IVA,
+  ESTADOS_COMPROBANTE,
   ESTADOS_ENVIO,
   ESTADOS_FISCALES,
   ESTADOS_TURNO,
@@ -77,6 +78,8 @@ export const TIPOS_EVENTO_PANEL = [
   'compra_registrada',
   'envio_creado',
   'envio_anulado',
+  'arca_certificado_cargado',
+  'arca_facturacion_cambiada',
 ] as const
 export type TipoEventoPanel = (typeof TIPOS_EVENTO_PANEL)[number]
 export const tipoEventoPanel = pgEnum('tipo_evento_panel', TIPOS_EVENTO_PANEL)
@@ -89,6 +92,7 @@ export const estadoTurno = pgEnum('estado_turno', ESTADOS_TURNO)
 export const estadoVenta = pgEnum('estado_venta', ESTADOS_VENTA)
 export const estadoFiscal = pgEnum('estado_fiscal', ESTADOS_FISCALES)
 export const estadoEnvio = pgEnum('estado_envio', ESTADOS_ENVIO)
+export const estadoComprobante = pgEnum('estado_comprobante', ESTADOS_COMPROBANTE)
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' })
 const id = () => uuid('id').primaryKey().defaultRandom()
@@ -169,6 +173,12 @@ export const sedes = pgTable(
     inicioActividades: date('inicio_actividades', { mode: 'string' }),
     /** ARCA web-services (RECE) point of sale of this sede. */
     puntoVenta: integer('punto_venta'),
+    /**
+     * Sales from this moment on are invoiced (set from the panel; server-only, never
+     * pushed by a caja). Null = the sede doesn't invoice. Lets the switch from the old
+     * system happen at a chosen time.
+     */
+    facturacionDesde: ts('facturacion_desde'),
     ...sincronizable,
     ...cambioTx,
   },
@@ -874,6 +884,141 @@ export const cobrosVale = pgTable(
     check('cobros_vale_monto_chk', sql`${t.monto} > 0 and ${t.medio}::text <> 'vale'`),
     index('cobros_vale_vale_idx').on(t.valeId),
     index('cobros_vale_cambio_idx').on(t.comercioId, t.cambioTx),
+  ],
+)
+
+// ---------------------------------------------------------------------------
+// Facturación electrónica (ARCA). Solo el servidor escribe estas tablas.
+// ---------------------------------------------------------------------------
+
+/** Certificate + private key (encrypted with ENCRYPTION_KEY) of a CUIT, per environment. */
+export const arcaCertificados = pgTable(
+  'arca_certificados',
+  {
+    id: id(),
+    comercioId: comercioId(),
+    cuit: text('cuit').notNull(),
+    ambiente: ambienteArca('ambiente').notNull(),
+    certPem: text('cert_pem').notNull(),
+    /** cifrar(keyPem, ENCRYPTION_KEY, `arca:<comercio>:<cuit>:<ambiente>`). */
+    keyCifrada: text('key_cifrada').notNull(),
+    sujeto: text('sujeto').notNull(),
+    validoDesde: ts('valido_desde').notNull(),
+    validoHasta: ts('valido_hasta').notNull(),
+    perfilId: uuid('perfil_id').notNull(),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    check('arca_certificados_cuit_chk', sql`${t.cuit} ~ '^[0-9]{11}$'`),
+    uniqueIndex('arca_certificados_cuit_key').on(t.comercioId, t.cuit, t.ambiente),
+    fkComercio('arca_certificados_perfil_fk', t, t.perfilId, perfiles),
+  ],
+)
+
+/**
+ * WSAA access ticket (TA), reused until it expires: ARCA refuses a new one while one is
+ * valid. Token and sign encrypted like the key.
+ */
+export const arcaTokens = pgTable(
+  'arca_tokens',
+  {
+    comercioId: comercioId(),
+    cuit: text('cuit').notNull(),
+    ambiente: ambienteArca('ambiente').notNull(),
+    servicio: text('servicio').notNull(),
+    tokenCifrado: text('token_cifrado').notNull(),
+    signCifrado: text('sign_cifrado').notNull(),
+    expira: ts('expira').notNull(),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.comercioId, t.cuit, t.ambiente, t.servicio] })],
+)
+
+/**
+ * One row per (CUIT, environment, point of sale, type): a lease that serializes the
+ * numbering of that sequence (the request to ARCA happens with the lease held).
+ */
+export const arcaSecuencias = pgTable(
+  'arca_secuencias',
+  {
+    cuit: text('cuit').notNull(),
+    ambiente: ambienteArca('ambiente').notNull(),
+    puntoVenta: integer('punto_venta').notNull(),
+    tipo: integer('tipo').notNull(),
+    bloqueadoHasta: ts('bloqueado_hasta'),
+  },
+  (t) => [primaryKey({ columns: [t.cuit, t.ambiente, t.puntoVenta, t.tipo] })],
+)
+
+/** An invoice or credit note of a sale. Comes down to the cajas of the sede (to print it). */
+export const comprobantes = pgTable(
+  'comprobantes',
+  {
+    id: id(),
+    comercioId: comercioId(),
+    sedeId: uuid('sede_id').notNull(),
+    cajaId: uuid('caja_id').notNull(),
+    ventaId: uuid('venta_id').notNull(),
+    /** A credit note: the invoice it cancels. */
+    asociadoId: uuid('asociado_id'),
+    ambiente: ambienteArca('ambiente').notNull(),
+    cuit: text('cuit').notNull(),
+    puntoVenta: integer('punto_venta').notNull(),
+    tipo: integer('tipo').notNull(),
+    /** Reserved when the request goes out; null while pending. */
+    numero: integer('numero'),
+    /** Voucher date (yyyy-mm-dd, Argentina), set when requested. */
+    fecha: date('fecha', { mode: 'string' }),
+    total: centavos('total').notNull(),
+    neto: centavos('neto').notNull(),
+    iva: centavos('iva').notNull(),
+    /** [{ alicuotaIvaBps, idArca, base, iva }] (empty for C). */
+    alicuotas: jsonb('alicuotas').notNull(),
+    estado: estadoComprobante('estado').notNull().default('pendiente'),
+    cae: text('cae'),
+    caeVencimiento: date('cae_vencimiento', { mode: 'string' }),
+    /** ARCA observations or the last error, for the panel. */
+    observaciones: text('observaciones'),
+    intentos: integer('intentos').notNull().default(0),
+    proximoIntento: ts('proximo_intento'),
+    autorizadoEn: ts('autorizado_en'),
+    ...sincronizable,
+    ...cambioTx,
+  },
+  (t) => [
+    claveComercio('comprobantes', t),
+    fkComercio('comprobantes_sede_fk', t, t.sedeId, sedes),
+    fkComercio('comprobantes_caja_fk', t, t.cajaId, cajas),
+    fkComercio('comprobantes_venta_fk', t, t.ventaId, ventas),
+    foreignKey({
+      name: 'comprobantes_asociado_fk',
+      columns: [t.comercioId, t.asociadoId],
+      foreignColumns: [t.comercioId, t.id],
+    }),
+    check('comprobantes_tipo_chk', sql`${t.tipo} in (1, 3, 6, 8, 11, 13)`),
+    check(
+      'comprobantes_autorizado_chk',
+      sql`(${t.estado} = 'autorizado') = (${t.cae} is not null)`,
+    ),
+    check(
+      'comprobantes_numero_chk',
+      sql`${t.estado} not in ('en_proceso', 'autorizado') or (${t.numero} is not null and ${t.fecha} is not null)`,
+    ),
+    // One invoice per sale and one credit note per invoice.
+    uniqueIndex('comprobantes_factura_key')
+      .on(t.ventaId)
+      .where(sql`${t.asociadoId} is null`),
+    uniqueIndex('comprobantes_nota_credito_key')
+      .on(t.asociadoId)
+      .where(sql`${t.asociadoId} is not null`),
+    uniqueIndex('comprobantes_numero_key')
+      .on(t.cuit, t.ambiente, t.puntoVenta, t.tipo, t.numero)
+      .where(sql`${t.estado} = 'autorizado'`),
+    index('comprobantes_pendientes_idx')
+      .on(t.comercioId, t.createdAt)
+      .where(sql`${t.estado} in ('pendiente', 'en_proceso')`),
+    index('comprobantes_sede_cambio_idx').on(t.comercioId, t.sedeId, t.cambioTx),
   ],
 )
 
