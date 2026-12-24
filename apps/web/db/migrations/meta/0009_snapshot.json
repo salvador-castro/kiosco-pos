@@ -87,12 +87,8 @@
           "name": "arqueos_caja_comercio_id_comercios_id_fk",
           "tableFrom": "arqueos_caja",
           "tableTo": "comercios",
-          "columnsFrom": [
-            "comercio_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -100,14 +96,8 @@
           "name": "arqueos_caja_turno_fk",
           "tableFrom": "arqueos_caja",
           "tableTo": "turnos",
-          "columnsFrom": [
-            "comercio_id",
-            "turno_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "turno_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -293,12 +283,8 @@
           "name": "cajas_comercio_id_comercios_id_fk",
           "tableFrom": "cajas",
           "tableTo": "comercios",
-          "columnsFrom": [
-            "comercio_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -306,12 +292,8 @@
           "name": "cajas_sede_id_sedes_id_fk",
           "tableFrom": "cajas",
           "tableTo": "sedes",
-          "columnsFrom": [
-            "sede_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["sede_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -319,14 +301,8 @@
           "name": "cajas_sede_fk",
           "tableFrom": "cajas",
           "tableTo": "sedes",
-          "columnsFrom": [
-            "comercio_id",
-            "sede_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "sede_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -336,10 +312,7 @@
         "cajas_comercio_id_key": {
           "name": "cajas_comercio_id_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "comercio_id",
-            "id"
-          ]
+          "columns": ["comercio_id", "id"]
         }
       },
       "policies": {},
@@ -463,12 +436,8 @@
           "name": "categorias_comercio_id_comercios_id_fk",
           "tableFrom": "categorias",
           "tableTo": "comercios",
-          "columnsFrom": [
-            "comercio_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -478,10 +447,7 @@
         "categorias_comercio_id_key": {
           "name": "categorias_comercio_id_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "comercio_id",
-            "id"
-          ]
+          "columns": ["comercio_id", "id"]
         }
       },
       "policies": {},
@@ -609,12 +575,8 @@
           "name": "cobros_vale_comercio_id_comercios_id_fk",
           "tableFrom": "cobros_vale",
           "tableTo": "comercios",
-          "columnsFrom": [
-            "comercio_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -622,14 +584,8 @@
           "name": "cobros_vale_vale_fk",
           "tableFrom": "cobros_vale",
           "tableTo": "vales",
-          "columnsFrom": [
-            "comercio_id",
-            "vale_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "vale_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -637,14 +593,8 @@
           "name": "cobros_vale_sede_fk",
           "tableFrom": "cobros_vale",
           "tableTo": "sedes",
-          "columnsFrom": [
-            "comercio_id",
-            "sede_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "sede_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -652,14 +602,8 @@
           "name": "cobros_vale_caja_fk",
           "tableFrom": "cobros_vale",
           "tableTo": "cajas",
-          "columnsFrom": [
-            "comercio_id",
-            "caja_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "caja_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -667,14 +611,8 @@
           "name": "cobros_vale_turno_fk",
           "tableFrom": "cobros_vale",
           "tableTo": "turnos",
-          "columnsFrom": [
-            "comercio_id",
-            "turno_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "turno_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -682,14 +620,8 @@
           "name": "cobros_vale_perfil_fk",
           "tableFrom": "cobros_vale",
           "tableTo": "perfiles",
-          "columnsFrom": [
-            "comercio_id",
-            "perfil_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "perfil_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -914,12 +846,8 @@
           "name": "config_comercio_id_comercios_id_fk",
           "tableFrom": "config",
           "tableTo": "comercios",
-          "columnsFrom": [
-            "comercio_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -927,10 +855,7 @@
       "compositePrimaryKeys": {
         "config_comercio_id_clave_pk": {
           "name": "config_comercio_id_clave_pk",
-          "columns": [
-            "comercio_id",
-            "clave"
-          ]
+          "columns": ["comercio_id", "clave"]
         }
       },
       "uniqueConstraints": {},
@@ -1006,12 +931,8 @@
           "name": "credenciales_perfil_id_perfiles_id_fk",
           "tableFrom": "credenciales",
           "tableTo": "perfiles",
-          "columnsFrom": [
-            "perfil_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["perfil_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1127,12 +1048,8 @@
           "name": "dispositivos_caja_comercio_id_comercios_id_fk",
           "tableFrom": "dispositivos_caja",
           "tableTo": "comercios",
-          "columnsFrom": [
-            "comercio_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1140,12 +1057,8 @@
           "name": "dispositivos_caja_caja_id_cajas_id_fk",
           "tableFrom": "dispositivos_caja",
           "tableTo": "cajas",
-          "columnsFrom": [
-            "caja_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["caja_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1153,12 +1066,8 @@
           "name": "dispositivos_caja_vinculado_por_perfiles_id_fk",
           "tableFrom": "dispositivos_caja",
           "tableTo": "perfiles",
-          "columnsFrom": [
-            "vinculado_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["vinculado_por"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -1166,12 +1075,8 @@
           "name": "dispositivos_caja_revocado_por_perfiles_id_fk",
           "tableFrom": "dispositivos_caja",
           "tableTo": "perfiles",
-          "columnsFrom": [
-            "revocado_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["revocado_por"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1288,12 +1193,8 @@
           "name": "eventos_panel_comercio_id_comercios_id_fk",
           "tableFrom": "eventos_panel",
           "tableTo": "comercios",
-          "columnsFrom": [
-            "comercio_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1301,12 +1202,8 @@
           "name": "eventos_panel_perfil_id_perfiles_id_fk",
           "tableFrom": "eventos_panel",
           "tableTo": "perfiles",
-          "columnsFrom": [
-            "perfil_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["perfil_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1509,12 +1406,8 @@
           "name": "eventos_seguridad_comercio_id_comercios_id_fk",
           "tableFrom": "eventos_seguridad",
           "tableTo": "comercios",
-          "columnsFrom": [
-            "comercio_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1522,12 +1415,8 @@
           "name": "eventos_seguridad_sede_id_sedes_id_fk",
           "tableFrom": "eventos_seguridad",
           "tableTo": "sedes",
-          "columnsFrom": [
-            "sede_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["sede_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1535,12 +1424,8 @@
           "name": "eventos_seguridad_caja_id_cajas_id_fk",
           "tableFrom": "eventos_seguridad",
           "tableTo": "cajas",
-          "columnsFrom": [
-            "caja_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["caja_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1548,12 +1433,8 @@
           "name": "eventos_seguridad_perfil_id_perfiles_id_fk",
           "tableFrom": "eventos_seguridad",
           "tableTo": "perfiles",
-          "columnsFrom": [
-            "perfil_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["perfil_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -1561,12 +1442,8 @@
           "name": "eventos_seguridad_autorizado_por_perfiles_id_fk",
           "tableFrom": "eventos_seguridad",
           "tableTo": "perfiles",
-          "columnsFrom": [
-            "autorizado_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["autorizado_por"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -1574,14 +1451,8 @@
           "name": "eventos_seguridad_turno_fk",
           "tableFrom": "eventos_seguridad",
           "tableTo": "turnos",
-          "columnsFrom": [
-            "comercio_id",
-            "turno_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "turno_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1725,12 +1596,8 @@
           "name": "historial_precios_comercio_id_comercios_id_fk",
           "tableFrom": "historial_precios",
           "tableTo": "comercios",
-          "columnsFrom": [
-            "comercio_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1738,14 +1605,8 @@
           "name": "historial_precios_producto_fk",
           "tableFrom": "historial_precios",
           "tableTo": "productos",
-          "columnsFrom": [
-            "comercio_id",
-            "producto_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "producto_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1753,14 +1614,8 @@
           "name": "historial_precios_sede_fk",
           "tableFrom": "historial_precios",
           "tableTo": "sedes",
-          "columnsFrom": [
-            "comercio_id",
-            "sede_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "sede_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1768,14 +1623,8 @@
           "name": "historial_precios_perfil_fk",
           "tableFrom": "historial_precios",
           "tableTo": "perfiles",
-          "columnsFrom": [
-            "comercio_id",
-            "perfil_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "perfil_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1880,12 +1729,8 @@
           "name": "movimientos_caja_comercio_id_comercios_id_fk",
           "tableFrom": "movimientos_caja",
           "tableTo": "comercios",
-          "columnsFrom": [
-            "comercio_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1893,14 +1738,8 @@
           "name": "movimientos_caja_sede_fk",
           "tableFrom": "movimientos_caja",
           "tableTo": "sedes",
-          "columnsFrom": [
-            "comercio_id",
-            "sede_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "sede_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1908,14 +1747,8 @@
           "name": "movimientos_caja_caja_fk",
           "tableFrom": "movimientos_caja",
           "tableTo": "cajas",
-          "columnsFrom": [
-            "comercio_id",
-            "caja_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "caja_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1923,14 +1756,8 @@
           "name": "movimientos_caja_turno_fk",
           "tableFrom": "movimientos_caja",
           "tableTo": "turnos",
-          "columnsFrom": [
-            "comercio_id",
-            "turno_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "turno_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1938,14 +1765,8 @@
           "name": "movimientos_caja_perfil_fk",
           "tableFrom": "movimientos_caja",
           "tableTo": "perfiles",
-          "columnsFrom": [
-            "comercio_id",
-            "perfil_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "perfil_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1953,14 +1774,8 @@
           "name": "movimientos_caja_autorizado_fk",
           "tableFrom": "movimientos_caja",
           "tableTo": "perfiles",
-          "columnsFrom": [
-            "comercio_id",
-            "autorizado_por"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "autorizado_por"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2128,12 +1943,8 @@
           "name": "movimientos_stock_comercio_id_comercios_id_fk",
           "tableFrom": "movimientos_stock",
           "tableTo": "comercios",
-          "columnsFrom": [
-            "comercio_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2141,14 +1952,8 @@
           "name": "movimientos_stock_producto_fk",
           "tableFrom": "movimientos_stock",
           "tableTo": "productos",
-          "columnsFrom": [
-            "comercio_id",
-            "producto_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "producto_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2156,14 +1961,8 @@
           "name": "movimientos_stock_sede_fk",
           "tableFrom": "movimientos_stock",
           "tableTo": "sedes",
-          "columnsFrom": [
-            "comercio_id",
-            "sede_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "sede_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2171,14 +1970,8 @@
           "name": "movimientos_stock_venta_fk",
           "tableFrom": "movimientos_stock",
           "tableTo": "ventas",
-          "columnsFrom": [
-            "comercio_id",
-            "venta_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "venta_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2186,14 +1979,8 @@
           "name": "movimientos_stock_perfil_fk",
           "tableFrom": "movimientos_stock",
           "tableTo": "perfiles",
-          "columnsFrom": [
-            "comercio_id",
-            "perfil_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "perfil_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2201,14 +1988,8 @@
           "name": "movimientos_stock_caja_fk",
           "tableFrom": "movimientos_stock",
           "tableTo": "cajas",
-          "columnsFrom": [
-            "comercio_id",
-            "caja_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "caja_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2363,12 +2144,8 @@
           "name": "perfil_sedes_comercio_id_comercios_id_fk",
           "tableFrom": "perfil_sedes",
           "tableTo": "comercios",
-          "columnsFrom": [
-            "comercio_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2376,12 +2153,8 @@
           "name": "perfil_sedes_perfil_id_perfiles_id_fk",
           "tableFrom": "perfil_sedes",
           "tableTo": "perfiles",
-          "columnsFrom": [
-            "perfil_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["perfil_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2389,12 +2162,8 @@
           "name": "perfil_sedes_sede_id_sedes_id_fk",
           "tableFrom": "perfil_sedes",
           "tableTo": "sedes",
-          "columnsFrom": [
-            "sede_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["sede_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2402,14 +2171,8 @@
           "name": "perfil_sedes_perfil_fk",
           "tableFrom": "perfil_sedes",
           "tableTo": "perfiles",
-          "columnsFrom": [
-            "comercio_id",
-            "perfil_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "perfil_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2417,14 +2180,8 @@
           "name": "perfil_sedes_sede_fk",
           "tableFrom": "perfil_sedes",
           "tableTo": "sedes",
-          "columnsFrom": [
-            "comercio_id",
-            "sede_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "sede_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2584,12 +2341,8 @@
           "name": "perfiles_comercio_id_comercios_id_fk",
           "tableFrom": "perfiles",
           "tableTo": "comercios",
-          "columnsFrom": [
-            "comercio_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -2599,10 +2352,7 @@
         "perfiles_comercio_id_key": {
           "name": "perfiles_comercio_id_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "comercio_id",
-            "id"
-          ]
+          "columns": ["comercio_id", "id"]
         }
       },
       "policies": {},
@@ -2740,12 +2490,8 @@
           "name": "producto_codigos_comercio_id_comercios_id_fk",
           "tableFrom": "producto_codigos",
           "tableTo": "comercios",
-          "columnsFrom": [
-            "comercio_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2753,14 +2499,8 @@
           "name": "producto_codigos_producto_fk",
           "tableFrom": "producto_codigos",
           "tableTo": "productos",
-          "columnsFrom": [
-            "comercio_id",
-            "producto_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "producto_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2909,12 +2649,8 @@
           "name": "producto_sede_comercio_id_comercios_id_fk",
           "tableFrom": "producto_sede",
           "tableTo": "comercios",
-          "columnsFrom": [
-            "comercio_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2922,14 +2658,8 @@
           "name": "producto_sede_producto_fk",
           "tableFrom": "producto_sede",
           "tableTo": "productos",
-          "columnsFrom": [
-            "comercio_id",
-            "producto_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "producto_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2937,14 +2667,8 @@
           "name": "producto_sede_sede_fk",
           "tableFrom": "producto_sede",
           "tableTo": "sedes",
-          "columnsFrom": [
-            "comercio_id",
-            "sede_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "sede_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3126,12 +2850,8 @@
           "name": "productos_comercio_id_comercios_id_fk",
           "tableFrom": "productos",
           "tableTo": "comercios",
-          "columnsFrom": [
-            "comercio_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -3139,14 +2859,8 @@
           "name": "productos_categoria_fk",
           "tableFrom": "productos",
           "tableTo": "categorias",
-          "columnsFrom": [
-            "comercio_id",
-            "categoria_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "categoria_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3154,14 +2868,8 @@
           "name": "productos_proveedor_fk",
           "tableFrom": "productos",
           "tableTo": "proveedores",
-          "columnsFrom": [
-            "comercio_id",
-            "proveedor_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "proveedor_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3169,14 +2877,8 @@
           "name": "productos_creado_por_fk",
           "tableFrom": "productos",
           "tableTo": "perfiles",
-          "columnsFrom": [
-            "comercio_id",
-            "creado_por"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "creado_por"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3186,10 +2888,7 @@
         "productos_comercio_id_key": {
           "name": "productos_comercio_id_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "comercio_id",
-            "id"
-          ]
+          "columns": ["comercio_id", "id"]
         }
       },
       "policies": {},
@@ -3337,12 +3036,8 @@
           "name": "proveedores_comercio_id_comercios_id_fk",
           "tableFrom": "proveedores",
           "tableTo": "comercios",
-          "columnsFrom": [
-            "comercio_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -3352,10 +3047,7 @@
         "proveedores_comercio_id_key": {
           "name": "proveedores_comercio_id_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "comercio_id",
-            "id"
-          ]
+          "columns": ["comercio_id", "id"]
         }
       },
       "policies": {},
@@ -3568,12 +3260,8 @@
           "name": "sedes_comercio_id_comercios_id_fk",
           "tableFrom": "sedes",
           "tableTo": "comercios",
-          "columnsFrom": [
-            "comercio_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -3583,10 +3271,7 @@
         "sedes_comercio_id_key": {
           "name": "sedes_comercio_id_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "comercio_id",
-            "id"
-          ]
+          "columns": ["comercio_id", "id"]
         }
       },
       "policies": {},
@@ -3724,12 +3409,8 @@
           "name": "sesiones_perfil_id_perfiles_id_fk",
           "tableFrom": "sesiones",
           "tableTo": "perfiles",
-          "columnsFrom": [
-            "perfil_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["perfil_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3737,12 +3418,8 @@
           "name": "sesiones_comercio_id_comercios_id_fk",
           "tableFrom": "sesiones",
           "tableTo": "comercios",
-          "columnsFrom": [
-            "comercio_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -3953,12 +3630,8 @@
           "name": "turnos_comercio_id_comercios_id_fk",
           "tableFrom": "turnos",
           "tableTo": "comercios",
-          "columnsFrom": [
-            "comercio_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -3966,14 +3639,8 @@
           "name": "turnos_sede_fk",
           "tableFrom": "turnos",
           "tableTo": "sedes",
-          "columnsFrom": [
-            "comercio_id",
-            "sede_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "sede_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3981,14 +3648,8 @@
           "name": "turnos_caja_fk",
           "tableFrom": "turnos",
           "tableTo": "cajas",
-          "columnsFrom": [
-            "comercio_id",
-            "caja_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "caja_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3996,14 +3657,8 @@
           "name": "turnos_perfil_fk",
           "tableFrom": "turnos",
           "tableTo": "perfiles",
-          "columnsFrom": [
-            "comercio_id",
-            "perfil_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "perfil_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4011,14 +3666,8 @@
           "name": "turnos_perfil_cierre_fk",
           "tableFrom": "turnos",
           "tableTo": "perfiles",
-          "columnsFrom": [
-            "comercio_id",
-            "perfil_cierre_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "perfil_cierre_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4026,14 +3675,8 @@
           "name": "turnos_autorizado_fk",
           "tableFrom": "turnos",
           "tableTo": "perfiles",
-          "columnsFrom": [
-            "comercio_id",
-            "autorizado_cierre_por"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "autorizado_cierre_por"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4043,10 +3686,7 @@
         "turnos_comercio_id_key": {
           "name": "turnos_comercio_id_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "comercio_id",
-            "id"
-          ]
+          "columns": ["comercio_id", "id"]
         }
       },
       "policies": {},
@@ -4162,12 +3802,8 @@
           "name": "vales_comercio_id_comercios_id_fk",
           "tableFrom": "vales",
           "tableTo": "comercios",
-          "columnsFrom": [
-            "comercio_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -4175,14 +3811,8 @@
           "name": "vales_sede_fk",
           "tableFrom": "vales",
           "tableTo": "sedes",
-          "columnsFrom": [
-            "comercio_id",
-            "sede_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "sede_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4190,14 +3820,8 @@
           "name": "vales_caja_fk",
           "tableFrom": "vales",
           "tableTo": "cajas",
-          "columnsFrom": [
-            "comercio_id",
-            "caja_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "caja_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4205,14 +3829,8 @@
           "name": "vales_venta_fk",
           "tableFrom": "vales",
           "tableTo": "ventas",
-          "columnsFrom": [
-            "comercio_id",
-            "venta_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "venta_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4220,14 +3838,8 @@
           "name": "vales_perfil_fk",
           "tableFrom": "vales",
           "tableTo": "perfiles",
-          "columnsFrom": [
-            "comercio_id",
-            "perfil_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "perfil_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4237,10 +3849,7 @@
         "vales_comercio_id_key": {
           "name": "vales_comercio_id_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "comercio_id",
-            "id"
-          ]
+          "columns": ["comercio_id", "id"]
         }
       },
       "policies": {},
@@ -4380,12 +3989,8 @@
           "name": "venta_items_comercio_id_comercios_id_fk",
           "tableFrom": "venta_items",
           "tableTo": "comercios",
-          "columnsFrom": [
-            "comercio_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -4393,14 +3998,8 @@
           "name": "venta_items_venta_fk",
           "tableFrom": "venta_items",
           "tableTo": "ventas",
-          "columnsFrom": [
-            "comercio_id",
-            "venta_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "venta_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4408,14 +4007,8 @@
           "name": "venta_items_producto_fk",
           "tableFrom": "venta_items",
           "tableTo": "productos",
-          "columnsFrom": [
-            "comercio_id",
-            "producto_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "producto_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4502,12 +4095,8 @@
           "name": "venta_pagos_comercio_id_comercios_id_fk",
           "tableFrom": "venta_pagos",
           "tableTo": "comercios",
-          "columnsFrom": [
-            "comercio_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -4515,14 +4104,8 @@
           "name": "venta_pagos_venta_fk",
           "tableFrom": "venta_pagos",
           "tableTo": "ventas",
-          "columnsFrom": [
-            "comercio_id",
-            "venta_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "venta_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4799,12 +4382,8 @@
           "name": "ventas_comercio_id_comercios_id_fk",
           "tableFrom": "ventas",
           "tableTo": "comercios",
-          "columnsFrom": [
-            "comercio_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["comercio_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -4812,14 +4391,8 @@
           "name": "ventas_sede_fk",
           "tableFrom": "ventas",
           "tableTo": "sedes",
-          "columnsFrom": [
-            "comercio_id",
-            "sede_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "sede_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4827,14 +4400,8 @@
           "name": "ventas_caja_fk",
           "tableFrom": "ventas",
           "tableTo": "cajas",
-          "columnsFrom": [
-            "comercio_id",
-            "caja_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "caja_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4842,14 +4409,8 @@
           "name": "ventas_turno_fk",
           "tableFrom": "ventas",
           "tableTo": "turnos",
-          "columnsFrom": [
-            "comercio_id",
-            "turno_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "turno_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4857,14 +4418,8 @@
           "name": "ventas_perfil_fk",
           "tableFrom": "ventas",
           "tableTo": "perfiles",
-          "columnsFrom": [
-            "comercio_id",
-            "perfil_id"
-          ],
-          "columnsTo": [
-            "comercio_id",
-            "id"
-          ],
+          "columnsFrom": ["comercio_id", "perfil_id"],
+          "columnsTo": ["comercio_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4874,10 +4429,7 @@
         "ventas_comercio_id_key": {
           "name": "ventas_comercio_id_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "comercio_id",
-            "id"
-          ]
+          "columns": ["comercio_id", "id"]
         }
       },
       "policies": {},
@@ -4894,66 +4446,37 @@
     "public.ambiente_arca": {
       "name": "ambiente_arca",
       "schema": "public",
-      "values": [
-        "homologacion",
-        "produccion"
-      ]
+      "values": ["homologacion", "produccion"]
     },
     "public.condicion_iva": {
       "name": "condicion_iva",
       "schema": "public",
-      "values": [
-        "monotributo",
-        "responsable_inscripto"
-      ]
+      "values": ["monotributo", "responsable_inscripto"]
     },
     "public.estado_fiscal": {
       "name": "estado_fiscal",
       "schema": "public",
-      "values": [
-        "no_fiscal",
-        "pendiente",
-        "autorizado",
-        "rechazado"
-      ]
+      "values": ["no_fiscal", "pendiente", "autorizado", "rechazado"]
     },
     "public.estado_turno": {
       "name": "estado_turno",
       "schema": "public",
-      "values": [
-        "abierto",
-        "cerrado"
-      ]
+      "values": ["abierto", "cerrado"]
     },
     "public.estado_venta": {
       "name": "estado_venta",
       "schema": "public",
-      "values": [
-        "completada",
-        "anulada"
-      ]
+      "values": ["completada", "anulada"]
     },
     "public.medio_pago": {
       "name": "medio_pago",
       "schema": "public",
-      "values": [
-        "efectivo",
-        "debito",
-        "credito",
-        "qr_mp",
-        "transferencia",
-        "vale"
-      ]
+      "values": ["efectivo", "debito", "credito", "qr_mp", "transferencia", "vale"]
     },
     "public.rol_usuario": {
       "name": "rol_usuario",
       "schema": "public",
-      "values": [
-        "admin",
-        "duenio",
-        "encargado",
-        "cajero"
-      ]
+      "values": ["admin", "duenio", "encargado", "cajero"]
     },
     "public.tipo_evento_panel": {
       "name": "tipo_evento_panel",
@@ -5002,30 +4525,17 @@
     "public.tipo_movimiento_caja": {
       "name": "tipo_movimiento_caja",
       "schema": "public",
-      "values": [
-        "retiro",
-        "ingreso",
-        "retiro_cierre"
-      ]
+      "values": ["retiro", "ingreso", "retiro_cierre"]
     },
     "public.tipo_movimiento_stock": {
       "name": "tipo_movimiento_stock",
       "schema": "public",
-      "values": [
-        "compra",
-        "venta",
-        "ajuste",
-        "anulacion",
-        "merma"
-      ]
+      "values": ["compra", "venta", "ajuste", "anulacion", "merma"]
     },
     "public.unidad_venta": {
       "name": "unidad_venta",
       "schema": "public",
-      "values": [
-        "unidad",
-        "kg"
-      ]
+      "values": ["unidad", "kg"]
     }
   },
   "schemas": {},
