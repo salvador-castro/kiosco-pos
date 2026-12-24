@@ -135,6 +135,23 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 
 **Hecho sin el usuario (noche del 24/12):** facturación en el servidor y en la caja (0.8.0), estado de las cajas (0.8.1), y en el panel: reportes, edición de productos y precios masivos, usuarios, stock por sede con faltantes, productos a revisar, exportación a CSV y encabezados de seguridad. Todo con tests y la CI en verde. **Lo que queda necesita respuestas (preguntas 1 a 9) o acciones del usuario (pasos de abajo).**
 
+**CRUD completo del administrador online (24/12, noche; todo web, con tests y build en verde):**
+
+- **Sedes y cajas:** editar una sede (nombre, código, domicilio), editar y eliminar cajas (eliminar bloqueado si tiene PC vinculada). Migración `0018`.
+- **Datos fiscales por sede desde el panel:** Sedes y cajas → "Datos fiscales" (razón social, CUIT, condición IVA, inicio de actividades, punto de venta; permiso `arca.configurar`), con aviso cuando faltan. Antes solo se cargaban desde la app de la caja. Cierra el **punto fiscal** de la pregunta sobre configuración online.
+- **Productos:** paginación del catálogo (páginas de 50, Anterior/Siguiente) y **alta manual** de un producto ("Nuevo producto": nombre, códigos, unidad, categoría, costo, precio). Migración `0021` (evento `producto_creado`).
+- **Categorías y proveedores:** ABM (crear, renombrar, eliminar) en Productos → "Categorías y proveedores"; eliminar hace soft-delete y desvincula los productos. Antes solo se creaban al importar/comprar.
+- **Stock:** ajuste manual de existencias por sede (click en la celda; fija el stock real con motivo; se registra como movimiento `ajuste` que baja a las cajas). Permiso `stock.gestionar`.
+- **Compras:** **anular una compra** (cancela los envíos pendientes y revierte con ajustes negativos el stock ya recibido en cada sede; registro append-only `compras_anuladas`, migraciones `0019`+`0020`). **Editar una compra = anular y recargar** (las compras son append-only; decisión del usuario). **Cierra la pregunta 3.**
+- **Aviso de diferencias en la recepción** en el dashboard del Inicio (envíos recibidos con recibido ≠ enviado, con el detalle). **Cierra la pregunta 2.**
+- **Certificado ARCA:** `claveDeEnv()` ahora tira un error claro (503 "falta `ENCRYPTION_KEY`") en vez de un 500 opaco, para diagnosticar "no me deja importar certificados".
+- **Login** estilo TailAdmin (sin accesos sociales ni registro).
+
+**Pendiente del administrador online:**
+
+- **Importar certificados ARCA ("no me deja"):** falta el **texto exacto del error** que ve el usuario. Lo más probable: `ENCRYPTION_KEY` mal configurada en el VPS (32 bytes en base64) —ahora el panel lo dice claro— o el `.key` no está en PEM sin cifrar.
+- **Crear usuarios y cambiar PIN desde el panel (pregunta 8):** el usuario lo dejó "para el final". No implementado.
+
 **Próximo paso exacto:**
 
 0. **Facturación (0.8.0), cuando el usuario quiera probarla:** desplegar (migraciones hasta la 0016). En el panel → Facturación: el ambiente arranca en **homologación**. Para probar sin facturas reales hace falta un **certificado de homologación** (se genera en ARCA con WSASS para el CUIT; el de producción que ya existe no sirve ahí); cargarlo (.crt + .key), activar Campus y vender en la caja: tiene que salir la factura "PRUEBA" con CAE y QR. Después, el día del cambio: apagar el sistema viejo la noche anterior, cargar el certificado de producción, **Pasar a producción** y activar Campus. Revisar el QR con el celular (abre la página de ARCA).
