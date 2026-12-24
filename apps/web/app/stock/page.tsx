@@ -1,6 +1,6 @@
 'use client'
 
-import { escribirCsv, formatCantidad } from '@kiosco/shared'
+import { escribirCsv, formatCantidad, parseCantidad, type UnidadVenta } from '@kiosco/shared'
 import { useCallback, useEffect, useState } from 'react'
 import { useMe } from '@/components/panel/encabezado'
 import { Shell } from '@/components/panel/shell'
@@ -8,7 +8,17 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { api, mensajeDeError } from '@/lib/cliente'
+
+interface Ajuste {
+  productoId: string
+  nombre: string
+  sedeId: string
+  sedeNombre: string
+  unidadVenta: UnidadVenta
+  actual: number
+}
 
 interface StockEnSede {
   sedeId: string
@@ -72,6 +82,7 @@ export default function StockPage() {
   const [proveedores, setProveedores] = useState<{ id: string; nombre: string }[]>([])
   const [r, setR] = useState<Existencias | null>(null)
   const [errorLista, setErrorLista] = useState<string | null>(null)
+  const [ajuste, setAjuste] = useState<Ajuste | null>(null)
 
   const cargar = useCallback(async (b: string, prov: string, faltantes: boolean) => {
     try {
@@ -102,8 +113,20 @@ export default function StockPage() {
   if (error) return <p className="p-6 text-destructive">{error}</p>
   if (!me) return <p className="p-6 text-muted-foreground">Cargando…</p>
 
+  const puedeAjustar = me.permisos.includes('stock.gestionar')
+
   return (
     <Shell me={me} titulo="Stock">
+      {ajuste && (
+        <AjustarStock
+          ajuste={ajuste}
+          onCerrar={() => setAjuste(null)}
+          onHecho={() => {
+            setAjuste(null)
+            void cargar(busqueda, proveedorId, soloFaltantes)
+          }}
+        />
+      )}
       <Card>
         <CardHeader>
           <CardTitle>Stock por sede</CardTitle>
@@ -196,8 +219,8 @@ export default function StockPage() {
                             </td>
                           )
                         }
-                        return (
-                          <td key={s.id} className="py-2 pr-3 text-right tabular-nums">
+                        const valor = (
+                          <>
                             <span className={x.faltante ? 'font-medium text-destructive' : ''}>
                               {formatCantidad(x.stock, p.unidadVenta)}
                             </span>
@@ -211,6 +234,31 @@ export default function StockPage() {
                                 falta
                               </Badge>
                             )}
+                          </>
+                        )
+                        return (
+                          <td key={s.id} className="py-2 pr-3 text-right tabular-nums">
+                            {puedeAjustar ? (
+                              <button
+                                type="button"
+                                className="rounded px-1 underline-offset-2 hover:bg-accent hover:underline"
+                                title="Ajustar stock"
+                                onClick={() =>
+                                  setAjuste({
+                                    productoId: p.id,
+                                    nombre: p.nombre,
+                                    sedeId: s.id,
+                                    sedeNombre: s.nombre,
+                                    unidadVenta: p.unidadVenta,
+                                    actual: x.stock,
+                                  })
+                                }
+                              >
+                                {valor}
+                              </button>
+                            ) : (
+                              valor
+                            )}
                           </td>
                         )
                       })}
@@ -223,5 +271,83 @@ export default function StockPage() {
         </CardContent>
       </Card>
     </Shell>
+  )
+}
+
+function AjustarStock({
+  ajuste,
+  onCerrar,
+  onHecho,
+}: {
+  ajuste: Ajuste
+  onCerrar: () => void
+  onHecho: () => void
+}) {
+  const [cantidad, setCantidad] = useState(formatCantidad(ajuste.actual, ajuste.unidadVenta))
+  const [motivo, setMotivo] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [enviando, setEnviando] = useState(false)
+
+  async function guardar() {
+    setError(null)
+    const nueva = parseCantidad(cantidad, ajuste.unidadVenta)
+    if (nueva === null || nueva < 0) return setError('Cantidad inválida')
+    if (!motivo.trim()) return setError('Ingresá el motivo del ajuste')
+    setEnviando(true)
+    try {
+      await api('/api/existencias/ajuste', {
+        body: {
+          productoId: ajuste.productoId,
+          sedeId: ajuste.sedeId,
+          cantidadNueva: nueva,
+          motivo: motivo.trim(),
+        },
+      })
+      onHecho()
+    } catch (e) {
+      setError(mensajeDeError(e))
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Ajustar stock</CardTitle>
+        <CardDescription>
+          {ajuste.nombre} · {ajuste.sedeNombre} · actual:{' '}
+          {formatCantidad(ajuste.actual, ajuste.unidadVenta)}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="aj-cantidad">Stock real</Label>
+          <Input
+            id="aj-cantidad"
+            inputMode="decimal"
+            className="w-32"
+            value={cantidad}
+            onChange={(e) => setCantidad(e.target.value)}
+          />
+        </div>
+        <div className="flex flex-1 flex-col gap-1">
+          <Label htmlFor="aj-motivo">Motivo</Label>
+          <Input
+            id="aj-motivo"
+            value={motivo}
+            onChange={(e) => setMotivo(e.target.value)}
+            placeholder="Conteo, rotura, vencimiento…"
+          />
+        </div>
+        <Button onClick={() => void guardar()} disabled={enviando}>
+          Guardar ajuste
+        </Button>
+        <Button variant="ghost" onClick={onCerrar}>
+          Cancelar
+        </Button>
+        {error && <p className="w-full text-sm text-destructive">{error}</p>}
+      </CardContent>
+    </Card>
   )
 }

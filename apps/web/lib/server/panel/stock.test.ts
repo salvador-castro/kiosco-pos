@@ -17,6 +17,7 @@ import type { DbLike } from '../db/tipo'
 import { procesarPull } from '../sync/pull'
 import { procesarPush } from '../sync/push'
 import {
+  ajustarStock,
   anularCompra,
   anularEnvio,
   crearEnvioManual,
@@ -259,5 +260,50 @@ describe('compras y envíos', () => {
       }),
     ).rejects.toMatchObject({ status: 400 })
     expect(await listarEnvios(db, ajeno.comercioId)).toEqual([])
+  })
+})
+
+describe('ajustarStock', () => {
+  it('corrige el stock a un valor con un movimiento ajuste, y rechaza sin cambio', async () => {
+    // Medrano never received the alfajor envío, so its stock starts at 0.
+    const r1 = await ajustarStock(db, actor, {
+      productoId: alfajor,
+      sedeId: med,
+      cantidadNueva: 5_000,
+      motivo: 'Conteo inicial',
+    })
+    expect(r1).toEqual({ cantidadAnterior: 0, cantidadNueva: 5_000 })
+    const r2 = await ajustarStock(db, actor, {
+      productoId: alfajor,
+      sedeId: med,
+      cantidadNueva: 3_000,
+      motivo: 'Faltaban 2',
+    })
+    expect(r2).toEqual({ cantidadAnterior: 5_000, cantidadNueva: 3_000 })
+
+    const movs = (await db.select().from(movimientosStock)).filter(
+      (m) => m.tipo === 'ajuste' && m.productoId === alfajor && m.sedeId === med,
+    )
+    expect(movs.map((m) => m.cantidad).sort((a, b) => a - b)).toEqual([-2_000, 5_000])
+
+    // Setting it to the current value changes nothing.
+    await expect(
+      ajustarStock(db, actor, {
+        productoId: alfajor,
+        sedeId: med,
+        cantidadNueva: 3_000,
+        motivo: 'x',
+      }),
+    ).rejects.toMatchObject({ status: 409 })
+  })
+
+  it('rechaza producto o sede de otro comercio', async () => {
+    await expect(
+      ajustarStock(
+        db,
+        { comercioId: newId(), perfilId: actor.perfilId },
+        { productoId: alfajor, sedeId: med, cantidadNueva: 1_000, motivo: 'x' },
+      ),
+    ).rejects.toMatchObject({ status: 404 })
   })
 })

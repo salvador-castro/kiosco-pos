@@ -488,6 +488,64 @@ export async function anularCompra(
   })
 }
 
+/**
+ * Corrects the stock of a product in a sede to `cantidadNueva` (thousandths) by appending an
+ * `ajuste` movement with the difference. The cajas of the sede pull it on their next sync.
+ */
+export async function ajustarStock(
+  db: DbLike,
+  actor: Actor,
+  d: { productoId: string; sedeId: string; cantidadNueva: number; motivo: string },
+  ahora = new Date(),
+): Promise<{ cantidadAnterior: number; cantidadNueva: number }> {
+  const [prod] = await db
+    .select({ id: productos.id })
+    .from(productos)
+    .where(
+      and(
+        eq(productos.comercioId, actor.comercioId),
+        eq(productos.id, d.productoId),
+        isNull(productos.deletedAt),
+      ),
+    )
+  if (!prod) throw new ApiError(404, 'producto_inexistente', 'El producto no existe')
+  const [sede] = await db
+    .select({ id: sedes.id })
+    .from(sedes)
+    .where(
+      and(eq(sedes.comercioId, actor.comercioId), eq(sedes.id, d.sedeId), isNull(sedes.deletedAt)),
+    )
+  if (!sede) throw new ApiError(404, 'sede_inexistente', 'La sede no existe')
+
+  const [actual] = await db
+    .select({ total: sql<number>`coalesce(sum(${movimientosStock.cantidad}), 0)::int` })
+    .from(movimientosStock)
+    .where(
+      and(
+        eq(movimientosStock.comercioId, actor.comercioId),
+        eq(movimientosStock.productoId, d.productoId),
+        eq(movimientosStock.sedeId, d.sedeId),
+      ),
+    )
+  const cantidadAnterior = actual?.total ?? 0
+  const delta = d.cantidadNueva - cantidadAnterior
+  if (delta === 0) {
+    throw new ApiError(409, 'sin_cambios', 'El stock ya es ese valor')
+  }
+  await db.insert(movimientosStock).values({
+    id: newId(),
+    comercioId: actor.comercioId,
+    productoId: d.productoId,
+    sedeId: d.sedeId,
+    tipo: 'ajuste',
+    cantidad: delta,
+    motivo: d.motivo,
+    perfilId: actor.perfilId,
+    createdAt: ahora,
+  })
+  return { cantidadAnterior, cantidadNueva: d.cantidadNueva }
+}
+
 export interface CompraPanel {
   id: string
   fecha: string
