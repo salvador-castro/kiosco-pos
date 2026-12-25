@@ -312,13 +312,16 @@ export interface DatosFiscalesArca {
   inicioActividades: string | null
   /** Whether the padrón (constancia de inscripción) lookup worked. */
   padron: 'ok' | 'no_autorizado' | 'error'
+  /** ARCA's own message when the points-of-sale lookup failed (null on success). */
+  aviso: string | null
 }
 
 /**
- * For the fiscal-data form: the points of sale (wsfe, always available because the cert already
- * invoices) plus the taxpayer's name, IVA condition and activity start (padrón, which needs the
- * cert authorized for `ws_sr_constancia_inscripcion`). A padrón failure never blocks the points
- * of sale: those fields just stay empty and the UI says why.
+ * For the fiscal-data form: the points of sale (wsfe) plus the taxpayer's name, IVA condition and
+ * activity start (padrón, which needs the cert authorized for `ws_sr_constancia_inscripcion`). The
+ * two lookups are independent and neither blocks the form: a failure in either is reported (the
+ * ARCA message for points of sale, a flag for padrón) instead of turning into a 500. Only a truly
+ * unexpected (non-ARCA) error propagates.
  */
 export async function autocompletarDatosFiscales(
   db: DbLike,
@@ -329,19 +332,26 @@ export async function autocompletarDatosFiscales(
   ahora = new Date(),
 ): Promise<DatosFiscalesArca> {
   const base = { comercioId: auth.comercioId, cuit: q.cuit, ambiente: q.ambiente }
-  const credWsfe = await credencialesArca(db, cliente, clave, base, ahora)
-  const puntosVenta = (await cliente.puntos(q.ambiente, credWsfe))
-    .filter((p) => !p.bloqueado && !p.baja)
-    .map((p) => p.numero)
-    .sort((a, b) => a - b)
-
   const out: DatosFiscalesArca = {
-    puntosVenta,
+    puntosVenta: [],
     razonSocial: null,
     condicionIva: null,
     inicioActividades: null,
     padron: 'ok',
+    aviso: null,
   }
+
+  try {
+    const credWsfe = await credencialesArca(db, cliente, clave, base, ahora)
+    out.puntosVenta = (await cliente.puntos(q.ambiente, credWsfe))
+      .filter((p) => !p.bloqueado && !p.baja)
+      .map((p) => p.numero)
+      .sort((a, b) => a - b)
+  } catch (e) {
+    if (!(e instanceof ArcaError)) throw e
+    out.aviso = e.message
+  }
+
   try {
     const credPadron = await credencialesArca(db, cliente, clave, base, ahora, SERVICIO_PADRON)
     const d = await cliente.padron(q.ambiente, credPadron)
@@ -349,8 +359,8 @@ export async function autocompletarDatosFiscales(
     out.condicionIva = d.condicionIva
     out.inicioActividades = d.inicioActividades
   } catch (e) {
-    // The cert works for wsfe (points of sale came back), so a padrón failure is almost always
-    // "this certificate isn't authorized for the constancia de inscripción service" in ARCA.
+    // wsfe works for this cert, so a padrón failure is almost always "this certificate isn't
+    // authorized for the constancia de inscripción service" in ARCA.
     out.padron = e instanceof ArcaError ? 'no_autorizado' : 'error'
   }
   return out

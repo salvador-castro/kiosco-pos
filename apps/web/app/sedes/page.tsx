@@ -502,6 +502,7 @@ interface DatosFiscalesArca {
   condicionIva: string | null
   inicioActividades: string | null
   padron: 'ok' | 'no_autorizado' | 'error'
+  aviso: string | null
 }
 
 function EditarDatosFiscales({
@@ -564,7 +565,9 @@ function EditarDatosFiscales({
         setPuntoVenta(String(d.puntosVenta[0]))
 
       const partes: string[] = []
-      if (d.puntosVenta.length === 0) partes.push('ARCA no devolvió puntos de venta habilitados.')
+      if (d.aviso) partes.push(`Puntos de venta: ${d.aviso}`)
+      else if (d.puntosVenta.length === 0)
+        partes.push('ARCA no devolvió puntos de venta habilitados.')
       else if (d.puntosVenta.length > 1)
         partes.push(`Puntos de venta habilitados: ${d.puntosVenta.join(', ')} (elegí el que uses).`)
       if (d.padron === 'no_autorizado')
