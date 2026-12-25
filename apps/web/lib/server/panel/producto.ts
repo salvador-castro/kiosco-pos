@@ -416,3 +416,56 @@ export async function editarProducto(
     })
   })
 }
+
+/**
+ * Deletes a product (soft delete): sets `deleted_at` on the product and on its codes and
+ * per-sede rows, so it disappears from the panel and, after the next pull, from the cajas.
+ * The row stays for referential integrity (sales still point to it). Audited.
+ */
+export async function eliminarProducto(db: DbLike, actor: Actor, id: string, ahora = new Date()) {
+  await db.transaction(async (tx) => {
+    const [p] = await tx
+      .select()
+      .from(productos)
+      .where(
+        and(
+          eq(productos.comercioId, actor.comercioId),
+          eq(productos.id, id),
+          isNull(productos.deletedAt),
+        ),
+      )
+      .for('update')
+    if (!p) throw new ApiError(404, 'producto_inexistente', 'El producto no existe')
+    const borrar = { deletedAt: ahora }
+    await tx
+      .update(productos)
+      .set(borrar)
+      .where(and(eq(productos.comercioId, actor.comercioId), eq(productos.id, id)))
+    await tx
+      .update(productoCodigos)
+      .set(borrar)
+      .where(
+        and(
+          eq(productoCodigos.comercioId, actor.comercioId),
+          eq(productoCodigos.productoId, id),
+          isNull(productoCodigos.deletedAt),
+        ),
+      )
+    await tx
+      .update(productoSede)
+      .set(borrar)
+      .where(
+        and(
+          eq(productoSede.comercioId, actor.comercioId),
+          eq(productoSede.productoId, id),
+          isNull(productoSede.deletedAt),
+        ),
+      )
+    await tx.insert(eventosPanel).values({
+      tipo: 'producto_editado',
+      comercioId: actor.comercioId,
+      perfilId: actor.perfilId,
+      detalle: { productoId: id, nombre: p.nombre, eliminado: true },
+    })
+  })
+}

@@ -44,6 +44,8 @@ export const PERMISOS = {
   'productos.precio_general': NEGOCIO,
   /** Review products created by encargados (enable in other sedes, general price). */
   'productos.revisar': NEGOCIO,
+  /** Delete a product (soft delete: hidden everywhere, synced to the cajas). */
+  'productos.eliminar': NEGOCIO,
   /** Stock adjustments and shrinkage (mandatory reason). Encargado: only their sedes. */
   'stock.gestionar': GESTION,
   /** Purchases from suppliers (updates the product cost) and their split across sedes. */

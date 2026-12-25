@@ -1,7 +1,12 @@
 import { z } from 'zod'
 import { ApiError, apiRoute } from '@/lib/server/api'
 import { db } from '@/lib/server/db'
-import { detalleProducto, editarProducto, productoEdicionSchema } from '@/lib/server/panel/producto'
+import {
+  detalleProducto,
+  editarProducto,
+  eliminarProducto,
+  productoEdicionSchema,
+} from '@/lib/server/panel/producto'
 
 const idDe = (params: Record<string, string | string[] | undefined>) => {
   const id = z.uuid().safeParse(params.id)
@@ -21,3 +26,9 @@ export const POST = apiRoute(
     return Response.json({ ok: true })
   },
 )
+
+/** Deletes a product (soft delete). Admin and dueño only. */
+export const DELETE = apiRoute({ permiso: 'productos.eliminar' }, async ({ auth, params }) => {
+  await eliminarProducto(db(), auth, idDe(params))
+  return Response.json({ ok: true })
+})

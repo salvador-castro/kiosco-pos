@@ -18,6 +18,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api, mensajeDeError } from '@/lib/cliente'
+import { useMe } from '@/components/panel/encabezado'
 
 type Unidad = 'unidad' | 'kg'
 interface Detalle {
@@ -114,6 +115,29 @@ export function EditarProducto({
   const [f, setF] = useState<Form | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
+  const [eliminando, setEliminando] = useState(false)
+  const { me } = useMe()
+  const puedeEliminar = !!me?.permisos.includes('productos.eliminar')
+
+  async function eliminar() {
+    if (!d) return
+    if (
+      !window.confirm(
+        `¿Eliminar "${d.producto.nombre}"? Dejará de estar en el panel y en las cajas.`,
+      )
+    )
+      return
+    setEliminando(true)
+    setError(null)
+    try {
+      await api(`/api/productos/${d.producto.id}`, { method: 'DELETE' })
+      onGuardado()
+    } catch (e) {
+      setError(mensajeDeError(e))
+    } finally {
+      setEliminando(false)
+    }
+  }
 
   useEffect(() => {
     let vivo = true
@@ -399,12 +423,22 @@ export function EditarProducto({
         )}
         {error && <p className="text-sm text-destructive">{error}</p>}
         <div className="flex gap-2">
-          <Button onClick={() => void guardar()} disabled={guardando}>
+          <Button onClick={() => void guardar()} disabled={guardando || eliminando}>
             {guardando ? 'Guardando…' : 'Guardar'}
           </Button>
-          <Button variant="outline" onClick={onCerrar}>
+          <Button variant="outline" onClick={onCerrar} disabled={eliminando}>
             Cerrar
           </Button>
+          {puedeEliminar && (
+            <Button
+              variant="destructive"
+              className="ml-auto"
+              onClick={() => void eliminar()}
+              disabled={guardando || eliminando}
+            >
+              {eliminando ? 'Eliminando…' : 'Eliminar'}
+            </Button>
+          )}
         </div>
       </CardContent>
     </Card>

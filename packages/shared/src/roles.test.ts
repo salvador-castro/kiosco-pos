@@ -15,6 +15,7 @@ const MATRIZ: Record<Permiso, Record<Rol, boolean>> = {
   'productos.valores_sede': { admin: true, duenio: true, encargado: true, cajero: false },
   'productos.precio_general': { admin: true, duenio: true, encargado: false, cajero: false },
   'productos.revisar': { admin: true, duenio: true, encargado: false, cajero: false },
+  'productos.eliminar': { admin: true, duenio: true, encargado: false, cajero: false },
   'stock.gestionar': { admin: true, duenio: true, encargado: true, cajero: false },
   'compras.gestionar': { admin: true, duenio: true, encargado: false, cajero: false },
   'envios.gestionar': { admin: true, duenio: true, encargado: false, cajero: false },
