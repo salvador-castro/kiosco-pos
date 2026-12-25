@@ -33,7 +33,7 @@ const CSV = [
   'Nombre;Código;Rubro;Precio;Stock inicial',
   'Café chico;6;Cafetería;1800;',
   'Coca 500;7790895000997;Bebidas;2400;12',
-  'Sin precio;7;Bebidas;0;',
+  'Sin precio;7;Bebidas;;',
 ].join('\n')
 
 beforeAll(async () => {

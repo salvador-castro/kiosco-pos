@@ -30,6 +30,7 @@ interface Resultado {
   errorArchivo: string | null
   categoriasNuevas: string[]
   proveedoresNuevos: string[]
+  codigosDescartados: string[]
   creados: number
 }
 
@@ -347,6 +348,12 @@ function Importar({ alTerminar }: { alTerminar: () => void }) {
             {resultado.creados === 0 && resultado.proveedoresNuevos.length > 0 && (
               <p className="text-muted-foreground">
                 Proveedores nuevos: {resultado.proveedoresNuevos.join(', ')}
+              </p>
+            )}
+            {resultado.codigosDescartados.length > 0 && (
+              <p className="text-amber-600 dark:text-amber-500">
+                Se omitieron {resultado.codigosDescartados.length} códigos no numéricos (el producto
+                se importa igual, sin ese código): {resultado.codigosDescartados.join(', ')}
               </p>
             )}
             {resultado.errores.length > 0 && (

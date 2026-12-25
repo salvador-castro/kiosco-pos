@@ -140,6 +140,8 @@ export interface ResultadoImportacion {
   errorArchivo: string | null
   categoriasNuevas: string[]
   proveedoresNuevos: string[]
+  /** Non-numeric codes dropped so the product imports anyway (e.g. "C1"). */
+  codigosDescartados: string[]
   /** Only when confirmed. */
   creados: number
 }
@@ -164,7 +166,13 @@ export async function importarProductos(
   ahora = new Date(),
 ): Promise<ResultadoImportacion> {
   const lectura = leerCsvProductos(d.csv)
-  const vacio = { validas: 0, categoriasNuevas: [], proveedoresNuevos: [], creados: 0 }
+  const vacio = {
+    validas: 0,
+    categoriasNuevas: [],
+    proveedoresNuevos: [],
+    codigosDescartados: lectura.codigosDescartados,
+    creados: 0,
+  }
   if (lectura.errorArchivo) return { ...vacio, errores: [], errorArchivo: lectura.errorArchivo }
 
   if (d.sedeId) {
@@ -260,6 +268,7 @@ export async function importarProductos(
     errorArchivo: null,
     categoriasNuevas,
     proveedoresNuevos,
+    codigosDescartados: lectura.codigosDescartados,
     creados: 0,
   }
   if (!d.confirmar || !validas.length) return resultado

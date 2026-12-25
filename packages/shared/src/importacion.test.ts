@@ -46,14 +46,16 @@ describe('leerCsvProductos', () => {
   })
 
   it('marca los errores por línea y sigue con las demás', () => {
+    // A: precio 0 se acepta. B: el código con letra se descarta y el producto entra igual.
     const r = leerCsvProductos(
       'nombre;codigo;precio;iva\n;1;10;\nA;1;0;\nB;12a;10;\nC;5;10;15\nD;5;10;\nE;5;10;\n',
     )
-    expect(r.filas.map((f) => f.nombre)).toEqual(['D'])
+    expect(r.filas.map((f) => f.nombre)).toEqual(['A', 'B', 'D'])
+    expect(r.filas.find((f) => f.nombre === 'A')).toMatchObject({ precioVenta: 0 })
+    expect(r.filas.find((f) => f.nombre === 'B')?.codigos).toEqual([])
+    expect(r.codigosDescartados).toEqual(['12a'])
     expect(r.errores).toEqual([
       { linea: 2, nombre: '', errores: ['Falta el nombre'] },
-      { linea: 3, nombre: 'A', errores: ['Falta el precio'] },
-      { linea: 4, nombre: 'B', errores: ['Código 12a: el código solo puede tener números'] },
       { linea: 5, nombre: 'C', errores: ['IVA inválido (0, 10,5, 21 o 27)'] },
       { linea: 7, nombre: 'E', errores: ['El código 5 ya está en la línea 6'] },
     ])

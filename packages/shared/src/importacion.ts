@@ -114,6 +114,8 @@ export interface ResultadoLectura {
   errores: ErrorFila[]
   /** Error of the whole file (no header, unknown columns, too many rows). */
   errorArchivo: string | null
+  /** Non-numeric codes dropped so the product imports anyway (e.g. "C1"); reported, not blocking. */
+  codigosDescartados: string[]
 }
 
 /** "12" / "1,5" → thousandths; units only accept whole numbers. Null if invalid. */
@@ -132,28 +134,25 @@ function cantidadImportada(t: string, unidad: UnidadVenta): number | null {
 export function leerCsvProductos(texto: string): ResultadoLectura {
   const filas = parsearCsv(texto)
   const encabezado = filas[0]
-  if (!encabezado) return { filas: [], errores: [], errorArchivo: 'El archivo está vacío' }
+  const archivo = (errorArchivo: string): ResultadoLectura => ({
+    filas: [],
+    errores: [],
+    errorArchivo,
+    codigosDescartados: [],
+  })
+  if (!encabezado) return archivo('El archivo está vacío')
   const campos = encabezado.map((h) => COLUMNAS[normalizar(h)] ?? null)
-  if (!campos.includes('nombre')) {
-    return { filas: [], errores: [], errorArchivo: 'Falta la columna "nombre"' }
-  }
+  if (!campos.includes('nombre')) return archivo('Falta la columna "nombre"')
   if (!campos.includes('precio') && !campos.includes('costo')) {
-    return {
-      filas: [],
-      errores: [],
-      errorArchivo: 'Falta la columna "precio" (o "costo" y "margen")',
-    }
+    return archivo('Falta la columna "precio" (o "costo" y "margen")')
   }
   if (filas.length - 1 > MAX_FILAS_IMPORTACION) {
-    return {
-      filas: [],
-      errores: [],
-      errorArchivo: `Máximo ${MAX_FILAS_IMPORTACION} productos por archivo`,
-    }
+    return archivo(`Máximo ${MAX_FILAS_IMPORTACION} productos por archivo`)
   }
 
   const ok: FilaImportada[] = []
   const errores: ErrorFila[] = []
+  const codigosDescartados: string[] = []
   const codigosVistos = new Map<string, number>()
   filas.slice(1).forEach((celdas, i) => {
     const linea = i + 2
@@ -176,12 +175,17 @@ export function leerCsvProductos(texto: string): ResultadoLectura {
           : null
     if (!unidadVenta) errs.push('Unidad inválida (unidad o kg)')
 
-    const codigos = [...new Set(c.codigos.split(/[\s|/]+/).filter(Boolean))]
-    for (const cod of codigos) {
-      const e = validarCodigoBarras(cod)
-      if (e) errs.push(`Código ${cod}: ${e.toLowerCase()}`)
+    const todosCodigos = [...new Set(c.codigos.split(/[\s|/]+/).filter(Boolean))]
+    const codigos: string[] = []
+    for (const cod of todosCodigos) {
+      // A non-numeric code (e.g. "C1") can't be stored: drop it and keep the product.
+      if (validarCodigoBarras(cod)) {
+        codigosDescartados.push(cod)
+        continue
+      }
       const otra = codigosVistos.get(cod)
       if (otra) errs.push(`El código ${cod} ya está en la línea ${otra}`)
+      else codigos.push(cod)
     }
 
     const costo = c.costo ? parsePesos(c.costo) : 0
@@ -191,7 +195,9 @@ export function leerCsvProductos(texto: string): ResultadoLectura {
     let precio = c.precio ? parsePesos(c.precio) : null
     if (c.precio && precio === null) errs.push('Precio inválido')
     if (precio === null && costo && margen !== null) precio = precioDesdeMargen(costo, margen)
-    if (precio === null || precio <= 0) {
+    // A price of 0 is allowed (e.g. ingredients from the old system): only a missing/invalid
+    // price blocks the row.
+    if (precio === null) {
       if (!errs.some((e) => e.startsWith('Precio'))) errs.push('Falta el precio')
     }
 
@@ -235,5 +241,10 @@ export function leerCsvProductos(texto: string): ResultadoLectura {
       stockMinimo,
     })
   })
-  return { filas: ok, errores, errorArchivo: null }
+  return {
+    filas: ok,
+    errores,
+    errorArchivo: null,
+    codigosDescartados: [...new Set(codigosDescartados)],
+  }
 }
