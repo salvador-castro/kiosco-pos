@@ -101,6 +101,7 @@ export default function LoginPage() {
                       type={verPassword ? 'text' : 'password'}
                       autoComplete="current-password"
                       required
+                      placeholder="Tu contraseña"
                       className="pr-10"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}

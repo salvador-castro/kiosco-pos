@@ -1,6 +1,6 @@
 'use client'
 
-import { CONDICION_IVA_LABEL, CONDICIONES_IVA } from '@kiosco/shared'
+import { CONDICION_IVA_LABEL, CONDICIONES_IVA, formatCuit } from '@kiosco/shared'
 import { FileText, Pencil, Trash2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
@@ -508,6 +508,17 @@ function EditarDatosFiscales({
     await alGuardar()
     onCerrar()
   })
+  // CUIT options from the loaded ARCA certificates (admin only); falls back to a text field.
+  const [cuits, setCuits] = useState<string[]>([])
+  useEffect(() => {
+    let vivo = true
+    api<{ certificados: { cuit: string }[] }>('/api/arca')
+      .then((r) => vivo && setCuits([...new Set(r.certificados.map((c) => c.cuit))]))
+      .catch(() => undefined)
+    return () => {
+      vivo = false
+    }
+  }, [])
   return (
     <form
       className="mt-3 grid gap-3 rounded-lg border border-border bg-background p-3 sm:grid-cols-2"
@@ -538,15 +549,33 @@ function EditarDatosFiscales({
       </div>
       <div className="flex flex-col gap-1">
         <Label htmlFor={`fi-cuit-${sede.id}`} className="text-xs">
-          CUIT
+          CUIT{cuits.length > 0 ? ' (certificado)' : ''}
         </Label>
-        <Input
-          id={`fi-cuit-${sede.id}`}
-          name="cuit"
-          inputMode="numeric"
-          defaultValue={sede.cuit ?? ''}
-          placeholder="20123456783"
-        />
+        {cuits.length > 0 ? (
+          <select
+            id={`fi-cuit-${sede.id}`}
+            name="cuit"
+            className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+            defaultValue={sede.cuit ?? cuits[0] ?? ''}
+          >
+            {sede.cuit && !cuits.includes(sede.cuit) && (
+              <option value={sede.cuit}>{formatCuit(sede.cuit)}</option>
+            )}
+            {cuits.map((c) => (
+              <option key={c} value={c}>
+                {formatCuit(c)}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <Input
+            id={`fi-cuit-${sede.id}`}
+            name="cuit"
+            inputMode="numeric"
+            defaultValue={sede.cuit ?? ''}
+            placeholder="20123456783"
+          />
+        )}
       </div>
       <div className="flex flex-col gap-1">
         <Label htmlFor={`fi-iva-${sede.id}`} className="text-xs">

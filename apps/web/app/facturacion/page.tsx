@@ -204,7 +204,7 @@ export default function FacturacionPage() {
                   {fiscalDe === s.id && (
                     <FiscalSede
                       sede={s}
-                      cuitSugerido={estado.certificados[0]?.cuit ?? ''}
+                      certificados={estado.certificados}
                       onHecho={() => {
                         setFiscalDe(null)
                         setAviso(`Datos fiscales de ${s.nombre} guardados`)
@@ -302,15 +302,17 @@ export default function FacturacionPage() {
 /** Inline fiscal-data editor for a sede, shown next to its "Falta…" on Facturación. */
 function FiscalSede({
   sede,
-  cuitSugerido,
+  certificados,
   onHecho,
 }: {
   sede: Estado['sedes'][number]
-  cuitSugerido: string
+  certificados: Estado['certificados']
   onHecho: () => void
 }) {
+  // One CUIT per loaded certificate: the sede invoices with the CUIT you pick here.
+  const cuitsDisponibles = [...new Set(certificados.map((c) => c.cuit))]
   const [razonSocial, setRazonSocial] = useState(sede.razonSocial ?? '')
-  const [cuit, setCuit] = useState(sede.cuit ?? cuitSugerido)
+  const [cuit, setCuit] = useState(sede.cuit ?? cuitsDisponibles[0] ?? '')
   const [condicionIva, setCondicionIva] = useState(sede.condicionIva ?? '')
   const [puntoVenta, setPuntoVenta] = useState(sede.puntoVenta ? String(sede.puntoVenta) : '')
   const [inicioActividades, setInicio] = useState(sede.inicioActividades ?? '')
@@ -346,21 +348,36 @@ function FiscalSede({
       onSubmit={(e) => void guardar(e)}
     >
       <p className="text-xs text-muted-foreground sm:col-span-2">
-        Datos del emisor para facturar en esta sede. El CUIT viene del certificado; ajustá lo que
-        haga falta.
+        Datos del emisor para facturar en esta sede. Elegí con qué CUIT factura (de los certificados
+        cargados).
       </p>
       <div className="flex flex-col gap-1">
         <Label className="text-xs">Razón social</Label>
         <Input value={razonSocial} onChange={(e) => setRazonSocial(e.target.value)} />
       </div>
       <div className="flex flex-col gap-1">
-        <Label className="text-xs">CUIT</Label>
-        <Input
-          inputMode="numeric"
-          value={cuit}
-          onChange={(e) => setCuit(e.target.value)}
-          placeholder="33714415749"
-        />
+        <Label className="text-xs">CUIT (certificado)</Label>
+        {cuitsDisponibles.length > 0 ? (
+          <select
+            className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+            value={cuit}
+            onChange={(e) => setCuit(e.target.value)}
+          >
+            {!cuitsDisponibles.includes(cuit) && <option value="">Elegí un CUIT</option>}
+            {cuitsDisponibles.map((c) => (
+              <option key={c} value={c}>
+                {formatCuit(c)}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <Input
+            inputMode="numeric"
+            value={cuit}
+            onChange={(e) => setCuit(e.target.value)}
+            placeholder="Cargá primero un certificado"
+          />
+        )}
       </div>
       <div className="flex flex-col gap-1">
         <Label className="text-xs">Condición frente al IVA</Label>
