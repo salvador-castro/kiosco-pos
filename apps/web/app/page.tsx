@@ -13,7 +13,7 @@ import { api, esSinSesion, mensajeDeError } from '@/lib/cliente'
 
 interface Reporte {
   resumen: { ventas: number; total: number; ticketPromedio: number }
-  porDia: { dia: string; total: number }[]
+  porPeriodo: { periodo: string; total: number }[]
   porSede: { nombre: string; total: number }[]
   porMedio: { medio: MedioPago; total: number }[]
 }
@@ -201,8 +201,10 @@ export default function InicioPage() {
                 </Link>
               }
             >
-              {r && r.porDia.length > 0 ? (
-                <VentasPorDia datos={r.porDia} />
+              {r && r.porPeriodo.length > 0 ? (
+                <VentasPorDia
+                  datos={r.porPeriodo.map((p) => ({ dia: p.periodo, total: p.total }))}
+                />
               ) : (
                 <p className="py-10 text-center text-sm text-muted-foreground">
                   Todavía no hay ventas en el período.

@@ -188,6 +188,7 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 - **Importar "igual":** el importador de CSV ahora acepta **precio 0** (ingredientes) y **descarta los códigos no numéricos** (p. ej. `C1`) importando el producto igual sin ese código (la vista previa avisa cuáles). Así entran los 533 de Campus sin trabarse; lo que sobre se borra como admin. Cierra en parte la pregunta 1.
 - **Ticket de ejemplo:** `~/Downloads/kiosco-ticket-ejemplo.txt` (comanda + Factura B + ticket no fiscal) para ver cómo sale el papel.
 - Firma de código del `.exe`: el usuario decidió **no hacerla** por ahora (SmartScreen seguirá avisando al instalar).
+
 4. **Probar el encabezado del ticket** (cambio de la 0.3.3, ya incluido en la 0.5.0): con datos fiscales en la sede, el ticket y el Z llevan arriba, en grande, la **razón social de la sede** (sin repetirla abajo); sin datos fiscales, la del comercio. La condición frente al IVA sale de la sede (Monotributo o Responsable inscripto). Decisión del usuario del 21/12 (opción a).
 5. **Usuario, al final del desarrollo** (decisión del 21/12): terminar los backups a Drive (`rclone config reconnect drive:` → `backup-db.sh` a mano → `crontab`).
 
