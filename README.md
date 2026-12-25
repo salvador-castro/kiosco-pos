@@ -110,6 +110,18 @@ crontab -e   # 15 3 * * * $HOME/kiosco-pos/deploy/backup-db.sh >> $HOME/kiosco-b
 
 **Restaurar un backup:** bajarlo de Drive (`rclone copy drive:kiosco-pos/backups/<archivo> .`) y `pg_restore --clean --no-owner -h localhost -U kiosco -d kiosco <archivo>`.
 
+## Facturación (ARCA): probar en producción
+
+Procedimiento para activar la facturación electrónica. El sistema nuevo reemplaza al viejo: **nunca conviven** (ARCA no da un segundo ticket de acceso WSAA para el mismo certificado mientras el viejo tenga uno vigente, hasta 12 h).
+
+1. **Deploy al día:** `cd ~/kiosco-pos && ./deploy/deploy.sh` (aplica migraciones hasta la `0022`).
+2. **Datos fiscales de la sede** (Panel → Sedes y cajas → Campus → Datos fiscales): CUIT `33-71441574-9`, condición **Responsable Inscripto**, **punto de venta 6**.
+3. **Certificado y ambiente** (Panel → Facturación): el certificado de producción ya está cargado. Para probar sin facturas reales hace falta un certificado de **homologación** (se genera en ARCA con WSASS; el de producción no sirve ahí). Para probar directo en producción con el certificado real: **Pasar a producción** y **activar Campus**.
+4. **Vender el producto de prueba** (`prueba`, $1) en la caja **cobrando con tarjeta o transferencia** — una venta **100% en efectivo imprime comanda y no va a ARCA** (ver "Efectivo = comanda" abajo). Tiene que salir la **Factura B** con CAE y QR; escaneá el QR con el celular (abre la página de ARCA).
+5. **Switchover real:** apagar el sistema viejo **la noche anterior** (para que su ticket de acceso WSAA venza), y recién entonces pasar a producción y activar. La numeración sigue desde el último comprobante autorizado en ARCA.
+
+**Efectivo = comanda (decisión del 25/12):** una venta pagada íntegramente en efectivo no se factura: imprime una comanda (pedido no fiscal) y nunca llama a ARCA. Solo factura una venta con al menos un pago no-efectivo (tarjeta, transferencia, vale). La regla vive en `seFactura()` (caja) y `crearComprobantesPendientes()` (servidor).
+
 ## Base local (SQLite, `apps/desktop`)
 
 - **Esquema:** `apps/desktop/src/db/schema.ts` (Drizzle) es la fuente de verdad.
