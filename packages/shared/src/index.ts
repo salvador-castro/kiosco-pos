@@ -18,4 +18,4 @@ export * from './usuarios'
 export * from './vales'
 export * from './venta'
 
-export const APP_NAME = 'Kiosco POS'
+export const APP_NAME = 'Albert'

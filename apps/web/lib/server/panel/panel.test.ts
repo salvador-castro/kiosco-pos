@@ -124,7 +124,7 @@ describe('login del panel', () => {
     expect(pre).toMatchObject({ mfa: false, rol: 'admin', comercioId })
 
     const { secreto, uri } = await enrolarMfa(db, pre, clave, ctx())
-    expect(uri).toContain('otpauth://totp/Kiosco%20POS:admin%40uno.com')
+    expect(uri).toContain('otpauth://totp/Albert:admin%40uno.com')
     const [cred] = await db
       .select()
       .from(credenciales)

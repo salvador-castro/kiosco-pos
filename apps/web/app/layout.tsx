@@ -7,8 +7,8 @@ const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
 const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] })
 
 export const metadata: Metadata = {
-  title: 'Kiosco POS — Panel',
-  description: 'Panel de administración de Kiosco POS',
+  title: 'Albert — Panel',
+  description: 'Panel de administración de Albert',
 }
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {

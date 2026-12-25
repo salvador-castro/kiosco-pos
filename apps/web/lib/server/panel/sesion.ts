@@ -31,7 +31,7 @@ export const MAX_FALLOS = 5
 export const BLOQUEO_MS = 15 * 60_000
 export const PRE_MFA_MS = 10 * 60_000
 export const SESION_MS = 12 * 60 * 60_000
-const EMISOR_TOTP = 'Kiosco POS'
+const EMISOR_TOTP = 'Albert'
 
 export interface Contexto {
   ip: string | null

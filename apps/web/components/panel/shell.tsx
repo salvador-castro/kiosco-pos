@@ -103,10 +103,10 @@ export function Shell({
 
   const marca = (
     <div className="flex h-16 items-center gap-2 border-b border-sidebar-border px-5">
-      <Image src="/logo.png" alt="Kiosco POS" width={36} height={36} className="size-9" />
+      <Image src="/logo.png" alt="Albert" width={36} height={36} className="size-9" />
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold text-foreground">{me.comercio.razonSocial}</p>
-        <p className="text-xs text-muted-foreground">Kiosco POS</p>
+        <p className="text-xs text-muted-foreground">Albert</p>
       </div>
     </div>
   )

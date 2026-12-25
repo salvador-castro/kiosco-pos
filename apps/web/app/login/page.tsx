@@ -71,8 +71,8 @@ export default function LoginPage() {
         </div>
         <div className="mx-auto w-full max-w-sm">
           <div className="mb-8 flex items-center gap-2 lg:hidden">
-            <Image src="/logo.png" alt="Kiosco POS" width={40} height={40} className="size-10" />
-            <span className="text-lg font-semibold">Kiosco POS</span>
+            <Image src="/logo.png" alt="Albert" width={40} height={40} className="size-10" />
+            <span className="text-lg font-semibold">Albert</span>
           </div>
 
           <h1 className="text-2xl font-semibold tracking-tight">Iniciar sesión</h1>
@@ -190,13 +190,13 @@ export default function LoginPage() {
         <div className="relative flex flex-col items-center gap-5 px-12 text-center text-primary-foreground">
           <Image
             src="/logo.png"
-            alt="Kiosco POS"
+            alt="Albert"
             width={112}
             height={112}
             className="size-28 drop-shadow-lg"
           />
           <div>
-            <p className="text-2xl font-semibold">Kiosco POS</p>
+            <p className="text-2xl font-semibold">Albert</p>
             <p className="mt-2 max-w-xs text-sm text-primary-foreground/80">
               Panel de administración: productos, stock, ventas, facturación y usuarios de todas tus
               sedes.
