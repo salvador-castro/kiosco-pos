@@ -60,5 +60,5 @@ jobs:
           uploadWorkflowArtifacts: true
           # Empty unless the run was triggered by a tag → no release on branch pushes.
           tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
-          releaseName: Kiosco POS ${{ github.ref_name }}
+          releaseName: Albert ${{ github.ref_name }}
           releaseDraft: true

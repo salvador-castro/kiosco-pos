@@ -1,8 +1,8 @@
 [package]
 name = "kiosco-pos"
-version = "0.8.5"
-description = "Kiosco POS - punto de venta para kioscos"
-authors = ["Kiosco POS"]
+version = "0.8.6"
+description = "Albert - punto de venta para kioscos"
+authors = ["Albert"]
 edition = "2024"
 
 [lib]
