@@ -525,20 +525,22 @@ function EditarDatosFiscales({
   const [condicionIva, setCondicionIva] = useState(sede.condicionIva ?? '')
   const [puntoVenta, setPuntoVenta] = useState(sede.puntoVenta ? String(sede.puntoVenta) : '')
   const [inicioActividades, setInicio] = useState(sede.inicioActividades ?? '')
-  // CUIT options and environment from the loaded ARCA certificates (admin only).
-  const [cuits, setCuits] = useState<string[]>([])
-  const [ambiente, setAmbiente] = useState<'homologacion' | 'produccion'>('produccion')
+  // CUIT options from the loaded ARCA certificates (admin only); each has its own environment.
+  const [certs, setCerts] = useState<{ cuit: string; ambiente: 'homologacion' | 'produccion' }[]>(
+    [],
+  )
   const [trayendo, setTrayendo] = useState(false)
   const [avisoArca, setAvisoArca] = useState<string | null>(null)
+  const cuits = [...new Set(certs.map((c) => c.cuit))]
+  // Authenticate in the chosen certificate's own environment, not the comercio's current one.
+  const ambiente = certs.find((c) => c.cuit === cuit)?.ambiente
   useEffect(() => {
     let vivo = true
-    api<{ ambiente: 'homologacion' | 'produccion'; certificados: { cuit: string }[] }>('/api/arca')
+    api<{ certificados: { cuit: string; ambiente: 'homologacion' | 'produccion' }[] }>('/api/arca')
       .then((r) => {
         if (!vivo) return
-        const lista = [...new Set(r.certificados.map((c) => c.cuit))]
-        setCuits(lista)
-        setAmbiente(r.ambiente)
-        if (!sede.cuit && lista[0]) setCuit(lista[0])
+        setCerts(r.certificados)
+        if (!sede.cuit && r.certificados[0]) setCuit(r.certificados[0].cuit)
       })
       .catch(() => undefined)
     return () => {
@@ -547,8 +549,8 @@ function EditarDatosFiscales({
   }, [sede.cuit])
 
   async function traerDeArca() {
-    if (!cuit) {
-      setAvisoArca('Elegí primero el CUIT del certificado.')
+    if (!cuit || !ambiente) {
+      setAvisoArca('Elegí primero el CUIT de un certificado cargado.')
       return
     }
     setAvisoArca(null)
@@ -613,7 +615,7 @@ function EditarDatosFiscales({
             type="button"
             size="sm"
             variant="outline"
-            disabled={trayendo || !cuit}
+            disabled={trayendo || !ambiente}
             onClick={() => void traerDeArca()}
           >
             {trayendo ? 'Trayendo…' : 'Traer de ARCA'}

@@ -205,7 +205,6 @@ export default function FacturacionPage() {
                     <FiscalSede
                       sede={s}
                       certificados={estado.certificados}
-                      ambiente={estado.ambiente}
                       esAdmin={puede}
                       onHecho={() => {
                         setFiscalDe(null)
@@ -314,13 +313,11 @@ interface DatosFiscalesArca {
 function FiscalSede({
   sede,
   certificados,
-  ambiente,
   esAdmin,
   onHecho,
 }: {
   sede: Estado['sedes'][number]
   certificados: Estado['certificados']
-  ambiente: Ambiente
   esAdmin: boolean
   onHecho: () => void
 }) {
@@ -336,9 +333,12 @@ function FiscalSede({
   const [trayendo, setTrayendo] = useState(false)
   const [avisoArca, setAvisoArca] = useState<string | null>(null)
 
+  // Authenticate in the chosen certificate's own environment, not the comercio's current one.
+  const ambiente = certificados.find((c) => c.cuit === cuit)?.ambiente
+
   async function traerDeArca() {
-    if (!cuit) {
-      setAvisoArca('Elegí primero el CUIT del certificado.')
+    if (!cuit || !ambiente) {
+      setAvisoArca('Elegí primero el CUIT de un certificado cargado.')
       return
     }
     setAvisoArca(null)
@@ -415,7 +415,7 @@ function FiscalSede({
             type="button"
             size="sm"
             variant="outline"
-            disabled={trayendo || !cuit}
+            disabled={trayendo || !ambiente}
             onClick={() => void traerDeArca()}
           >
             {trayendo ? 'Trayendo…' : 'Traer de ARCA'}
