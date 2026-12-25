@@ -364,7 +364,9 @@ describe('sincronización de punta a punta', () => {
     if (r.tipo !== 'producto') throw new Error(r.tipo)
     const v = await registrarVenta(B.db, B.actor, {
       carrito: agregarItem(CARRITO_VACIO, r.producto, 1000, newId).carrito,
-      pagos: [{ medio: 'efectivo', monto: 100_000 }],
+      // A non-cash payment (exact total: a card gives no change) — a cash-only sale prints
+      // a comanda and isn't invoiced.
+      pagos: [{ medio: 'debito', monto: r.producto.precioVenta }],
       politicaStock: 'avisar',
     })
     expect(await seFactura(B.db, v.id)).toBe(true)

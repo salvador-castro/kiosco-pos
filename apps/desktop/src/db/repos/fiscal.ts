@@ -4,25 +4,34 @@
  */
 import { and, asc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import type { Db } from '../proxy'
-import { comprobantes, impresionesFiscales, sedes, vales, ventas } from '../schema'
+import { comprobantes, impresionesFiscales, sedes, vales, ventaPagos, ventas } from '../schema'
 import { aplicarPull } from '../../sync/repo'
 import { iso } from './comun'
 
 export type ComprobanteLocal = typeof comprobantes.$inferSelect
 export type ClaseFiscal = (typeof impresionesFiscales.$inferSelect)['clase']
 
+/** Subquery flag: the sale has at least one payment that isn't cash. */
+const tieneNoEfectivo = (v: typeof ventas) =>
+  sql<number>`exists (select 1 from ${ventaPagos} where ${ventaPagos.ventaId} = ${v.id} and ${ventaPagos.medio} <> 'efectivo')`
+
 /**
- * Whether the sale is invoiced: its sede invoices (as last synced) since before the sale.
+ * Whether the sale is invoiced: its sede invoices (as last synced) since before the sale,
+ * AND it isn't a cash-only sale. Cash-only sales print a comanda and never go to ARCA.
  * A sale made before the switch, or with the sede not invoicing, keeps the plain ticket.
  */
 export async function seFactura(db: Db, ventaId: string): Promise<boolean> {
   const r = await db
-    .select({ fecha: ventas.fecha, desde: sedes.facturacionDesde })
+    .select({
+      fecha: ventas.fecha,
+      desde: sedes.facturacionDesde,
+      noEfectivo: tieneNoEfectivo(ventas),
+    })
     .from(ventas)
     .innerJoin(sedes, eq(sedes.id, ventas.sedeId))
     .where(eq(ventas.id, ventaId))
     .get()
-  return !!r?.desde && new Date(r.fecha).getTime() >= new Date(r.desde).getTime()
+  return !!r?.desde && new Date(r.fecha).getTime() >= new Date(r.desde).getTime() && !!r.noEfectivo
 }
 
 /** The sale's invoice and credit note as last known here (any state). */
@@ -124,6 +133,7 @@ export async function ventasConFactura(db: Db, cajaId: string, limite = 100) {
       turnoId: ventas.turnoId,
       desde: sedes.facturacionDesde,
       tieneVale: sql<number>`exists (select 1 from ${vales} where ${vales.ventaId} = ${ventas.id})`,
+      noEfectivo: tieneNoEfectivo(ventas),
     })
     .from(ventas)
     .innerJoin(sedes, eq(sedes.id, ventas.sedeId))
@@ -151,7 +161,8 @@ export async function ventasConFactura(db: Db, cajaId: string, limite = 100) {
     estado: v.estado,
     turnoId: v.turnoId,
     tieneVale: !!v.tieneVale,
-    seFactura: !!v.desde && new Date(v.fecha).getTime() >= new Date(v.desde).getTime(),
+    seFactura:
+      !!v.desde && new Date(v.fecha).getTime() >= new Date(v.desde).getTime() && !!v.noEfectivo,
     factura: cs.find((c) => c.ventaId === v.id && !c.asociadoId) ?? null,
     notaCredito: cs.find((c) => c.ventaId === v.id && !!c.asociadoId) ?? null,
   }))

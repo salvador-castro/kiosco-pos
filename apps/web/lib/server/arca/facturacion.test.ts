@@ -14,6 +14,7 @@ import {
   sedes,
   turnos,
   ventaItems,
+  ventaPagos,
   ventas,
 } from '../db/schema'
 import type { DbLike } from '../db/tipo'
@@ -137,9 +138,16 @@ function arcaFalso() {
   }
 }
 
-async function venta(fecha: Date, items: [number, number][], descuento = 0) {
+async function venta(
+  fecha: Date,
+  items: [number, number][],
+  descuento = 0,
+  // A non-cash payment by default: a cash-only sale isn't invoiced (it prints a comanda).
+  medio: 'efectivo' | 'debito' | 'credito' | 'transferencia' = 'debito',
+) {
   const id = newId()
   const subtotal = items.reduce((a, [s]) => a + s, 0)
+  const total = subtotal - descuento
   await db.insert(ventas).values({
     id,
     comercioId,
@@ -151,10 +159,13 @@ async function venta(fecha: Date, items: [number, number][], descuento = 0) {
     fecha,
     subtotal,
     descuento,
-    total: subtotal - descuento,
+    total,
     createdAt: fecha,
     updatedAt: fecha,
   })
+  await db
+    .insert(ventaPagos)
+    .values({ id: newId(), comercioId, ventaId: id, medio, monto: total, createdAt: fecha })
   await db.insert(ventaItems).values(
     items.map(([s, bps], i) => ({
       id: newId(),
@@ -482,5 +493,13 @@ describe('panel y caja', () => {
     await expect(reintentarComprobante(db, actor, anulada!.id)).rejects.toMatchObject({
       code: 'venta_anulada',
     })
+  })
+
+  it('una venta pagada solo en efectivo no genera comprobante (sale comanda, no ARCA)', async () => {
+    const efectivo = await venta(new Date('2027-01-06T14:00:00Z'), [[10_00, 2100]], 0, 'efectivo')
+    const debito = await venta(new Date('2027-01-06T14:01:00Z'), [[10_00, 2100]], 0, 'debito')
+    await crearComprobantesPendientes(db, comercioId)
+    expect(await comprobanteDe(efectivo)).toHaveLength(0)
+    expect(await comprobanteDe(debito)).toHaveLength(1)
   })
 })

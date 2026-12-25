@@ -24,6 +24,7 @@ import {
 } from '@/db/repos/fiscal'
 import { servidor } from '@/lib/servidor'
 import { subir } from '@/sync/motor'
+import { armarComanda } from './comanda'
 import { armarFactura, type ComprobanteTicket } from './factura'
 import { aEscPos, armarTicket, aTexto, bytesAbrirCajon, texto, type Linea } from './ticket'
 import { armarComprobanteCobroVale, armarVale, type CobroValeImpresion } from './vale'
@@ -145,9 +146,14 @@ export async function imprimirVenta(
   try {
     const [cfg, venta] = await Promise.all([leerConfig(db), ventaParaTicket(db, ventaId)])
     ancho = cfg.ancho_ticket
+    // A cash-only sale isn't invoiced (seFactura is false): it prints a comanda, not the ticket.
+    const soloEfectivo = venta.pagos.length > 0 && venta.pagos.every((p) => p.medio === 'efectivo')
+    const opc = { ancho, pie: cfg.ticket_pie, reimpresion }
     lineas = factura
-      ? armarFactura(venta, factura, { ancho, pie: cfg.ticket_pie, reimpresion })
-      : armarTicket(venta, { ancho, pie: cfg.ticket_pie, reimpresion })
+      ? armarFactura(venta, factura, opc)
+      : soloEfectivo
+        ? armarComanda(venta, opc)
+        : armarTicket(venta, opc)
     if (facturaPendiente) {
       lineas.push({ tipo: 'blanco' }, texto('La factura se entrega aparte', 'centro'))
     }
@@ -163,7 +169,9 @@ export async function imprimirVenta(
     await enviarAImpresora(
       cfg.impresora,
       bytes,
-      factura ? `Factura ${factura.numero}` : `Ticket ${venta.venta.numero}`,
+      factura
+        ? `Factura ${factura.numero}`
+        : `${soloEfectivo ? 'Comanda' : 'Ticket'} ${venta.venta.numero}`,
     )
     if (factura) await marcarImpresa(db, ventaId, 'factura')
     return { ok: true, facturaPendiente }

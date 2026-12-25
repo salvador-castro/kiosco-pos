@@ -2,6 +2,7 @@ import {
   agregarItem,
   CARRITO_VACIO,
   CONFIG_BALANZA_DEFAULT,
+  type MedioPago,
   newId,
   type ProductoInput,
 } from '@kiosco/shared'
@@ -43,12 +44,13 @@ async function conVenta() {
   const s = await setupConAdmin()
   await crearProducto(s.db, s.actor, ALFAJOR)
   await abrirTurno(s.db, s.actor, { montoInicial: 0 })
-  const vender = async () => {
+  // Defaults to a non-cash payment: a cash-only sale isn't invoiced (it prints a comanda).
+  const vender = async (medio: MedioPago = 'debito') => {
     const r = await buscarParaVenta(s.db, s.actor.sedeId, '7790895000997', CONFIG_BALANZA_DEFAULT)
     if (r.tipo !== 'producto') throw new Error(r.tipo)
     return registrarVenta(s.db, s.actor, {
       carrito: agregarItem(CARRITO_VACIO, r.producto, 1000, newId).carrito,
-      pagos: [{ medio: 'efectivo', monto: 100_000 }],
+      pagos: [{ medio, monto: 100_000 }],
       politicaStock: 'avisar',
     })
   }
@@ -102,6 +104,22 @@ describe('facturas en la caja', () => {
     const despues = await vender()
     expect(await seFactura(db, antes.id)).toBe(false)
     expect(await seFactura(db, despues.id)).toBe(true)
+  })
+
+  it('una venta pagada solo en efectivo no se factura (sale comanda)', async () => {
+    const { db, actor, vender } = await conVenta()
+    await db
+      .update(sedes)
+      .set({ facturacionDesde: new Date(Date.now() - 1000).toISOString() })
+      .where(eq(sedes.id, actor.sedeId))
+    const efectivo = await vender('efectivo')
+    const debito = await vender('debito')
+    expect(await seFactura(db, efectivo.id)).toBe(false)
+    expect(await seFactura(db, debito.id)).toBe(true)
+    const listado = await ventasConFactura(db, actor.cajaId)
+    const flags = Object.fromEntries(listado.map((v) => [v.id, v.seFactura]))
+    expect(flags[efectivo.id]).toBe(false)
+    expect(flags[debito.id]).toBe(true)
   })
 
   it('la cola ofrece una factura recién cuando llega autorizada; impresa sale de la cola', async () => {

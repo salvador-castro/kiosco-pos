@@ -32,6 +32,7 @@ import {
   eventosPanel,
   sedes,
   ventaItems,
+  ventaPagos,
   ventas,
 } from '../db/schema'
 import type { DbLike } from '../db/tipo'
@@ -321,6 +322,9 @@ export async function crearComprobantesPendientes(
         isNotNull(sedes.facturacionDesde),
         sql`${ventas.fecha} >= ${sedes.facturacionDesde}`,
         filtroVentas,
+        // Cash-only sales print a comanda and never go to ARCA: invoice only sales with
+        // at least one non-cash payment.
+        sql`exists (select 1 from ${ventaPagos} vp where vp.comercio_id = ${comercioId} and vp.venta_id = ${ventas.id} and vp.medio <> 'efectivo')`,
         sql`not exists (select 1 from ${comprobantes} c where c.venta_id = ${ventas.id} and c.asociado_id is null)`,
       ),
     )
