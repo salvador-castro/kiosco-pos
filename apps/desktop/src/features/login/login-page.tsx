@@ -4,6 +4,7 @@ import logo from '@/assets/logo.png'
 import { Navigate, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { SelectorPerfil } from '@/components/selector-perfil'
+import { VersionApp } from '@/components/version-app'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { db } from '@/db/client'
 import { intentarLogin, perfilesActivos } from '@/db/repos/login'
@@ -30,7 +31,9 @@ export function LoginPage() {
       <Card className="w-full max-w-lg">
         <CardHeader className="text-center">
           <img src={logo} alt={APP_NAME} className="mx-auto mb-2 size-20" />
-          <CardTitle className="text-xl">{APP_NAME}</CardTitle>
+          <CardTitle className="text-xl">
+            {APP_NAME} <VersionApp className="align-middle" />
+          </CardTitle>
           <CardDescription>
             {caja.sede.nombre} · {caja.nombre} · ¿Quién usa la caja?
           </CardDescription>

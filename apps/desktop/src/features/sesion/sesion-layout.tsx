@@ -19,6 +19,7 @@ import {
 import { Navigate, NavLink, Outlet } from 'react-router'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
+import { VersionApp } from '@/components/version-app'
 import { db } from '@/db/client'
 import { CONFIG_DEFAULTS, leerConfig } from '@/db/repos/config'
 import { AutorizacionEncargadoDialog } from '@/features/autorizacion/autorizacion'
@@ -65,6 +66,7 @@ export function SesionLayout() {
       <header className="flex shrink-0 items-center justify-between gap-4 border-b px-4 py-2.5">
         <div className="flex items-baseline gap-3">
           <h1 className="text-lg font-semibold">{APP_NAME}</h1>
+          <VersionApp />
           <span className="text-sm text-muted-foreground">
             {caja.sede.nombre} · {caja.nombre}
           </span>
