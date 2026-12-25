@@ -130,6 +130,12 @@ function arcaFalso() {
       if (!e) throw new ArcaError('602: No existe el comprobante', '602')
       return { fecha: e.fecha, total: e.total, iva: 0, cae: e.cae, caeVencimiento: '20270103' }
     },
+    async puntos() {
+      return []
+    },
+    async padron() {
+      return { razonSocial: null, condicionIva: null, inicioActividades: null }
+    },
   }
   return {
     cliente,

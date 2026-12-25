@@ -4,14 +4,16 @@ import { Agent, request } from 'node:https'
 /** ARCA environments. Production issues real, legally valid documents. */
 export type AmbienteArca = 'homologacion' | 'produccion'
 
-export const URLS_ARCA: Record<AmbienteArca, { wsaa: string; wsfe: string }> = {
+export const URLS_ARCA: Record<AmbienteArca, { wsaa: string; wsfe: string; padron: string }> = {
   homologacion: {
     wsaa: 'https://wsaahomo.afip.gov.ar/ws/services/LoginCms',
     wsfe: 'https://wswhomo.afip.gov.ar/wsfev1/service.asmx',
+    padron: 'https://awshomo.afip.gov.ar/sr-padron/webservices/personaServiceA5',
   },
   produccion: {
     wsaa: 'https://wsaa.afip.gov.ar/ws/services/LoginCms',
     wsfe: 'https://servicios1.afip.gov.ar/wsfev1/service.asmx',
+    padron: 'https://aws.afip.gov.ar/sr-padron/webservices/personaServiceA5',
   },
 }
 

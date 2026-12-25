@@ -205,6 +205,8 @@ export default function FacturacionPage() {
                     <FiscalSede
                       sede={s}
                       certificados={estado.certificados}
+                      ambiente={estado.ambiente}
+                      esAdmin={puede}
                       onHecho={() => {
                         setFiscalDe(null)
                         setAviso(`Datos fiscales de ${s.nombre} guardados`)
@@ -300,13 +302,25 @@ export default function FacturacionPage() {
 }
 
 /** Inline fiscal-data editor for a sede, shown next to its "Falta…" on Facturación. */
+interface DatosFiscalesArca {
+  puntosVenta: number[]
+  razonSocial: string | null
+  condicionIva: string | null
+  inicioActividades: string | null
+  padron: 'ok' | 'no_autorizado' | 'error'
+}
+
 function FiscalSede({
   sede,
   certificados,
+  ambiente,
+  esAdmin,
   onHecho,
 }: {
   sede: Estado['sedes'][number]
   certificados: Estado['certificados']
+  ambiente: Ambiente
+  esAdmin: boolean
   onHecho: () => void
 }) {
   // One CUIT per loaded certificate: the sede invoices with the CUIT you pick here.
@@ -318,6 +332,47 @@ function FiscalSede({
   const [inicioActividades, setInicio] = useState(sede.inicioActividades ?? '')
   const [error, setError] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
+  const [trayendo, setTrayendo] = useState(false)
+  const [avisoArca, setAvisoArca] = useState<string | null>(null)
+
+  async function traerDeArca() {
+    if (!cuit) {
+      setAvisoArca('Elegí primero el CUIT del certificado.')
+      return
+    }
+    setAvisoArca(null)
+    setError(null)
+    setTrayendo(true)
+    try {
+      const d = await api<DatosFiscalesArca>(
+        `/api/arca/autocompletar?cuit=${encodeURIComponent(cuit)}&ambiente=${ambiente}`,
+      )
+      if (d.razonSocial) setRazonSocial(d.razonSocial)
+      if (d.condicionIva) setCondicionIva(d.condicionIva)
+      if (d.inicioActividades) setInicio(d.inicioActividades)
+      if (d.puntosVenta.length === 1) setPuntoVenta(String(d.puntosVenta[0]))
+      else if (d.puntosVenta.length > 1 && !d.puntosVenta.includes(Number(puntoVenta)))
+        setPuntoVenta(String(d.puntosVenta[0]))
+
+      const partes: string[] = []
+      if (d.puntosVenta.length === 0) partes.push('ARCA no devolvió puntos de venta habilitados.')
+      else if (d.puntosVenta.length > 1)
+        partes.push(`Puntos de venta habilitados: ${d.puntosVenta.join(', ')} (elegí el que uses).`)
+      if (d.padron === 'no_autorizado')
+        partes.push(
+          'Razón social, condición e inicio no se pudieron traer: el certificado no está habilitado para el padrón (constancia de inscripción) en ARCA. Completalos a mano o habilitá ese servicio.',
+        )
+      else if (d.padron === 'error')
+        partes.push(
+          'No se pudo consultar el padrón; completá razón social, condición e inicio a mano.',
+        )
+      setAvisoArca(partes.length ? partes.join(' ') : 'Datos traídos de ARCA. Revisá y guardá.')
+    } catch (err) {
+      setError(mensajeDeError(err))
+    } finally {
+      setTrayendo(false)
+    }
+  }
 
   async function guardar(e: React.FormEvent) {
     e.preventDefault()
@@ -347,10 +402,24 @@ function FiscalSede({
       className="grid gap-3 rounded-lg border bg-background p-3 sm:grid-cols-2"
       onSubmit={(e) => void guardar(e)}
     >
-      <p className="text-xs text-muted-foreground sm:col-span-2">
-        Datos del emisor para facturar en esta sede. Elegí con qué CUIT factura (de los certificados
-        cargados).
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
+        <p className="text-xs text-muted-foreground">
+          Datos del emisor para facturar en esta sede. Elegí con qué CUIT factura (de los
+          certificados cargados).
+        </p>
+        {esAdmin && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={trayendo || !cuit}
+            onClick={() => void traerDeArca()}
+          >
+            {trayendo ? 'Trayendo…' : 'Traer de ARCA'}
+          </Button>
+        )}
+      </div>
+      {avisoArca && <p className="text-xs text-muted-foreground sm:col-span-2">{avisoArca}</p>}
       <div className="flex flex-col gap-1">
         <Label className="text-xs">Razón social</Label>
         <Input value={razonSocial} onChange={(e) => setRazonSocial(e.target.value)} />

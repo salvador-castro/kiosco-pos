@@ -17,6 +17,7 @@ import {
   tipoFactura,
   tipoNotaCredito,
   type AlicuotaDesglose,
+  type CondicionIva,
   type TipoComprobante,
 } from '@kiosco/shared'
 import { and, asc, eq, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm'
@@ -37,21 +38,29 @@ import {
 } from '../db/schema'
 import type { DbLike } from '../db/tipo'
 import type { Actor } from '../panel/sedes'
+import { consultaPadron, SERVICIO_PADRON, type DatosPadron } from './padron'
 import { ArcaError, type AmbienteArca } from './soap'
 import { loginCms, type TicketAcceso } from './wsaa'
 import {
   consultarComprobante,
+  puntosVentaWs,
   solicitarCae,
   ultimoComprobante,
   type AuthWsfe,
   type ComprobanteEmitido,
+  type PuntoVentaWs,
   type RespuestaCae,
   type SolicitudCae,
 } from './wsfe'
 
 /** ARCA calls, injectable (tests never touch the network). */
 export interface ClienteArca {
-  login(ambiente: AmbienteArca, certPem: string, keyPem: string): Promise<TicketAcceso>
+  login(
+    ambiente: AmbienteArca,
+    certPem: string,
+    keyPem: string,
+    servicio?: string,
+  ): Promise<TicketAcceso>
   ultimo(a: AmbienteArca, c: AuthWsfe, pv: number, tipo: TipoComprobante): Promise<number>
   solicitar(a: AmbienteArca, c: AuthWsfe, s: SolicitudCae): Promise<RespuestaCae>
   consultar(
@@ -61,13 +70,17 @@ export interface ClienteArca {
     tipo: TipoComprobante,
     numero: number,
   ): Promise<ComprobanteEmitido>
+  puntos(a: AmbienteArca, c: AuthWsfe): Promise<PuntoVentaWs[]>
+  padron(a: AmbienteArca, c: AuthWsfe): Promise<DatosPadron>
 }
 
 export const clienteArca: ClienteArca = {
-  login: (ambiente, certPem, keyPem) => loginCms({ ambiente, certPem, keyPem }),
+  login: (ambiente, certPem, keyPem, servicio) => loginCms({ ambiente, certPem, keyPem, servicio }),
   ultimo: ultimoComprobante,
   solicitar: solicitarCae,
   consultar: consultarComprobante,
+  puntos: puntosVentaWs,
+  padron: consultaPadron,
 }
 
 type Comprobante = typeof comprobantes.$inferSelect
@@ -216,13 +229,14 @@ export async function credencialesArca(
   clave: Buffer,
   q: { comercioId: string; cuit: string; ambiente: AmbienteArca },
   ahora = new Date(),
+  servicio = 'wsfe',
 ): Promise<AuthWsfe> {
   const ctx = contextoClave(q.comercioId, q.cuit, q.ambiente)
   const clavePk = and(
     eq(arcaTokens.comercioId, q.comercioId),
     eq(arcaTokens.cuit, q.cuit),
     eq(arcaTokens.ambiente, q.ambiente),
-    eq(arcaTokens.servicio, 'wsfe'),
+    eq(arcaTokens.servicio, servicio),
   )
   const [ta] = await db.select().from(arcaTokens).where(clavePk)
   if (ta && ta.expira.getTime() > ahora.getTime() + 5 * 60_000) {
@@ -250,7 +264,12 @@ export async function credencialesArca(
   }
   let nuevo: TicketAcceso
   try {
-    nuevo = await cliente.login(q.ambiente, cert.certPem, descifrar(cert.keyCifrada, clave, ctx))
+    nuevo = await cliente.login(
+      q.ambiente,
+      cert.certPem,
+      descifrar(cert.keyCifrada, clave, ctx),
+      servicio,
+    )
   } catch (e) {
     if (e instanceof ArcaError && YA_TIENE_TA.test(`${e.codigo ?? ''} ${e.message}`)) {
       throw new ArcaError(
@@ -265,7 +284,7 @@ export async function credencialesArca(
     comercioId: q.comercioId,
     cuit: q.cuit,
     ambiente: q.ambiente,
-    servicio: 'wsfe',
+    servicio,
     tokenCifrado: cifrar(nuevo.token, clave, ctx),
     signCifrado: cifrar(nuevo.sign, clave, ctx),
     expira: Number.isNaN(expira.getTime()) ? new Date(ahora.getTime() + 11 * 3_600_000) : expira,
@@ -279,6 +298,62 @@ export async function credencialesArca(
       set: valores,
     })
   return { cuit: q.cuit, ticket: nuevo }
+}
+
+// ---------------------------------------------------------------------------
+// Autocompletar datos fiscales desde ARCA
+// ---------------------------------------------------------------------------
+
+export interface DatosFiscalesArca {
+  /** Points of sale enabled for web services, lowest first (blocked/retired dropped). */
+  puntosVenta: number[]
+  razonSocial: string | null
+  condicionIva: CondicionIva | null
+  inicioActividades: string | null
+  /** Whether the padrón (constancia de inscripción) lookup worked. */
+  padron: 'ok' | 'no_autorizado' | 'error'
+}
+
+/**
+ * For the fiscal-data form: the points of sale (wsfe, always available because the cert already
+ * invoices) plus the taxpayer's name, IVA condition and activity start (padrón, which needs the
+ * cert authorized for `ws_sr_constancia_inscripcion`). A padrón failure never blocks the points
+ * of sale: those fields just stay empty and the UI says why.
+ */
+export async function autocompletarDatosFiscales(
+  db: DbLike,
+  cliente: ClienteArca,
+  clave: Buffer,
+  auth: { comercioId: string },
+  q: { cuit: string; ambiente: AmbienteArca },
+  ahora = new Date(),
+): Promise<DatosFiscalesArca> {
+  const base = { comercioId: auth.comercioId, cuit: q.cuit, ambiente: q.ambiente }
+  const credWsfe = await credencialesArca(db, cliente, clave, base, ahora)
+  const puntosVenta = (await cliente.puntos(q.ambiente, credWsfe))
+    .filter((p) => !p.bloqueado && !p.baja)
+    .map((p) => p.numero)
+    .sort((a, b) => a - b)
+
+  const out: DatosFiscalesArca = {
+    puntosVenta,
+    razonSocial: null,
+    condicionIva: null,
+    inicioActividades: null,
+    padron: 'ok',
+  }
+  try {
+    const credPadron = await credencialesArca(db, cliente, clave, base, ahora, SERVICIO_PADRON)
+    const d = await cliente.padron(q.ambiente, credPadron)
+    out.razonSocial = d.razonSocial
+    out.condicionIva = d.condicionIva
+    out.inicioActividades = d.inicioActividades
+  } catch (e) {
+    // The cert works for wsfe (points of sale came back), so a padrón failure is almost always
+    // "this certificate isn't authorized for the constancia de inscripción service" in ARCA.
+    out.padron = e instanceof ArcaError ? 'no_autorizado' : 'error'
+  }
+  return out
 }
 
 // ---------------------------------------------------------------------------

@@ -172,6 +172,7 @@ export default function SedesPage() {
               {editandoFiscal === s.id && (
                 <EditarDatosFiscales
                   sede={s}
+                  esAdmin={!!me && me.permisos.includes('arca.configurar')}
                   alGuardar={cargar}
                   onCerrar={() => setEditandoFiscal(null)}
                 />
@@ -495,12 +496,22 @@ function EditarCaja({
   )
 }
 
+interface DatosFiscalesArca {
+  puntosVenta: number[]
+  razonSocial: string | null
+  condicionIva: string | null
+  inicioActividades: string | null
+  padron: 'ok' | 'no_autorizado' | 'error'
+}
+
 function EditarDatosFiscales({
   sede,
+  esAdmin,
   alGuardar,
   onCerrar,
 }: {
   sede: Sede
+  esAdmin: boolean
   alGuardar: () => Promise<void>
   onCerrar: () => void
 }) {
@@ -508,44 +519,114 @@ function EditarDatosFiscales({
     await alGuardar()
     onCerrar()
   })
-  // CUIT options from the loaded ARCA certificates (admin only); falls back to a text field.
+  const [razonSocial, setRazonSocial] = useState(sede.razonSocial ?? '')
+  const [cuit, setCuit] = useState(sede.cuit ?? '')
+  const [condicionIva, setCondicionIva] = useState(sede.condicionIva ?? '')
+  const [puntoVenta, setPuntoVenta] = useState(sede.puntoVenta ? String(sede.puntoVenta) : '')
+  const [inicioActividades, setInicio] = useState(sede.inicioActividades ?? '')
+  // CUIT options and environment from the loaded ARCA certificates (admin only).
   const [cuits, setCuits] = useState<string[]>([])
+  const [ambiente, setAmbiente] = useState<'homologacion' | 'produccion'>('produccion')
+  const [trayendo, setTrayendo] = useState(false)
+  const [avisoArca, setAvisoArca] = useState<string | null>(null)
   useEffect(() => {
     let vivo = true
-    api<{ certificados: { cuit: string }[] }>('/api/arca')
-      .then((r) => vivo && setCuits([...new Set(r.certificados.map((c) => c.cuit))]))
+    api<{ ambiente: 'homologacion' | 'produccion'; certificados: { cuit: string }[] }>('/api/arca')
+      .then((r) => {
+        if (!vivo) return
+        const lista = [...new Set(r.certificados.map((c) => c.cuit))]
+        setCuits(lista)
+        setAmbiente(r.ambiente)
+        if (!sede.cuit && lista[0]) setCuit(lista[0])
+      })
       .catch(() => undefined)
     return () => {
       vivo = false
     }
-  }, [])
+  }, [sede.cuit])
+
+  async function traerDeArca() {
+    if (!cuit) {
+      setAvisoArca('Elegí primero el CUIT del certificado.')
+      return
+    }
+    setAvisoArca(null)
+    setTrayendo(true)
+    try {
+      const d = await api<DatosFiscalesArca>(
+        `/api/arca/autocompletar?cuit=${encodeURIComponent(cuit)}&ambiente=${ambiente}`,
+      )
+      if (d.razonSocial) setRazonSocial(d.razonSocial)
+      if (d.condicionIva) setCondicionIva(d.condicionIva)
+      if (d.inicioActividades) setInicio(d.inicioActividades)
+      if (d.puntosVenta.length === 1) setPuntoVenta(String(d.puntosVenta[0]))
+      else if (d.puntosVenta.length > 1 && !d.puntosVenta.includes(Number(puntoVenta)))
+        setPuntoVenta(String(d.puntosVenta[0]))
+
+      const partes: string[] = []
+      if (d.puntosVenta.length === 0) partes.push('ARCA no devolvió puntos de venta habilitados.')
+      else if (d.puntosVenta.length > 1)
+        partes.push(`Puntos de venta habilitados: ${d.puntosVenta.join(', ')} (elegí el que uses).`)
+      if (d.padron === 'no_autorizado')
+        partes.push(
+          'Razón social, condición e inicio no se pudieron traer: el certificado no está habilitado para el padrón (constancia de inscripción) en ARCA.',
+        )
+      else if (d.padron === 'error')
+        partes.push(
+          'No se pudo consultar el padrón; completá razón social, condición e inicio a mano.',
+        )
+      setAvisoArca(partes.length ? partes.join(' ') : 'Datos traídos de ARCA. Revisá y guardá.')
+    } catch (err) {
+      setAvisoArca(mensajeDeError(err))
+    } finally {
+      setTrayendo(false)
+    }
+  }
+
   return (
     <form
       className="mt-3 grid gap-3 rounded-lg border border-border bg-background p-3 sm:grid-cols-2"
-      onSubmit={(e) => {
-        const f = new FormData(e.currentTarget)
+      onSubmit={(e) =>
         void enviar(
           e,
           `/api/sedes/${sede.id}/fiscal`,
           {
-            razonSocial: f.get('razonSocial'),
-            cuit: f.get('cuit'),
-            condicionIva: f.get('condicionIva'),
-            inicioActividades: f.get('inicioActividades'),
-            puntoVenta: f.get('puntoVenta'),
+            razonSocial,
+            cuit,
+            condicionIva,
+            inicioActividades: inicioActividades || null,
+            puntoVenta,
           },
           'PATCH',
         )
-      }}
+      }
     >
-      <p className="text-xs text-muted-foreground sm:col-span-2">
-        Datos del emisor para facturar en esta sede. Dejalos vacíos para usar los del comercio.
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
+        <p className="text-xs text-muted-foreground">
+          Datos del emisor para facturar en esta sede. Dejalos vacíos para usar los del comercio.
+        </p>
+        {esAdmin && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={trayendo || !cuit}
+            onClick={() => void traerDeArca()}
+          >
+            {trayendo ? 'Trayendo…' : 'Traer de ARCA'}
+          </Button>
+        )}
+      </div>
+      {avisoArca && <p className="text-xs text-muted-foreground sm:col-span-2">{avisoArca}</p>}
       <div className="flex flex-col gap-1">
         <Label htmlFor={`fi-rs-${sede.id}`} className="text-xs">
           Razón social
         </Label>
-        <Input id={`fi-rs-${sede.id}`} name="razonSocial" defaultValue={sede.razonSocial ?? ''} />
+        <Input
+          id={`fi-rs-${sede.id}`}
+          value={razonSocial}
+          onChange={(e) => setRazonSocial(e.target.value)}
+        />
       </div>
       <div className="flex flex-col gap-1">
         <Label htmlFor={`fi-cuit-${sede.id}`} className="text-xs">
@@ -554,13 +635,11 @@ function EditarDatosFiscales({
         {cuits.length > 0 ? (
           <select
             id={`fi-cuit-${sede.id}`}
-            name="cuit"
             className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-            defaultValue={sede.cuit ?? cuits[0] ?? ''}
+            value={cuit}
+            onChange={(e) => setCuit(e.target.value)}
           >
-            {sede.cuit && !cuits.includes(sede.cuit) && (
-              <option value={sede.cuit}>{formatCuit(sede.cuit)}</option>
-            )}
+            {cuit && !cuits.includes(cuit) && <option value={cuit}>{formatCuit(cuit)}</option>}
             {cuits.map((c) => (
               <option key={c} value={c}>
                 {formatCuit(c)}
@@ -570,9 +649,9 @@ function EditarDatosFiscales({
         ) : (
           <Input
             id={`fi-cuit-${sede.id}`}
-            name="cuit"
             inputMode="numeric"
-            defaultValue={sede.cuit ?? ''}
+            value={cuit}
+            onChange={(e) => setCuit(e.target.value)}
             placeholder="20123456783"
           />
         )}
@@ -583,9 +662,9 @@ function EditarDatosFiscales({
         </Label>
         <select
           id={`fi-iva-${sede.id}`}
-          name="condicionIva"
           className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-          defaultValue={sede.condicionIva ?? ''}
+          value={condicionIva}
+          onChange={(e) => setCondicionIva(e.target.value)}
         >
           <option value="">Sin especificar</option>
           {CONDICIONES_IVA.map((c) => (
@@ -601,9 +680,9 @@ function EditarDatosFiscales({
         </Label>
         <Input
           id={`fi-pv-${sede.id}`}
-          name="puntoVenta"
           inputMode="numeric"
-          defaultValue={sede.puntoVenta ?? ''}
+          value={puntoVenta}
+          onChange={(e) => setPuntoVenta(e.target.value)}
           placeholder="1"
         />
       </div>
@@ -613,9 +692,9 @@ function EditarDatosFiscales({
         </Label>
         <Input
           id={`fi-ia-${sede.id}`}
-          name="inicioActividades"
           type="date"
-          defaultValue={sede.inicioActividades ?? ''}
+          value={inicioActividades}
+          onChange={(e) => setInicio(e.target.value)}
         />
       </div>
       <div className="flex items-end gap-2">
