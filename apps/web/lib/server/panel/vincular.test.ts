@@ -5,7 +5,7 @@ import { cajas, comercios, eventosPanel, perfiles, perfilSedes, sedes } from '..
 import type { DbLike } from '../db/tipo'
 import { hashToken } from '../tokens'
 import type { Contexto } from './sesion'
-import { listarSedes } from './sedes'
+import { desvincularCaja, listarSedes } from './sedes'
 import {
   buscarDispositivo,
   estadoColaDeQuery,
@@ -172,5 +172,27 @@ describe('versión de la app', () => {
     expect(versionDeUserAgent('Mozilla/5.0')).toBeNull()
     expect(versionDeUserAgent(null)).toBeNull()
     expect(versionDeUserAgent('KioscoPOS/0.5.0 <script>')).toBeNull()
+  })
+})
+
+describe('desvincular la PC de una caja', () => {
+  it('revoca el dispositivo activo, lo muestra en el listado y libera la caja', async () => {
+    await vincularCaja(db, actor(), datos({ reemplazar: true, nombreEquipo: 'CAMKIOSCO2' }), ctx)
+    const antes = await listarSedes(db, ids.comercio)
+    const cajaAntes = antes.flatMap((s) => s.cajas).find((c) => c.id === ids.caja1)
+    expect(cajaAntes).toMatchObject({ pcVinculada: true, nombreEquipo: 'CAMKIOSCO2' })
+
+    expect(await desvincularCaja(db, actor(), ids.caja1)).toBe(true)
+    const despues = await listarSedes(db, ids.comercio)
+    const cajaDespues = despues.flatMap((s) => s.cajas).find((c) => c.id === ids.caja1)
+    expect(cajaDespues).toMatchObject({ pcVinculada: false, nombreEquipo: null })
+
+    // Sin PC vinculada, desvincular otra vez no hace nada.
+    expect(await desvincularCaja(db, actor(), ids.caja1)).toBe(false)
+    const ev = await db
+      .select()
+      .from(eventosPanel)
+      .where(eq(eventosPanel.tipo, 'caja_desvinculada'))
+    expect(ev.at(-1)?.detalle).toMatchObject({ cajaId: ids.caja1, nombreEquipo: 'CAMKIOSCO2' })
   })
 })

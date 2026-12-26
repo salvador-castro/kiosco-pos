@@ -30,6 +30,8 @@ export interface SedeConCajas {
     nombre: string
     numero: number
     pcVinculada: boolean
+    /** Name of the linked PC (its hostname), e.g. CAMKIOSCO2. */
+    nombreEquipo: string | null
     /** Last contact of its PC (push/pull), ISO; null if it never synced. */
     ultimaSync: string | null
     versionApp: string | null
@@ -75,6 +77,7 @@ export async function listarSedes(db: DbLike, comercioId: string): Promise<SedeC
       nombre: cajas.nombre,
       numero: cajas.numero,
       dispositivo: dispositivosCaja.id,
+      nombreEquipo: dispositivosCaja.nombreEquipo,
       ultimoUso: dispositivosCaja.ultimoUsoEn,
       estadoCola: dispositivosCaja.estadoCola,
       versionApp: cajas.versionApp,
@@ -90,15 +93,18 @@ export async function listarSedes(db: DbLike, comercioId: string): Promise<SedeC
     ...s,
     cajas: filasCajas
       .filter((c) => c.sedeId === s.id)
-      .map(({ id, nombre, numero, dispositivo, ultimoUso, versionApp, estadoCola }) => ({
-        id,
-        nombre,
-        numero,
-        pcVinculada: dispositivo !== null,
-        ultimaSync: ultimoUso?.toISOString() ?? null,
-        versionApp,
-        estadoCola: dispositivo === null ? null : estadoCola,
-      })),
+      .map(
+        ({ id, nombre, numero, dispositivo, nombreEquipo, ultimoUso, versionApp, estadoCola }) => ({
+          id,
+          nombre,
+          numero,
+          pcVinculada: dispositivo !== null,
+          nombreEquipo: dispositivo === null ? null : nombreEquipo,
+          ultimaSync: ultimoUso?.toISOString() ?? null,
+          versionApp,
+          estadoCola: dispositivo === null ? null : estadoCola,
+        }),
+      ),
   }))
 }
 
@@ -271,6 +277,47 @@ export async function editarCaja(
       cajas_numero_key: `La caja número ${d.numero} ya existe en esta sede`,
     })
   }
+}
+
+/**
+ * Unlinks the PC currently bound to a caja: revokes its device token so it stops syncing
+ * and the caja can be linked to another PC. No-op (returns false) if there is no linked PC.
+ */
+export async function desvincularCaja(
+  db: DbLike,
+  actor: Actor,
+  cajaId: string,
+  ahora = new Date(),
+): Promise<boolean> {
+  const caja = await cajaDelComercio(db, actor, cajaId)
+  const [dispositivo] = await db
+    .select({ id: dispositivosCaja.id, nombreEquipo: dispositivosCaja.nombreEquipo })
+    .from(dispositivosCaja)
+    .where(
+      and(
+        eq(dispositivosCaja.comercioId, actor.comercioId),
+        eq(dispositivosCaja.cajaId, cajaId),
+        isNull(dispositivosCaja.revocadoEn),
+      ),
+    )
+  if (!dispositivo) return false
+  await db
+    .update(dispositivosCaja)
+    .set({ revocadoEn: ahora, revocadoPor: actor.perfilId })
+    .where(eq(dispositivosCaja.id, dispositivo.id))
+  await db.insert(eventosPanel).values({
+    tipo: 'caja_desvinculada',
+    comercioId: actor.comercioId,
+    perfilId: actor.perfilId,
+    detalle: {
+      cajaId,
+      sedeId: caja.sedeId,
+      nombre: caja.nombre,
+      numero: caja.numero,
+      nombreEquipo: dispositivo.nombreEquipo,
+    },
+  })
+  return true
 }
 
 /**

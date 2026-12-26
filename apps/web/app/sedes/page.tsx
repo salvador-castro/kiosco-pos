@@ -1,7 +1,7 @@
 'use client'
 
 import { CONDICION_IVA_LABEL, CONDICIONES_IVA, formatCuit } from '@kiosco/shared'
-import { FileText, Pencil, Trash2 } from 'lucide-react'
+import { FileText, Pencil, Trash2, Unlink } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { type Me } from '@/components/panel/encabezado'
@@ -28,6 +28,7 @@ interface Sede {
     nombre: string
     numero: number
     pcVinculada: boolean
+    nombreEquipo: string | null
     ultimaSync: string | null
     versionApp: string | null
     estadoCola: {
@@ -122,6 +123,22 @@ export default function SedesPage() {
     }
   }
 
+  async function desvincularPc(s: Sede, c: Sede['cajas'][number]) {
+    if (
+      !window.confirm(
+        `¿Desvincular la PC${c.nombreEquipo ? ` “${c.nombreEquipo}”` : ''} de la caja #${c.numero} “${c.nombre}”? Esa PC va a dejar de funcionar hasta volver a vincularla; la caja queda libre para vincular otra.`,
+      )
+    ) {
+      return
+    }
+    try {
+      await api(`/api/sedes/${s.id}/cajas/${c.id}/dispositivo`, { method: 'DELETE' })
+      await cargar()
+    } catch (e) {
+      setError(mensajeDeError(e))
+    }
+  }
+
   return (
     <Shell me={me} titulo="Sedes y cajas">
       <section className="flex flex-col gap-4">
@@ -190,6 +207,11 @@ export default function SedesPage() {
                         <Badge variant={c.pcVinculada ? 'default' : 'outline'}>
                           {c.pcVinculada ? 'PC vinculada' : 'Sin PC'}
                         </Badge>
+                        {c.pcVinculada && c.nombreEquipo && (
+                          <span className="font-mono text-xs text-muted-foreground">
+                            {c.nombreEquipo}
+                          </span>
+                        )}
                         {c.pcVinculada && (
                           <span
                             className="text-xs text-muted-foreground"
@@ -205,9 +227,20 @@ export default function SedesPage() {
                         )}
                         {gestiona && (
                           <span className="ml-auto flex items-center gap-1">
+                            {c.pcVinculada && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                title="Desvincular PC"
+                                onClick={() => void desvincularPc(s, c)}
+                              >
+                                <Unlink className="size-4" />
+                              </Button>
+                            )}
                             <Button
                               size="sm"
                               variant="ghost"
+                              title="Editar caja"
                               onClick={() => setEditandoCaja((v) => (v === c.id ? null : c.id))}
                             >
                               <Pencil className="size-4" />
@@ -216,6 +249,7 @@ export default function SedesPage() {
                               size="sm"
                               variant="ghost"
                               className="text-destructive"
+                              title="Eliminar caja"
                               onClick={() => void eliminarCaja(s, c)}
                             >
                               <Trash2 className="size-4" />

@@ -76,6 +76,7 @@ export const TIPOS_EVENTO_PANEL = [
   'caja_editada',
   'caja_eliminada',
   'caja_vinculada',
+  'caja_desvinculada',
   'caja_pc_reemplazada',
   'productos_importados',
   'compra_registrada',

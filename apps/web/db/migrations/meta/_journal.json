@@ -169,6 +169,13 @@
       "when": 1798304668882,
       "tag": "0023_usuarios_panel_eventos",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798305590123,
+      "tag": "0024_caja_desvinculada_evento",
+      "breakpoints": true
     }
   ]
 }
