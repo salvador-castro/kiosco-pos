@@ -27,6 +27,7 @@ const cantidad = z.number().int().min(0).max(1_000_000_000)
 
 export const productoEdicionSchema = z.object({
   nombre: z.string().trim().min(1, 'Falta el nombre').max(200),
+  codigos: z.array(z.string().trim().min(1).max(64)).max(20).default([]),
   categoriaId: z.uuid().nullable(),
   proveedorId: z.uuid().nullable(),
   costo: centavos,
@@ -327,12 +328,72 @@ export async function editarProducto(
       ).map((s) => s.id),
     )
     const historial: (typeof historialPrecios.$inferInsert)[] = []
-    const { sedes: porSede, revisado, ...general } = d
+    const { sedes: porSede, revisado, codigos: codigosRaw, ...general } = d
     const marcarRevisado = !!revisado && p.revisionPendiente
     await tx
       .update(productos)
       .set({ ...general, ...(marcarRevisado ? { revisionPendiente: false } : {}) })
       .where(and(eq(productos.comercioId, actor.comercioId), eq(productos.id, id)))
+
+    // Códigos de barra: diferencia contra los actuales (soft-delete los que se quitan,
+    // inserta los nuevos, rechaza uno ya usado por otro producto).
+    const codigos = [...new Set(codigosRaw.map((c) => c.trim()).filter(Boolean))]
+    const codigosActuales = await tx
+      .select({ id: productoCodigos.id, codigo: productoCodigos.codigo })
+      .from(productoCodigos)
+      .where(
+        and(
+          eq(productoCodigos.comercioId, actor.comercioId),
+          eq(productoCodigos.productoId, id),
+          isNull(productoCodigos.deletedAt),
+        ),
+      )
+    const quitar = codigosActuales.filter((c) => !codigos.includes(c.codigo))
+    const agregar = codigos.filter((c) => !codigosActuales.some((x) => x.codigo === c))
+    if (quitar.length) {
+      await tx
+        .update(productoCodigos)
+        .set({ deletedAt: ahora })
+        .where(
+          and(
+            eq(productoCodigos.comercioId, actor.comercioId),
+            inArray(
+              productoCodigos.id,
+              quitar.map((q) => q.id),
+            ),
+          ),
+        )
+    }
+    if (agregar.length) {
+      const usados = await tx
+        .select({ codigo: productoCodigos.codigo })
+        .from(productoCodigos)
+        .where(
+          and(
+            eq(productoCodigos.comercioId, actor.comercioId),
+            isNull(productoCodigos.deletedAt),
+            inArray(productoCodigos.codigo, agregar),
+          ),
+        )
+      if (usados.length) {
+        throw new ApiError(409, 'codigo_duplicado', `El código ${usados[0]!.codigo} ya está en uso`)
+      }
+      try {
+        await tx.insert(productoCodigos).values(
+          agregar.map((codigo) => ({
+            id: newId(),
+            comercioId: actor.comercioId,
+            productoId: id,
+            codigo,
+          })),
+        )
+      } catch (err) {
+        if (errorPg(err)?.code === '23505') {
+          throw new ApiError(409, 'codigo_duplicado', 'Uno de los códigos ya está en uso')
+        }
+        throw err
+      }
+    }
     if (general.precioVenta !== p.precioVenta || general.costo !== p.costo) {
       historial.push({
         id: newId(),

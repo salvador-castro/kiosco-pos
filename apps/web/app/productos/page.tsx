@@ -1,7 +1,7 @@
 'use client'
 
 import { formatARS, parsePesos, type ErrorFila } from '@kiosco/shared'
-import { Pencil, Plus } from 'lucide-react'
+import { ChevronDown, ChevronRight, Download, Pencil, Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { ActualizarPrecios } from '@/components/panel/actualizar-precios'
 import { EditarProducto } from '@/components/panel/editar-producto'
@@ -10,9 +10,27 @@ import { Shell } from '@/components/panel/shell'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api, mensajeDeError } from '@/lib/cliente'
+
+const CSV_MODELO = [
+  'nombre,codigo,precio,costo,margen,categoria,proveedor,iva,unidad,stock,stock_minimo',
+  'Agua mineral 500ml,7791234567890,800,500,,Bebidas,Coca-Cola,21,unidad,24,6',
+  'Pan lactal,,1200,,,Panificados,,21,unidad,,',
+].join('\n')
+
+/** Downloads a sample CSV so the user sees the expected columns. */
+function descargarModelo() {
+  const blob = new Blob(['\uFEFF' + CSV_MODELO], { type: 'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'modelo-productos.csv'
+  a.click()
+  URL.revokeObjectURL(url)
+}
 
 interface Producto {
   id: string
@@ -97,26 +115,36 @@ export default function ProductosPage() {
       {importa && <Importar alTerminar={() => void cargar(busqueda, pendientes)} />}
       {masiva && <ActualizarPrecios alTerminar={() => void cargar(busqueda, pendientes)} />}
       {importa && creando && (
-        <NuevoProducto
-          onCerrar={() => setCreando(false)}
-          onCreado={() => {
-            setCreando(false)
-            setPagina(0)
-            setBusqueda('')
-            void cargar('', pendientes, 0)
-          }}
-        />
+        <Dialog open onOpenChange={(o) => !o && setCreando(false)}>
+          <DialogContent className="max-w-3xl border-0 bg-transparent p-0 shadow-none">
+            <DialogTitle className="sr-only">Nuevo producto</DialogTitle>
+            <NuevoProducto
+              onCerrar={() => setCreando(false)}
+              onCreado={() => {
+                setCreando(false)
+                setPagina(0)
+                setBusqueda('')
+                void cargar('', pendientes, 0)
+              }}
+            />
+          </DialogContent>
+        </Dialog>
       )}
       {editando && (
-        <EditarProducto
-          key={editando}
-          id={editando}
-          onCerrar={() => setEditando(null)}
-          onGuardado={() => {
-            setEditando(null)
-            void cargar(busqueda, pendientes)
-          }}
-        />
+        <Dialog open onOpenChange={(o) => !o && setEditando(null)}>
+          <DialogContent className="max-w-3xl border-0 bg-transparent p-0 shadow-none">
+            <DialogTitle className="sr-only">Editar producto</DialogTitle>
+            <EditarProducto
+              key={editando}
+              id={editando}
+              onCerrar={() => setEditando(null)}
+              onGuardado={() => {
+                setEditando(null)
+                void cargar(busqueda, pendientes)
+              }}
+            />
+          </DialogContent>
+        </Dialog>
       )}
       <section className="flex flex-col gap-3">
         <div className="flex items-end justify-between gap-4">
@@ -244,6 +272,7 @@ function Importar({ alTerminar }: { alTerminar: () => void }) {
   const [resultado, setResultado] = useState<Resultado | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
+  const [abierto, setAbierto] = useState(false)
 
   useEffect(() => {
     api<{ sedes: { id: string; nombre: string }[] }>('/api/sedes')
@@ -282,114 +311,132 @@ function Importar({ alTerminar }: { alTerminar: () => void }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Importar productos (CSV)</CardTitle>
-        <CardDescription>
-          Columnas: <b>nombre</b>, <b>codigo</b> (varios separados por espacio), <b>precio</b> (o
-          costo y margen), y opcionales categoria, proveedor, iva, unidad (unidad o kg), stock
-          inicial y stock minimo. Primero se muestra una vista previa; nada se guarda hasta
-          confirmar.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="csv">Archivo</Label>
-            <Input
-              id="csv"
-              type="file"
-              accept=".csv,text/csv"
-              onChange={(e) => void elegir(e.target.files?.[0])}
-            />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="sede-stock">El stock inicial entra en</Label>
-            <select
-              id="sede-stock"
-              className="h-9 rounded-md border bg-transparent px-3 text-sm"
-              value={sedeId}
-              onChange={(e) => {
-                setSedeId(e.target.value)
-                setResultado(null)
-              }}
-            >
-              <option value="">Ninguna sede (sin stock inicial)</option>
-              {sedes.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.nombre}
-                </option>
-              ))}
-            </select>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            className="flex items-center gap-2 text-left"
+            onClick={() => setAbierto((v) => !v)}
+            aria-expanded={abierto}
+          >
+            {abierto ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
+            <CardTitle>Importar productos (CSV)</CardTitle>
+          </button>
+          <Button type="button" size="sm" variant="outline" onClick={descargarModelo}>
+            <Download className="size-4" /> Descargar modelo
+          </Button>
         </div>
-        {error && <p className="text-sm text-destructive">{error}</p>}
-        {resultado?.errorArchivo && (
-          <p className="text-sm text-destructive">{resultado.errorArchivo}</p>
+        {abierto && (
+          <CardDescription>
+            Columnas: <b>nombre</b>, <b>codigo</b> (varios separados por espacio), <b>precio</b> (o
+            costo y margen), y opcionales categoria, proveedor, iva, unidad (unidad o kg), stock
+            inicial y stock minimo. Primero se muestra una vista previa; nada se guarda hasta
+            confirmar.
+          </CardDescription>
         )}
-        {resultado && !resultado.errorArchivo && (
-          <div className="flex flex-col gap-3 text-sm">
-            {resultado.creados > 0 ? (
-              <p className="font-medium text-green-700">
-                Se importaron {resultado.creados} productos. Las cajas los reciben en la próxima
-                sincronización.
-              </p>
-            ) : (
-              <p>
-                <b>{archivo}</b>: {resultado.validas} productos listos para importar
-                {resultado.errores.length > 0 &&
-                  `, ${resultado.errores.length} con errores (no se importan)`}
-                .
-              </p>
-            )}
-            {resultado.creados === 0 && resultado.categoriasNuevas.length > 0 && (
-              <p className="text-muted-foreground">
-                Categorías nuevas: {resultado.categoriasNuevas.join(', ')}
-              </p>
-            )}
-            {resultado.creados === 0 && resultado.proveedoresNuevos.length > 0 && (
-              <p className="text-muted-foreground">
-                Proveedores nuevos: {resultado.proveedoresNuevos.join(', ')}
-              </p>
-            )}
-            {resultado.codigosDescartados.length > 0 && (
-              <p className="text-amber-600 dark:text-amber-500">
-                Se omitieron {resultado.codigosDescartados.length} códigos no numéricos (el producto
-                se importa igual, sin ese código): {resultado.codigosDescartados.join(', ')}
-              </p>
-            )}
-            {resultado.errores.length > 0 && (
-              <div className="max-h-72 overflow-y-auto rounded-md border">
-                <table className="w-full text-xs">
-                  <thead className="bg-muted/50 text-left">
-                    <tr>
-                      <th className="p-2">Línea</th>
-                      <th className="p-2">Producto</th>
-                      <th className="p-2">Problema</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {resultado.errores.map((e) => (
-                      <tr key={e.linea} className="border-t">
-                        <td className="p-2 tabular-nums">{e.linea}</td>
-                        <td className="p-2">{e.nombre}</td>
-                        <td className="p-2 text-destructive">{e.errores.join(' · ')}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            {resultado.creados === 0 && resultado.validas > 0 && csv && (
-              <Button
-                className="self-start"
-                disabled={enviando}
-                onClick={() => void enviar(csv, true)}
+      </CardHeader>
+      {abierto && (
+        <CardContent className="flex flex-col gap-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="csv">Archivo</Label>
+              <Input
+                id="csv"
+                type="file"
+                accept=".csv,text/csv"
+                onChange={(e) => void elegir(e.target.files?.[0])}
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="sede-stock">El stock inicial entra en</Label>
+              <select
+                id="sede-stock"
+                className="h-9 rounded-md border bg-transparent px-3 text-sm"
+                value={sedeId}
+                onChange={(e) => {
+                  setSedeId(e.target.value)
+                  setResultado(null)
+                }}
               >
-                Importar {resultado.validas} productos
-              </Button>
-            )}
+                <option value="">Ninguna sede (sin stock inicial)</option>
+                {sedes.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
-        )}
-      </CardContent>
+          {error && <p className="text-sm text-destructive">{error}</p>}
+          {resultado?.errorArchivo && (
+            <p className="text-sm text-destructive">{resultado.errorArchivo}</p>
+          )}
+          {resultado && !resultado.errorArchivo && (
+            <div className="flex flex-col gap-3 text-sm">
+              {resultado.creados > 0 ? (
+                <p className="font-medium text-green-700">
+                  Se importaron {resultado.creados} productos. Las cajas los reciben en la próxima
+                  sincronización.
+                </p>
+              ) : (
+                <p>
+                  <b>{archivo}</b>: {resultado.validas} productos listos para importar
+                  {resultado.errores.length > 0 &&
+                    `, ${resultado.errores.length} con errores (no se importan)`}
+                  .
+                </p>
+              )}
+              {resultado.creados === 0 && resultado.categoriasNuevas.length > 0 && (
+                <p className="text-muted-foreground">
+                  Categorías nuevas: {resultado.categoriasNuevas.join(', ')}
+                </p>
+              )}
+              {resultado.creados === 0 && resultado.proveedoresNuevos.length > 0 && (
+                <p className="text-muted-foreground">
+                  Proveedores nuevos: {resultado.proveedoresNuevos.join(', ')}
+                </p>
+              )}
+              {resultado.codigosDescartados.length > 0 && (
+                <p className="text-amber-600 dark:text-amber-500">
+                  Se omitieron {resultado.codigosDescartados.length} códigos no numéricos (el
+                  producto se importa igual, sin ese código):{' '}
+                  {resultado.codigosDescartados.join(', ')}
+                </p>
+              )}
+              {resultado.errores.length > 0 && (
+                <div className="max-h-72 overflow-y-auto rounded-md border">
+                  <table className="w-full text-xs">
+                    <thead className="bg-muted/50 text-left">
+                      <tr>
+                        <th className="p-2">Línea</th>
+                        <th className="p-2">Producto</th>
+                        <th className="p-2">Problema</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {resultado.errores.map((e) => (
+                        <tr key={e.linea} className="border-t">
+                          <td className="p-2 tabular-nums">{e.linea}</td>
+                          <td className="p-2">{e.nombre}</td>
+                          <td className="p-2 text-destructive">{e.errores.join(' · ')}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {resultado.creados === 0 && resultado.validas > 0 && csv && (
+                <Button
+                  className="self-start"
+                  disabled={enviando}
+                  onClick={() => void enviar(csv, true)}
+                >
+                  Importar {resultado.validas} productos
+                </Button>
+              )}
+            </div>
+          )}
+        </CardContent>
+      )}
     </Card>
   )
 }

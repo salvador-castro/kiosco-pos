@@ -52,6 +52,7 @@ interface Detalle {
 
 interface Form {
   nombre: string
+  codigos: string
   categoriaId: string
   proveedorId: string
   costo: string
@@ -81,6 +82,7 @@ function aForm(d: Detalle): Form {
   const p = d.producto
   return {
     nombre: p.nombre,
+    codigos: p.codigos.join(' '),
     categoriaId: p.categoriaId ?? '',
     proveedorId: p.proveedorId ?? '',
     costo: formatPesosInput(p.costo),
@@ -204,6 +206,10 @@ export function EditarProducto({
       await api(`/api/productos/${d.producto.id}`, {
         body: {
           nombre: f.nombre,
+          codigos: f.codigos
+            .split(/[\s,;]+/)
+            .map((c) => c.trim())
+            .filter(Boolean),
           categoriaId: f.categoriaId || null,
           proveedorId: f.proveedorId || null,
           costo,
@@ -237,9 +243,8 @@ export function EditarProducto({
           {d.producto.revisionPendiente && <Badge variant="outline">Creado por un encargado</Badge>}
         </CardTitle>
         <CardDescription>
-          {d.producto.codigos.length ? `Códigos: ${d.producto.codigos.join(' · ')}. ` : ''}
-          Los códigos y la unidad se cambian en la caja. Los cambios llegan a las cajas en la
-          próxima sincronización.
+          La unidad se cambia en la caja. Los cambios llegan a las cajas en la próxima
+          sincronización. El stock de cada sede se ajusta en la sección Stock.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -250,6 +255,15 @@ export function EditarProducto({
               id="ep-nombre"
               value={f.nombre}
               onChange={(e) => set({ nombre: e.target.value })}
+            />
+          </div>
+          <div className="flex flex-col gap-1 sm:col-span-3">
+            <Label htmlFor="ep-codigos">Códigos de barra</Label>
+            <Input
+              id="ep-codigos"
+              value={f.codigos}
+              onChange={(e) => set({ codigos: e.target.value })}
+              placeholder="Separados por coma o espacio"
             />
           </div>
           <div className="flex flex-col gap-1">

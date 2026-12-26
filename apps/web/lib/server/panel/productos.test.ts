@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { crearDbPrueba } from '../../../db/testing'
 import {
@@ -21,7 +21,7 @@ import {
   importarProductos,
   listarProductosPanel,
 } from './productos'
-import { crearProducto } from './producto'
+import { crearProducto, detalleProducto, editarProducto } from './producto'
 import { crearTaxonomia, eliminarTaxonomia, renombrarTaxonomia } from './taxonomia'
 
 let db: DbLike
@@ -207,6 +207,63 @@ describe('crear un producto a mano', () => {
     ).rejects.toMatchObject({ status: 409 })
     // Another comercio can reuse the same name and code.
     await expect(crearProducto(db, otro, nuevo)).resolves.toMatchObject({ id: expect.any(String) })
+  })
+})
+
+describe('editar un producto (incluye códigos)', () => {
+  const base = {
+    categoriaId: null,
+    proveedorId: null,
+    costo: 50_000,
+    margenBps: null,
+    alicuotaIvaBps: 2100,
+    stockMinimo: 0,
+    controlaStock: true,
+    activo: true,
+    sedes: [],
+  }
+
+  it('agrega y quita códigos; rechaza uno ya usado por otro producto', async () => {
+    const { id } = await crearProducto(db, actor, {
+      ...base,
+      nombre: 'Editable',
+      codigos: ['111', '222'],
+      unidadVenta: 'unidad',
+      precioVenta: 90_000,
+    })
+    const otroProd = await crearProducto(db, actor, {
+      ...base,
+      nombre: 'Vecino',
+      codigos: ['999'],
+      unidadVenta: 'unidad',
+      precioVenta: 80_000,
+    })
+
+    // Quita 222, agrega 333, mantiene 111.
+    await editarProducto(db, actor, id, {
+      ...base,
+      nombre: 'Editable',
+      codigos: ['111', '333'],
+      precioVenta: 90_000,
+    })
+    const det = await detalleProducto(db, actor.comercioId, id)
+    expect(det.producto.codigos.sort()).toEqual(['111', '333'])
+    const vivos = await db
+      .select({ codigo: productoCodigos.codigo })
+      .from(productoCodigos)
+      .where(and(eq(productoCodigos.productoId, id), isNull(productoCodigos.deletedAt)))
+    expect(vivos.map((v) => v.codigo).sort()).toEqual(['111', '333'])
+
+    // Usar el código del vecino falla.
+    await expect(
+      editarProducto(db, actor, id, {
+        ...base,
+        nombre: 'Editable',
+        codigos: ['111', '999'],
+        precioVenta: 90_000,
+      }),
+    ).rejects.toMatchObject({ status: 409 })
+    expect(otroProd.id).toEqual(expect.any(String))
   })
 })
 

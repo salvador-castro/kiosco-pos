@@ -20,7 +20,8 @@ interface Item {
   nombre: string
 }
 
-type Modal = { tipo: 'nuevo' } | { tipo: 'editar'; it: Item } | { tipo: 'eliminar'; it: Item } | null
+type Modal =
+  { tipo: 'nuevo' } | { tipo: 'editar'; it: Item } | { tipo: 'eliminar'; it: Item } | null
 
 /** CRUD list of a catalog taxonomy (categorías or proveedores), con popups. */
 export function GestionTaxonomia({
@@ -158,9 +159,7 @@ function FormNombre({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
-          <DialogTitle>
-            {esEdicion ? `Editar ${singular}` : `Nuevo ${singular}`}
-          </DialogTitle>
+          <DialogTitle>{esEdicion ? `Editar ${singular}` : `Nuevo ${singular}`}</DialogTitle>
           <DialogDescription>Nombre del {singular}.</DialogDescription>
         </DialogHeader>
         <form
