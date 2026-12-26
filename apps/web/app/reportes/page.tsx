@@ -8,8 +8,10 @@ import {
   MEDIO_PAGO_LABEL,
   type MedioPago,
 } from '@kiosco/shared'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useMe } from '@/components/panel/encabezado'
+import { VentasPorMedio, VentasPorPeriodo, VentasPorSede } from '@/components/panel/graficos'
 import { Shell } from '@/components/panel/shell'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -83,17 +85,6 @@ const etiquetaPeriodo = (periodo: string, agrupacion: Agrupacion) => {
 const pct = (parte: number, total: number) =>
   total ? `${Math.round((parte / total) * 100)}%` : '—'
 
-function Barra({ valor, maximo }: { valor: number; maximo: number }) {
-  return (
-    <div className="h-2 w-full rounded bg-muted">
-      <div
-        className="h-2 rounded bg-primary"
-        style={{ width: `${maximo ? Math.max((valor / maximo) * 100, 1) : 0}%` }}
-      />
-    </div>
-  )
-}
-
 /** The report as one CSV (a section per table), downloaded by the browser. */
 function descargarCsv(r: Reporte) {
   const $ = formatPesosInput
@@ -152,6 +143,7 @@ export default function ReportesPage() {
   const [reporte, setReporte] = useState<Reporte | null>(null)
   const [errorCarga, setErrorCarga] = useState<string | null>(null)
   const [cargando, setCargando] = useState(false)
+  const [filtrosAbiertos, setFiltrosAbiertos] = useState(false)
 
   const cargar = useCallback(async (d: string, h: string, s: string, p: string, a: Agrupacion) => {
     setCargando(true)
@@ -190,127 +182,138 @@ export default function ReportesPage() {
   if (error) return <p className="p-6 text-destructive">{error}</p>
   if (!me) return <p className="p-6 text-muted-foreground">Cargando…</p>
 
-  const rango = (dias: number) => {
-    const h = new Date()
-    const d = new Date(h.getTime() - (dias - 1) * 86_400_000)
-    setDesde(diaAr(d))
-    setHasta(diaAr(h))
-    void cargar(diaAr(d), diaAr(h), sedeId, perfilId, agrupacion)
+  /** Resets filters to the default range (this month) and reloads. */
+  const limpiar = () => {
+    const hoy = diaAr(new Date())
+    const inicio = `${hoy.slice(0, 8)}01`
+    setDesde(inicio)
+    setHasta(hoy)
+    setSedeId('')
+    setPerfilId('')
+    setAgrupacion('dia')
+    void cargar(inicio, hoy, '', '', 'dia')
   }
 
   const r = reporte
-  const maxPeriodo = Math.max(0, ...(r?.porPeriodo.map((d) => d.total) ?? []))
   const conCosto = r?.productos.some((p) => p.costo !== null) ?? false
 
   return (
     <Shell me={me} titulo="Reportes">
       <Card>
         <CardHeader>
-          <CardTitle>Reportes de ventas</CardTitle>
-          <CardDescription>
-            Ventas sincronizadas de todas las cajas (las que se hicieron sin internet aparecen
-            cuando suben). Días de Argentina.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form
-            className="flex flex-wrap items-end gap-3"
-            onSubmit={(e) => {
-              e.preventDefault()
-              void cargar(desde, hasta, sedeId, perfilId, agrupacion)
-            }}
+          <button
+            type="button"
+            className="flex items-center gap-2 text-left"
+            onClick={() => setFiltrosAbiertos((v) => !v)}
+            aria-expanded={filtrosAbiertos}
           >
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="desde">Desde</Label>
-              <Input
-                id="desde"
-                type="date"
-                value={desde}
-                onChange={(e) => setDesde(e.target.value)}
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="hasta">Hasta</Label>
-              <Input
-                id="hasta"
-                type="date"
-                value={hasta}
-                onChange={(e) => setHasta(e.target.value)}
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="sede">Sede</Label>
-              <select
-                id="sede"
-                className="h-9 rounded-md border bg-transparent px-2 text-sm"
-                value={sedeId}
-                onChange={(e) => setSedeId(e.target.value)}
-              >
-                <option value="">Todas</option>
-                {sedes.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.nombre}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="vendedor">Vendedor</Label>
-              <select
-                id="vendedor"
-                className="h-9 rounded-md border bg-transparent px-2 text-sm"
-                value={perfilId}
-                onChange={(e) => setPerfilId(e.target.value)}
-              >
-                <option value="">Todos</option>
-                {(reporte?.vendedores ?? []).map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.nombre}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="agrupacion">Agrupar</Label>
-              <select
-                id="agrupacion"
-                className="h-9 rounded-md border bg-transparent px-2 text-sm"
-                value={agrupacion}
-                onChange={(e) => setAgrupacion(e.target.value as Agrupacion)}
-              >
-                <option value="hora">Por hora</option>
-                <option value="dia">Por día</option>
-                <option value="mes">Por mes</option>
-                <option value="anio">Por año</option>
-              </select>
-            </div>
-            <Button type="submit" disabled={cargando}>
-              {cargando ? 'Cargando…' : 'Ver'}
-            </Button>
-            <div className="flex gap-1">
-              <Button type="button" variant="ghost" size="sm" onClick={() => rango(1)}>
-                Hoy
-              </Button>
-              <Button type="button" variant="ghost" size="sm" onClick={() => rango(7)}>
-                7 días
-              </Button>
-              <Button type="button" variant="ghost" size="sm" onClick={() => rango(30)}>
-                30 días
-              </Button>
-            </div>
-            {reporte && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => descargarCsv(reporte)}
-              >
-                Descargar CSV
-              </Button>
+            {filtrosAbiertos ? (
+              <ChevronDown className="size-4" />
+            ) : (
+              <ChevronRight className="size-4" />
             )}
-          </form>
-          {errorCarga && <p className="mt-3 text-sm text-destructive">{errorCarga}</p>}
-        </CardContent>
+            <CardTitle>Reportes de ventas</CardTitle>
+          </button>
+          {filtrosAbiertos && (
+            <CardDescription>
+              Ventas sincronizadas de todas las cajas (las que se hicieron sin internet aparecen
+              cuando suben). Días de Argentina.
+            </CardDescription>
+          )}
+        </CardHeader>
+        {filtrosAbiertos && (
+          <CardContent>
+            <form
+              className="flex flex-wrap items-end gap-3"
+              onSubmit={(e) => {
+                e.preventDefault()
+                void cargar(desde, hasta, sedeId, perfilId, agrupacion)
+              }}
+            >
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="desde">Desde</Label>
+                <Input
+                  id="desde"
+                  type="date"
+                  value={desde}
+                  onChange={(e) => setDesde(e.target.value)}
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="hasta">Hasta</Label>
+                <Input
+                  id="hasta"
+                  type="date"
+                  value={hasta}
+                  onChange={(e) => setHasta(e.target.value)}
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="sede">Sede</Label>
+                <select
+                  id="sede"
+                  className="h-9 rounded-md border bg-transparent px-2 text-sm"
+                  value={sedeId}
+                  onChange={(e) => setSedeId(e.target.value)}
+                >
+                  <option value="">Todas</option>
+                  {sedes.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="vendedor">Vendedor</Label>
+                <select
+                  id="vendedor"
+                  className="h-9 rounded-md border bg-transparent px-2 text-sm"
+                  value={perfilId}
+                  onChange={(e) => setPerfilId(e.target.value)}
+                >
+                  <option value="">Todos</option>
+                  {(reporte?.vendedores ?? []).map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="agrupacion">Agrupar</Label>
+                <select
+                  id="agrupacion"
+                  className="h-9 rounded-md border bg-transparent px-2 text-sm"
+                  value={agrupacion}
+                  onChange={(e) => setAgrupacion(e.target.value as Agrupacion)}
+                >
+                  <option value="hora">Por hora</option>
+                  <option value="dia">Por día</option>
+                  <option value="mes">Por mes</option>
+                  <option value="anio">Por año</option>
+                </select>
+              </div>
+              <Button type="submit" disabled={cargando}>
+                {cargando ? 'Cargando…' : 'Ver'}
+              </Button>
+              <Button type="button" variant="ghost" onClick={limpiar}>
+                Limpiar
+              </Button>
+              {reporte && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => descargarCsv(reporte)}
+                >
+                  Descargar CSV
+                </Button>
+              )}
+            </form>
+            {errorCarga && <p className="mt-3 text-sm text-destructive">{errorCarga}</p>}
+          </CardContent>
+        )}
       </Card>
 
       {r && (
@@ -342,34 +345,24 @@ export default function ReportesPage() {
               <CardHeader>
                 <CardTitle>Por medio de pago</CardTitle>
               </CardHeader>
-              <CardContent className="flex flex-col gap-2 text-sm">
-                {r.porMedio.length === 0 && <p className="text-muted-foreground">Sin ventas.</p>}
-                {r.porMedio.map((m) => (
-                  <div key={m.medio} className="flex items-center gap-3">
-                    <span className="w-28">{MEDIO_PAGO_LABEL[m.medio]}</span>
-                    <Barra valor={m.total} maximo={r.resumen.total} />
-                    <span className="w-28 text-right tabular-nums">{formatARS(m.total)}</span>
-                    <span className="w-10 text-right text-muted-foreground">
-                      {pct(m.total, r.resumen.total)}
-                    </span>
-                  </div>
-                ))}
+              <CardContent className="text-sm">
+                {r.porMedio.length === 0 ? (
+                  <p className="text-muted-foreground">Sin ventas.</p>
+                ) : (
+                  <VentasPorMedio datos={r.porMedio} />
+                )}
               </CardContent>
             </Card>
             <Card>
               <CardHeader>
                 <CardTitle>Por sede</CardTitle>
               </CardHeader>
-              <CardContent className="flex flex-col gap-2 text-sm">
-                {r.porSede.length === 0 && <p className="text-muted-foreground">Sin ventas.</p>}
-                {r.porSede.map((s) => (
-                  <div key={s.id} className="flex items-center gap-3">
-                    <span className="w-28">{s.nombre}</span>
-                    <Barra valor={s.total} maximo={r.resumen.total} />
-                    <span className="w-28 text-right tabular-nums">{formatARS(s.total)}</span>
-                    <span className="w-16 text-right text-muted-foreground">{s.ventas} vtas.</span>
-                  </div>
-                ))}
+              <CardContent className="text-sm">
+                {r.porSede.length === 0 ? (
+                  <p className="text-muted-foreground">Sin ventas.</p>
+                ) : (
+                  <VentasPorSede datos={r.porSede} />
+                )}
               </CardContent>
             </Card>
           </div>
@@ -378,16 +371,12 @@ export default function ReportesPage() {
             <CardHeader>
               <CardTitle>Por vendedor</CardTitle>
             </CardHeader>
-            <CardContent className="flex flex-col gap-2 text-sm">
-              {r.porVendedor.length === 0 && <p className="text-muted-foreground">Sin ventas.</p>}
-              {r.porVendedor.map((v) => (
-                <div key={v.id} className="flex items-center gap-3">
-                  <span className="w-32">{v.nombre}</span>
-                  <Barra valor={v.total} maximo={r.resumen.total} />
-                  <span className="w-28 text-right tabular-nums">{formatARS(v.total)}</span>
-                  <span className="w-16 text-right text-muted-foreground">{v.ventas} vtas.</span>
-                </div>
-              ))}
+            <CardContent className="text-sm">
+              {r.porVendedor.length === 0 ? (
+                <p className="text-muted-foreground">Sin ventas.</p>
+              ) : (
+                <VentasPorSede datos={r.porVendedor} />
+              )}
             </CardContent>
           </Card>
 
@@ -395,18 +384,17 @@ export default function ReportesPage() {
             <CardHeader>
               <CardTitle>{AGRUP_LABEL[r.agrupacion]}</CardTitle>
             </CardHeader>
-            <CardContent className="flex flex-col gap-1.5 text-sm">
-              {r.porPeriodo.length === 0 && <p className="text-muted-foreground">Sin ventas.</p>}
-              {r.porPeriodo.map((d) => (
-                <div key={d.periodo} className="flex items-center gap-3">
-                  <span className="w-20 tabular-nums">
-                    {etiquetaPeriodo(d.periodo, r.agrupacion)}
-                  </span>
-                  <Barra valor={d.total} maximo={maxPeriodo} />
-                  <span className="w-28 text-right tabular-nums">{formatARS(d.total)}</span>
-                  <span className="w-16 text-right text-muted-foreground">{d.ventas} vtas.</span>
-                </div>
-              ))}
+            <CardContent className="text-sm">
+              {r.porPeriodo.length === 0 ? (
+                <p className="text-muted-foreground">Sin ventas.</p>
+              ) : (
+                <VentasPorPeriodo
+                  datos={r.porPeriodo.map((d) => ({
+                    etiqueta: etiquetaPeriodo(d.periodo, r.agrupacion),
+                    total: d.total,
+                  }))}
+                />
+              )}
             </CardContent>
           </Card>
 

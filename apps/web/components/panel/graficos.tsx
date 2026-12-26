@@ -73,6 +73,43 @@ export function VentasPorDia({ datos }: { datos: { dia: string; total: number }[
   )
 }
 
+/** Sales total per period bucket, already labelled (bars). Works for any grouping. */
+export function VentasPorPeriodo({ datos }: { datos: { etiqueta: string; total: number }[] }) {
+  return (
+    <ResponsiveContainer width="100%" height={280}>
+      <BarChart data={datos} margin={{ top: 8, right: 8, left: 4, bottom: 0 }}>
+        <XAxis
+          dataKey="etiqueta"
+          tick={ejeCls}
+          tickLine={false}
+          axisLine={false}
+          interval="preserveStartEnd"
+          minTickGap={12}
+        />
+        <YAxis
+          tickFormatter={pesosEje}
+          tick={ejeCls}
+          tickLine={false}
+          axisLine={false}
+          width={44}
+        />
+        <Tooltip
+          cursor={{ fill: 'var(--color-muted)' }}
+          content={({ active, payload }) =>
+            active && payload?.length ? (
+              <CajaTooltip
+                titulo={String(payload[0]?.payload.etiqueta)}
+                valor={formatARS(Number(payload[0]?.value))}
+              />
+            ) : null
+          }
+        />
+        <Bar dataKey="total" radius={[4, 4, 0, 0]} fill="var(--color-chart-1)" />
+      </BarChart>
+    </ResponsiveContainer>
+  )
+}
+
 /** Sales total by sede (horizontal bars). */
 export function VentasPorSede({ datos }: { datos: { nombre: string; total: number }[] }) {
   return (
