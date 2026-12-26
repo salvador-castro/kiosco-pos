@@ -318,7 +318,7 @@ interface FilaCompra {
 
 function NuevaCompra({ sedes, alGuardar }: { sedes: Sede[]; alGuardar: () => Promise<void> }) {
   const [proveedores, setProveedores] = useState<{ id: string; nombre: string }[]>([])
-  const [proveedor, setProveedor] = useState('')
+  const [proveedorId, setProveedorId] = useState('')
   const [comprobante, setComprobante] = useState('')
   const [dia, setDia] = useState(hoy)
   const [filas, setFilas] = useState<FilaCompra[]>([])
@@ -361,15 +361,12 @@ function NuevaCompra({ sedes, alGuardar }: { sedes: Sede[]; alGuardar: () => Pro
     if (mal) return setError(`Revisá cantidad, costo y reparto de ${mal.f.producto.nombre}`)
     const pasado = leidas.find((l) => l.repartido > (l.cantidad ?? 0))
     if (pasado) return setError(`En ${pasado.f.producto.nombre} se reparte más de lo comprado`)
-    const existente = proveedores.find(
-      (p) => p.nombre.toLowerCase() === proveedor.trim().toLowerCase(),
-    )
     setEnviando(true)
     try {
       const r = await api<{ envios: number[] }>('/api/compras', {
         body: {
-          proveedorId: existente?.id ?? null,
-          proveedorNuevo: existente ? null : proveedor.trim() || null,
+          proveedorId: proveedorId || null,
+          proveedorNuevo: null,
           numeroComprobante: comprobante.trim() || null,
           fecha: dia,
           notas: null,
@@ -411,18 +408,24 @@ function NuevaCompra({ sedes, alGuardar }: { sedes: Sede[]; alGuardar: () => Pro
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="flex flex-col gap-2">
             <Label htmlFor="proveedor">Proveedor</Label>
-            <Input
+            <select
               id="proveedor"
-              list="proveedores"
-              value={proveedor}
-              onChange={(e) => setProveedor(e.target.value)}
-              placeholder="Elegí o escribí uno nuevo"
-            />
-            <datalist id="proveedores">
+              className="h-9 rounded-md border bg-transparent px-3 text-sm"
+              value={proveedorId}
+              onChange={(e) => setProveedorId(e.target.value)}
+            >
+              <option value="">— Sin proveedor —</option>
               {proveedores.map((p) => (
-                <option key={p.id} value={p.nombre} />
+                <option key={p.id} value={p.id}>
+                  {p.nombre}
+                </option>
               ))}
-            </datalist>
+            </select>
+            {proveedores.length === 0 && (
+              <p className="text-xs text-muted-foreground">
+                Cargá proveedores en la sección Proveedores.
+              </p>
+            )}
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="comprobante">Comprobante</Label>

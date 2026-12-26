@@ -21,7 +21,7 @@ export default function CategoriasPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <GestionTaxonomia base="categorias" clave="categorias" />
+          <GestionTaxonomia base="categorias" clave="categorias" singular="categoría" />
         </CardContent>
       </Card>
     </Shell>

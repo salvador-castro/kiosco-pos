@@ -21,7 +21,7 @@ export default function ProveedoresPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <GestionTaxonomia base="proveedores" clave="proveedores" />
+          <GestionTaxonomia base="proveedores" clave="proveedores" singular="proveedor" />
         </CardContent>
       </Card>
     </Shell>

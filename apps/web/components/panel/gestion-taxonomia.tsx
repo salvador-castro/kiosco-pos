@@ -1,9 +1,18 @@
 'use client'
 
-import { Pencil, Plus, Trash2, X } from 'lucide-react'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { api, mensajeDeError } from '@/lib/cliente'
 
 interface Item {
@@ -11,22 +20,25 @@ interface Item {
   nombre: string
 }
 
-/** CRUD list of a catalog taxonomy (categorías or proveedores). */
+type Modal = { tipo: 'nuevo' } | { tipo: 'editar'; it: Item } | { tipo: 'eliminar'; it: Item } | null
+
+/** CRUD list of a catalog taxonomy (categorías or proveedores), con popups. */
 export function GestionTaxonomia({
   titulo,
+  singular,
   base,
   clave,
 }: {
   titulo?: string
+  /** Noun for the dialogs, e.g. "proveedor". */
+  singular: string
   /** API segment, e.g. "categorias". */
   base: string
   /** Response key, e.g. "categorias". */
   clave: string
 }) {
   const [items, setItems] = useState<Item[]>([])
-  const [nuevo, setNuevo] = useState('')
-  const [editando, setEditando] = useState<string | null>(null)
-  const [borrador, setBorrador] = useState('')
+  const [modal, setModal] = useState<Modal>(null)
   const [error, setError] = useState<string | null>(null)
 
   async function cargar() {
@@ -43,36 +55,11 @@ export function GestionTaxonomia({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  async function agregar() {
-    if (!nuevo.trim()) return
+  async function accion(fn: () => Promise<unknown>) {
     setError(null)
     try {
-      await api(`/api/${base}`, { body: { nombre: nuevo.trim() } })
-      setNuevo('')
-      await cargar()
-    } catch (e) {
-      setError(mensajeDeError(e))
-    }
-  }
-  async function guardar(id: string) {
-    setError(null)
-    try {
-      await api(`/api/${base}/${id}`, { method: 'PATCH', body: { nombre: borrador.trim() } })
-      setEditando(null)
-      await cargar()
-    } catch (e) {
-      setError(mensajeDeError(e))
-    }
-  }
-  async function eliminar(it: Item) {
-    if (
-      !window.confirm(`¿Eliminar “${it.nombre}”? Los productos que lo usan quedan sin asignar.`)
-    ) {
-      return
-    }
-    setError(null)
-    try {
-      await api(`/api/${base}/${it.id}`, { method: 'DELETE' })
+      await fn()
+      setModal(null)
       await cargar()
     } catch (e) {
       setError(mensajeDeError(e))
@@ -82,16 +69,9 @@ export function GestionTaxonomia({
   return (
     <div className="flex flex-col gap-2">
       {titulo && <h3 className="text-sm font-semibold">{titulo}</h3>}
-      <div className="flex gap-2">
-        <Input
-          value={nuevo}
-          onChange={(e) => setNuevo(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && void agregar()}
-          placeholder="Agregar…"
-          className="max-w-xs"
-        />
-        <Button size="sm" variant="outline" onClick={() => void agregar()}>
-          <Plus className="size-4" />
+      <div>
+        <Button size="sm" variant="outline" onClick={() => setModal({ tipo: 'nuevo' })}>
+          <Plus className="size-4" /> Agregar {singular}
         </Button>
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
@@ -99,48 +79,116 @@ export function GestionTaxonomia({
         {items.length === 0 && <li className="p-2 text-sm text-muted-foreground">Vacío.</li>}
         {items.map((it) => (
           <li key={it.id} className="flex items-center gap-2 p-2 text-sm">
-            {editando === it.id ? (
-              <>
-                <Input
-                  value={borrador}
-                  onChange={(e) => setBorrador(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && void guardar(it.id)}
-                  className="max-w-xs"
-                  autoFocus
-                />
-                <Button size="sm" onClick={() => void guardar(it.id)}>
-                  Guardar
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setEditando(null)}>
-                  <X className="size-4" />
-                </Button>
-              </>
-            ) : (
-              <>
-                <span className="flex-1">{it.nombre}</span>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    setEditando(it.id)
-                    setBorrador(it.nombre)
-                  }}
-                >
-                  <Pencil className="size-4" />
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="text-destructive"
-                  onClick={() => void eliminar(it)}
-                >
-                  <Trash2 className="size-4" />
-                </Button>
-              </>
-            )}
+            <span className="flex-1">{it.nombre}</span>
+            <Button size="sm" variant="ghost" onClick={() => setModal({ tipo: 'editar', it })}>
+              <Pencil className="size-4" />
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="text-destructive"
+              onClick={() => setModal({ tipo: 'eliminar', it })}
+            >
+              <Trash2 className="size-4" />
+            </Button>
           </li>
         ))}
       </ul>
+
+      {(modal?.tipo === 'nuevo' || modal?.tipo === 'editar') && (
+        <FormNombre
+          singular={singular}
+          inicial={modal.tipo === 'editar' ? modal.it.nombre : ''}
+          onClose={() => setModal(null)}
+          onGuardar={(nombre) =>
+            void accion(() =>
+              modal.tipo === 'editar'
+                ? api(`/api/${base}/${modal.it.id}`, { method: 'PATCH', body: { nombre } })
+                : api(`/api/${base}`, { body: { nombre } }),
+            )
+          }
+        />
+      )}
+
+      {modal?.tipo === 'eliminar' && (
+        <Dialog open onOpenChange={(o) => !o && setModal(null)}>
+          <DialogContent className="max-w-sm">
+            <DialogHeader>
+              <DialogTitle>Eliminar “{modal.it.nombre}”</DialogTitle>
+              <DialogDescription>
+                Los productos que lo usan quedan sin asignar. Las cajas lo reciben en la próxima
+                sincronización.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setModal(null)}>
+                Cancelar
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() =>
+                  void accion(() => api(`/api/${base}/${modal.it.id}`, { method: 'DELETE' }))
+                }
+              >
+                Eliminar
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
+  )
+}
+
+function FormNombre({
+  singular,
+  inicial,
+  onGuardar,
+  onClose,
+}: {
+  singular: string
+  inicial: string
+  onGuardar: (nombre: string) => void
+  onClose: () => void
+}) {
+  const [nombre, setNombre] = useState(inicial)
+  const esEdicion = inicial !== ''
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>
+            {esEdicion ? `Editar ${singular}` : `Nuevo ${singular}`}
+          </DialogTitle>
+          <DialogDescription>Nombre del {singular}.</DialogDescription>
+        </DialogHeader>
+        <form
+          id="form-taxonomia"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (nombre.trim()) onGuardar(nombre.trim())
+          }}
+        >
+          <div className="grid gap-1">
+            <Label htmlFor="tax-nombre">Nombre</Label>
+            <Input
+              id="tax-nombre"
+              value={nombre}
+              onChange={(e) => setNombre(e.target.value)}
+              autoFocus
+            />
+          </div>
+        </form>
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button type="submit" form="form-taxonomia">
+            {esEdicion ? 'Guardar' : 'Agregar'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
