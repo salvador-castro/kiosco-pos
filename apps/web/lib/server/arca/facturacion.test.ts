@@ -149,7 +149,7 @@ async function venta(
   items: [number, number][],
   descuento = 0,
   // A non-cash payment by default: a cash-only sale isn't invoiced (it prints a comanda).
-  medio: 'efectivo' | 'debito' | 'credito' | 'transferencia' = 'debito',
+  medio: 'efectivo' | 'debito' | 'credito' | 'transferencia' | 'vale' = 'debito',
 ) {
   const id = newId()
   const subtotal = items.reduce((a, [s]) => a + s, 0)
@@ -507,5 +507,11 @@ describe('panel y caja', () => {
     await crearComprobantesPendientes(db, comercioId)
     expect(await comprobanteDe(efectivo)).toHaveLength(0)
     expect(await comprobanteDe(debito)).toHaveLength(1)
+  })
+
+  it('un vale (fiado, se cobra otro día) no genera comprobante: queda fuera de ARCA', async () => {
+    const vale = await venta(new Date('2027-01-06T15:00:00Z'), [[10_00, 2100]], 0, 'vale')
+    await crearComprobantesPendientes(db, comercioId)
+    expect(await comprobanteDe(vale)).toHaveLength(0)
   })
 })

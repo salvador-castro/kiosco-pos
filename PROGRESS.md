@@ -25,7 +25,7 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 - **Reportes:** filtros colapsables, sin atajos hoy/7/30, botón **Limpiar**, cortes con **gráficos** (recharts).
 - **Combobox con buscador** (`components/ui/combobox.tsx`) en proveedor/categoría (compras, productos alta/edición, stock).
 - **Pendiente de desplegar:** el commit de combobox + escaneo (`b53bc41`) es posterior al último deploy; hay que redeployar. Las migraciones `0023`/`0024` solo agregan valores de enum de auditoría.
-- **Pendiente de código (decidido antes):** que la **factura salga al hacer el vale** (hoy sale solo el papel para firmar).
+- **Vale = efectivo para ARCA (26/12, v0.8.7):** el vale es fiado (se paga otro día, sin comprobante al cobrarlo), así que una venta solo con vale **no se factura y queda fuera de ARCA**; sale solo el papel para firmar. Mixta (ej. débito + vale) sí factura por el pago real. Criterio `medio not in ('efectivo','vale')` en `fiscal.ts` (caja) y `crearComprobantesPendientes` (servidor). Ver [[efectivo-comanda-no-arca]].
 
 ## ▶ Dónde quedamos (24/12/2026, macOS)
 

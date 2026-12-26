@@ -11,9 +11,13 @@ import { iso } from './comun'
 export type ComprobanteLocal = typeof comprobantes.$inferSelect
 export type ClaseFiscal = (typeof impresionesFiscales.$inferSelect)['clase']
 
-/** Subquery flag: the sale has at least one payment that isn't cash. */
+/**
+ * Subquery flag: the sale has at least one real non-cash payment. A vale is credit paid
+ * another day (in cash/debit/transfer, with no voucher at collection), so it counts as cash
+ * and never triggers an invoice; only debit/credit/transfer/QR… do.
+ */
 const tieneNoEfectivo = (v: typeof ventas) =>
-  sql<number>`exists (select 1 from ${ventaPagos} where ${ventaPagos.ventaId} = ${v.id} and ${ventaPagos.medio} <> 'efectivo')`
+  sql<number>`exists (select 1 from ${ventaPagos} where ${ventaPagos.ventaId} = ${v.id} and ${ventaPagos.medio} not in ('efectivo', 'vale'))`
 
 /**
  * Whether the sale is invoiced: its sede invoices (as last synced) since before the sale,

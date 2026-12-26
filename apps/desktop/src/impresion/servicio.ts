@@ -113,15 +113,10 @@ export type ResultadoImpresionVenta = ResultadoImpresion & {
  * few seconds), otherwise the plain ticket. Without the invoice in time, the plain ticket
  * goes out and the invoice is queued to print when it's authorized. `abrirCajon` kicks
  * the drawer (right away when it has to wait for the invoice).
- *
- * `soloSiFactura`: print only the invoice, never a ticket/comanda fallback. Used for a sale
- * paid entirely with a vale, where the vale is the paper the customer signs: if the sale is
- * invoiced the factura still comes out, and if it isn't (or ARCA hasn't answered yet) nothing
- * else is printed.
  */
 export async function imprimirVenta(
   ventaId: string,
-  { reimpresion = false, abrirCajon: cajon = false, soloSiFactura = false } = {},
+  { reimpresion = false, abrirCajon: cajon = false } = {},
 ): Promise<ResultadoImpresionVenta> {
   let factura: ComprobanteTicket | null = null
   let facturaPendiente = false
@@ -146,19 +141,16 @@ export async function imprimirVenta(
     // Unknown fiscal state: never block the sale's paper.
   }
 
-  // Vale-only sale: only the invoice itself prints. Not invoiced (factura null and nothing
-  // pending), or still pending (already queued above): print no ticket, the vale is the paper.
-  if (soloSiFactura && !factura) {
-    return { ok: true, facturaPendiente }
-  }
-
   let lineas: Linea[] | null = null
   let ancho = 48
   try {
     const [cfg, venta] = await Promise.all([leerConfig(db), ventaParaTicket(db, ventaId)])
     ancho = cfg.ancho_ticket
     // A cash-only sale isn't invoiced (seFactura is false): it prints a comanda, not the ticket.
-    const soloEfectivo = venta.pagos.length > 0 && venta.pagos.every((p) => p.medio === 'efectivo')
+    // A vale is treated like cash (it never goes to ARCA), so efectivo + vale is cash-only too.
+    const soloEfectivo =
+      venta.pagos.length > 0 &&
+      venta.pagos.every((p) => p.medio === 'efectivo' || p.medio === 'vale')
     const opc = { ancho, pie: cfg.ticket_pie, reimpresion }
     lineas = factura
       ? armarFactura(venta, factura, opc)

@@ -114,16 +114,17 @@ describe('facturas en la caja', () => {
       .where(eq(sedes.id, actor.sedeId))
     const efectivo = await vender('efectivo')
     const debito = await vender('debito')
-    // A vale is a non-cash payment: a vale-only sale is still invoiced (the factura comes out).
+    // A vale is credit paid another day (in cash/debit/transfer, no voucher at collection), so
+    // it's treated like cash: a vale-only sale is not invoiced and never goes to ARCA.
     const vale = await vender('vale')
     expect(await seFactura(db, efectivo.id)).toBe(false)
     expect(await seFactura(db, debito.id)).toBe(true)
-    expect(await seFactura(db, vale.id)).toBe(true)
+    expect(await seFactura(db, vale.id)).toBe(false)
     const listado = await ventasConFactura(db, actor.cajaId)
     const flags = Object.fromEntries(listado.map((v) => [v.id, v.seFactura]))
     expect(flags[efectivo.id]).toBe(false)
     expect(flags[debito.id]).toBe(true)
-    expect(flags[vale.id]).toBe(true)
+    expect(flags[vale.id]).toBe(false)
   })
 
   it('la cola ofrece una factura recién cuando llega autorizada; impresa sale de la cola', async () => {

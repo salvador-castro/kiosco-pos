@@ -407,9 +407,10 @@ export async function crearComprobantesPendientes(
         isNotNull(sedes.facturacionDesde),
         sql`${ventas.fecha} >= ${sedes.facturacionDesde}`,
         filtroVentas,
-        // Cash-only sales print a comanda and never go to ARCA: invoice only sales with
-        // at least one non-cash payment.
-        sql`exists (select 1 from ${ventaPagos} vp where vp.comercio_id = ${comercioId} and vp.venta_id = ${ventas.id} and vp.medio <> 'efectivo')`,
+        // A vale is credit paid another day (in cash/debit/transfer, with no voucher at
+        // collection), so it's treated like cash and never goes to ARCA. Invoice only sales
+        // with at least one real non-cash payment (debit, credit, transfer, QR…).
+        sql`exists (select 1 from ${ventaPagos} vp where vp.comercio_id = ${comercioId} and vp.venta_id = ${ventas.id} and vp.medio not in ('efectivo', 'vale'))`,
         sql`not exists (select 1 from ${comprobantes} c where c.venta_id = ${ventas.id} and c.asociado_id is null)`,
       ),
     )
