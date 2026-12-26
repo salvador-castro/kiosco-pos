@@ -88,10 +88,13 @@ export const TIPOS_EVENTO_PANEL = [
   'producto_creado',
   'producto_editado',
   'usuario_creado',
+  'usuario_editado',
+  'usuario_eliminado',
   'usuario_desactivado',
   'usuario_reactivado',
   'usuario_sedes_cambiadas',
   'usuario_pin_cambiado',
+  'usuario_clave_cambiada',
 ] as const
 export type TipoEventoPanel = (typeof TIPOS_EVENTO_PANEL)[number]
 export const tipoEventoPanel = pgEnum('tipo_evento_panel', TIPOS_EVENTO_PANEL)

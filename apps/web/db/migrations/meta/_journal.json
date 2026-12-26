@@ -162,6 +162,13 @@
       "when": 1798120436618,
       "tag": "0022_eventos_usuarios_panel",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798304668882,
+      "tag": "0023_usuarios_panel_eventos",
+      "breakpoints": true
     }
   ]
 }

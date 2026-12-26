@@ -1,4 +1,4 @@
-import { usuarioAltaSchema } from '@kiosco/shared'
+import { usuarioAltaPanelSchema } from '@kiosco/shared'
 import { apiRoute } from '@/lib/server/api'
 import { db } from '@/lib/server/db'
 import { crearUsuarioPanel, listarUsuariosPanel } from '@/lib/server/panel/usuarios'
@@ -8,7 +8,7 @@ export const GET = apiRoute({ permiso: 'usuarios.gestionar' }, async ({ auth }) 
 )
 
 export const POST = apiRoute(
-  { permiso: 'usuarios.gestionar', body: usuarioAltaSchema },
+  { permiso: 'usuarios.gestionar', body: usuarioAltaPanelSchema },
   async ({ auth, body }) =>
     Response.json(await crearUsuarioPanel(db(), auth, body), { status: 201 }),
 )

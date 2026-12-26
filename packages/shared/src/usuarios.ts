@@ -4,9 +4,24 @@
  */
 import { z } from 'zod'
 import { PIN_LARGO, validarFormatoPin } from './pin'
-import { ROLES, ROLES_TODAS_LAS_SEDES, type Rol } from './roles'
+import { can, ROLES, ROLES_TODAS_LAS_SEDES, type Rol } from './roles'
 
 const nombreUsuario = z.string().trim().min(1, 'Ingresá un nombre').max(60)
+
+export const PASSWORD_MIN = 12
+export const PASSWORD_MAX = 128
+
+/** Panel password rule. Returns an error message, or null when acceptable. */
+export function validarPassword(password: string): string | null {
+  if (password.length < PASSWORD_MIN)
+    return `La contraseña debe tener al menos ${PASSWORD_MIN} caracteres`
+  if (password.length > PASSWORD_MAX)
+    return `La contraseña puede tener hasta ${PASSWORD_MAX} caracteres`
+  return null
+}
+
+/** admin and dueño enter the web panel, so they need an email + password. */
+export const rolDePanel = (rol: Rol): boolean => can({ rol }, 'panel.acceso')
 
 interface ConPin {
   pin: string
@@ -50,6 +65,83 @@ export const usuarioEdicionSchema = z
   .object({ nombre: nombreUsuario, rol: z.enum(ROLES), sedes })
   .superRefine(refinarSedes)
 export type UsuarioEdicionInput = z.input<typeof usuarioEdicionSchema>
+
+// --- Panel-only schemas (web): admin/dueño also carry email + password ---
+
+const emailPanel = z.string().trim().toLowerCase().default('')
+
+/** Validates the panel email (and, when required, the password) for admin/dueño. */
+function refinarCredencialesPanel(
+  v: { rol: Rol; email: string; password?: string },
+  ctx: z.RefinementCtx,
+  passwordRequerida: boolean,
+) {
+  if (!rolDePanel(v.rol)) return
+  if (!z.email().safeParse(v.email).success) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['email'],
+      message: 'Ingresá un email válido para el panel',
+    })
+  }
+  if (passwordRequerida || v.password) {
+    const error = validarPassword(v.password ?? '')
+    if (error) ctx.addIssue({ code: 'custom', path: ['password'], message: error })
+  }
+}
+
+/** Alta desde el panel: PIN de caja + (para admin/dueño) email y contraseña del panel. */
+export const usuarioAltaPanelSchema = z
+  .object({
+    nombre: nombreUsuario,
+    rol: z.enum(ROLES),
+    sedes,
+    pin: z.string(),
+    pinConfirmacion: z.string(),
+    email: emailPanel,
+    password: z.string().default(''),
+  })
+  .superRefine((v, ctx) => {
+    refinarPin(v, v.rol, ctx)
+    refinarSedes(v, ctx)
+    refinarCredencialesPanel(v, ctx, true)
+  })
+export type UsuarioAltaPanelInput = z.input<typeof usuarioAltaPanelSchema>
+
+/**
+ * Edición desde el panel: nombre, rol, sedes y email. Un rol con PIN mínimo más largo pide
+ * un PIN nuevo en la misma operación (`pin`). La contraseña se cambia aparte.
+ */
+export const usuarioEdicionPanelSchema = z
+  .object({
+    nombre: nombreUsuario,
+    rol: z.enum(ROLES),
+    sedes,
+    email: emailPanel,
+    pin: z.string().optional(),
+    pinConfirmacion: z.string().optional(),
+  })
+  .superRefine((v, ctx) => {
+    refinarSedes(v, ctx)
+    refinarCredencialesPanel(v, ctx, false)
+  })
+export type UsuarioEdicionPanelInput = z.input<typeof usuarioEdicionPanelSchema>
+
+/** Reset / set de la contraseña del panel de un admin o dueño. */
+export const usuarioPasswordSchema = z
+  .object({ password: z.string(), passwordConfirmacion: z.string() })
+  .superRefine((v, ctx) => {
+    const error = validarPassword(v.password)
+    if (error) ctx.addIssue({ code: 'custom', path: ['password'], message: error })
+    else if (v.password !== v.passwordConfirmacion) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['passwordConfirmacion'],
+        message: 'Las contraseñas no coinciden',
+      })
+    }
+  })
+export type UsuarioPasswordInput = z.input<typeof usuarioPasswordSchema>
 
 export const pinResetSchema = (rol: Rol) =>
   z

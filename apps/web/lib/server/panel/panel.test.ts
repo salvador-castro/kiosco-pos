@@ -343,7 +343,15 @@ describe('usuarios: alta y PIN desde el panel', () => {
       crearUsuarioPanel(
         db,
         { comercioId, perfilId: d!.id, rol: 'duenio' },
-        { nombre: 'Otro Admin', rol: 'admin', sedes: [], pin: '482607', pinConfirmacion: '482607' },
+        {
+          nombre: 'Otro Admin',
+          rol: 'admin',
+          sedes: [],
+          pin: '482607',
+          pinConfirmacion: '482607',
+          email: 'otroadmin@uno.com',
+          password: 'contrasena-larga-1',
+        },
       ),
     ).rejects.toMatchObject({ status: 403 })
   })
