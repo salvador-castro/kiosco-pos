@@ -11,6 +11,22 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 | 3 — ARCA                | 🚧 Hecho (0.8.x): servidor + caja; sin probar contra ARCA    | —          |
 | 4 — Extras              | Pendiente                                                    | —          |
 
+## ▶ Dónde quedamos (26/12/2026, macOS)
+
+**App renombrada a "Albert" (26/12):** `APP_NAME`, panel, login, 2FA, y el desktop (`productName`/`publisher`/ventana/instalador, v0.8.6). El `identifier` sigue `ar.kiosco.pos` (no se pierde base ni token; reinstalación manual una vez por PC). Logo Albert Einstein ya estaba. Release "Albert v0.8.6" publicado.
+
+**Tanda de cambios del panel (26/12, todo web, tests y build en verde):**
+
+- **Usuarios:** CRUD en popups (alta/edición/baja con confirmación), editar rol, y **email + contraseña para admin/dueño** (antes el alta solo creaba el PIN y no podían entrar al panel; reset de clave aparte). El login ya exigía rol admin/dueño (`panel.acceso`). Eventos nuevos → migración `0023`.
+- **Proveedores y Categorías:** CRUD con popups (`GestionTaxonomia`).
+- **Compras:** proveedor por lista; luego **combobox con buscador**.
+- **Productos:** importar CSV colapsable + descargar modelo; alta/edición en popup; **editar códigos de barra** desde el panel (diff contra los actuales); en la edición, los códigos se cargan **escaneando** (chips + Enter). Categoría por combobox.
+- **Sedes:** **desvincular PC** (revoca el dispositivo, la caja queda libre) y muestra el **nombre de la PC** (hostname, el desktop ya lo enviaba). Evento `caja_desvinculada` → migración `0024`.
+- **Reportes:** filtros colapsables, sin atajos hoy/7/30, botón **Limpiar**, cortes con **gráficos** (recharts).
+- **Combobox con buscador** (`components/ui/combobox.tsx`) en proveedor/categoría (compras, productos alta/edición, stock).
+- **Pendiente de desplegar:** el commit de combobox + escaneo (`b53bc41`) es posterior al último deploy; hay que redeployar. Las migraciones `0023`/`0024` solo agregan valores de enum de auditoría.
+- **Pendiente de código (decidido antes):** que la **factura salga al hacer el vale** (hoy sale solo el papel para firmar).
+
 ## ▶ Dónde quedamos (24/12/2026, macOS)
 
 **Cambio de backend (decisión del usuario, 21/12): sin Supabase.** Postgres + API propia (Next.js) en el VPS del usuario (Ubuntu 24.04, 2 GB, ya tiene Postgres 18, Node 22 con nvm, pm2, nginx y certbot; no es el de clapton). URL provisoria: `https://kiosco.salvacastro.com.ar`. Build en el VPS. Backups diarios a Google Drive con rclone, sin copia en el VPS. Las cajas sincronizan solo por la API (pull periódico, sin Realtime). MySQL descartado.
