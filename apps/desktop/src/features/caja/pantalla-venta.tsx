@@ -208,10 +208,12 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
       setUltima({ numero: r.numero, total: r.total, vuelto: r.vuelto })
       const cajon =
         cfg.cajon_al_cobrar_efectivo && pagos.some((p) => p.medio === 'efectivo' && p.monto > 0)
-      // All in vale: the vale is the only paper (it carries the order and the signature).
+      // All in vale: the vale carries the order and the signature, so no ticket/comanda prints,
+      // but the factura still comes out if the sale is invoiced (vale is a non-cash payment).
       const soloVale = pagos.every((p) => p.medio === 'vale')
       if (soloVale) {
         setDialogo(null)
+        imprimirTicket(r.id, false, false, true)
       } else if (cfg.impresion_modo === 'siempre') {
         setDialogo(null)
         imprimirTicket(r.id, cajon)
@@ -230,12 +232,20 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
   }
 
   /** Never undoes the sale: on failure, an error toast with preview and retry. */
-  const imprimirTicket = (ventaId: string, cajon: boolean, reimpresion = false) => {
-    void imprimirVenta(ventaId, { abrirCajon: cajon, reimpresion }).then((r) => {
-      if (!r.ok) avisarErrorImpresion(r, () => imprimirTicket(ventaId, false, reimpresion))
+  const imprimirTicket = (
+    ventaId: string,
+    cajon: boolean,
+    reimpresion = false,
+    soloSiFactura = false,
+  ) => {
+    void imprimirVenta(ventaId, { abrirCajon: cajon, reimpresion, soloSiFactura }).then((r) => {
+      if (!r.ok)
+        avisarErrorImpresion(r, () => imprimirTicket(ventaId, false, reimpresion, soloSiFactura))
       if (r.facturaPendiente && !reimpresion) {
         toast.info(
-          'La factura todavía no está autorizada: salió el ticket y la factura se imprime cuando ARCA responda',
+          soloSiFactura
+            ? 'La factura todavía no está autorizada: se imprime cuando ARCA responda (el vale ya salió para firmar)'
+            : 'La factura todavía no está autorizada: salió el ticket y la factura se imprime cuando ARCA responda',
         )
       }
       void queryClient.invalidateQueries({ queryKey: ['impresiones-fiscales'] })
