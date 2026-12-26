@@ -10,6 +10,7 @@ import { Shell } from '@/components/panel/shell'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Combobox } from '@/components/ui/combobox'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -532,19 +533,14 @@ function NuevoProducto({ onCerrar, onCreado }: { onCerrar: () => void; onCreado:
         </div>
         <div className="flex flex-col gap-1">
           <Label htmlFor="np-categoria">Categoría</Label>
-          <select
+          <Combobox
             id="np-categoria"
-            className="h-9 rounded-md border border-input bg-background px-3 text-sm"
             value={categoriaId}
-            onChange={(e) => setCategoriaId(e.target.value)}
-          >
-            <option value="">Sin categoría</option>
-            {categorias.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nombre}
-              </option>
-            ))}
-          </select>
+            onChange={setCategoriaId}
+            options={categorias.map((c) => ({ value: c.id, label: c.nombre }))}
+            vacioLabel="Sin categoría"
+            placeholder="Elegí una categoría"
+          />
         </div>
         <div className="flex flex-col gap-1">
           <Label htmlFor="np-costo">Costo</Label>

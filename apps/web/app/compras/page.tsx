@@ -15,6 +15,7 @@ import { Shell } from '@/components/panel/shell'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Combobox } from '@/components/ui/combobox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api, mensajeDeError } from '@/lib/cliente'
@@ -408,19 +409,14 @@ function NuevaCompra({ sedes, alGuardar }: { sedes: Sede[]; alGuardar: () => Pro
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="flex flex-col gap-2">
             <Label htmlFor="proveedor">Proveedor</Label>
-            <select
+            <Combobox
               id="proveedor"
-              className="h-9 rounded-md border bg-transparent px-3 text-sm"
               value={proveedorId}
-              onChange={(e) => setProveedorId(e.target.value)}
-            >
-              <option value="">— Sin proveedor —</option>
-              {proveedores.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.nombre}
-                </option>
-              ))}
-            </select>
+              onChange={setProveedorId}
+              options={proveedores.map((p) => ({ value: p.id, label: p.nombre }))}
+              vacioLabel="— Sin proveedor —"
+              placeholder="Elegí un proveedor"
+            />
             {proveedores.length === 0 && (
               <p className="text-xs text-muted-foreground">
                 Cargá proveedores en la sección Proveedores.

@@ -7,6 +7,7 @@ import { Shell } from '@/components/panel/shell'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Combobox } from '@/components/ui/combobox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api, mensajeDeError } from '@/lib/cliente'
@@ -40,8 +41,6 @@ interface Existencias {
   faltantes: number
   limite: number
 }
-
-const selectCls = 'h-9 rounded-md border border-input bg-transparent px-2 text-sm'
 
 /** Thousandths as a plain number for the CSV (no unit). */
 const cantidadCsv = (v: number, u: 'unidad' | 'kg') => formatCantidad(v, u).replace(/\s*kg$/, '')
@@ -146,19 +145,15 @@ export default function StockPage() {
               />
               Solo faltantes
             </label>
-            <select
-              aria-label="Proveedor"
-              className={selectCls}
-              value={proveedorId}
-              onChange={(e) => setProveedorId(e.target.value)}
-            >
-              <option value="">Todos los proveedores</option>
-              {proveedores.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.nombre}
-                </option>
-              ))}
-            </select>
+            <div className="w-52">
+              <Combobox
+                value={proveedorId}
+                onChange={setProveedorId}
+                options={proveedores.map((p) => ({ value: p.id, label: p.nombre }))}
+                vacioLabel="Todos los proveedores"
+                placeholder="Proveedor"
+              />
+            </div>
             <Input
               className="max-w-xs"
               placeholder="Buscar por nombre"

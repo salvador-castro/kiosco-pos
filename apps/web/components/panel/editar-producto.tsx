@@ -11,10 +11,12 @@ import {
   parsePorcentaje,
   precioDesdeMargen,
 } from '@kiosco/shared'
+import { X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Combobox } from '@/components/ui/combobox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api, mensajeDeError } from '@/lib/cliente'
@@ -101,6 +103,66 @@ function aForm(d: Detalle): Form {
       stockMinimo: s.stockMinimo === null ? '' : cantidadInput(s.stockMinimo, p.unidadVenta),
     })),
   }
+}
+
+const tokens = (s: string) =>
+  s
+    .split(/[\s,;]+/)
+    .map((c) => c.trim())
+    .filter(Boolean)
+
+/**
+ * Barcode editor: chips + an input that adds a code on Enter. A barcode scanner types the
+ * code and sends Enter, so scanning adds a chip; codes can also be typed or removed by hand.
+ */
+function EditorCodigos({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const codigos = tokens(value)
+  const [texto, setTexto] = useState('')
+  const agregar = (raw: string) => {
+    const nuevos = tokens(raw)
+    if (!nuevos.length) return
+    const juntos = [...codigos]
+    for (const c of nuevos) if (!juntos.includes(c)) juntos.push(c)
+    onChange(juntos.join(' '))
+    setTexto('')
+  }
+  const quitar = (c: string) => onChange(codigos.filter((x) => x !== c).join(' '))
+  return (
+    <div className="flex flex-col gap-2">
+      {codigos.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {codigos.map((c) => (
+            <span
+              key={c}
+              className="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-xs"
+            >
+              {c}
+              <button
+                type="button"
+                onClick={() => quitar(c)}
+                aria-label={`Quitar ${c}`}
+                className="text-muted-foreground hover:text-destructive"
+              >
+                <X className="size-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      <Input
+        value={texto}
+        onChange={(e) => setTexto(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            agregar(texto)
+          }
+        }}
+        onBlur={() => texto.trim() && agregar(texto)}
+        placeholder="Escaneá un código (o escribilo y Enter)"
+      />
+    </div>
+  )
 }
 
 /** Editor of one product (general and per-sede values). */
@@ -259,44 +321,29 @@ export function EditarProducto({
           </div>
           <div className="flex flex-col gap-1 sm:col-span-3">
             <Label htmlFor="ep-codigos">Códigos de barra</Label>
-            <Input
-              id="ep-codigos"
-              value={f.codigos}
-              onChange={(e) => set({ codigos: e.target.value })}
-              placeholder="Separados por coma o espacio"
-            />
+            <EditorCodigos value={f.codigos} onChange={(v) => set({ codigos: v })} />
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor="ep-cat">Categoría</Label>
-            <select
+            <Combobox
               id="ep-cat"
-              className={selectCls}
               value={f.categoriaId}
-              onChange={(e) => set({ categoriaId: e.target.value })}
-            >
-              <option value="">Sin categoría</option>
-              {d.categorias.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nombre}
-                </option>
-              ))}
-            </select>
+              onChange={(v) => set({ categoriaId: v })}
+              options={d.categorias.map((c) => ({ value: c.id, label: c.nombre }))}
+              vacioLabel="Sin categoría"
+              placeholder="Elegí una categoría"
+            />
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor="ep-prov">Proveedor</Label>
-            <select
+            <Combobox
               id="ep-prov"
-              className={selectCls}
               value={f.proveedorId}
-              onChange={(e) => set({ proveedorId: e.target.value })}
-            >
-              <option value="">Sin proveedor</option>
-              {d.proveedores.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nombre}
-                </option>
-              ))}
-            </select>
+              onChange={(v) => set({ proveedorId: v })}
+              options={d.proveedores.map((c) => ({ value: c.id, label: c.nombre }))}
+              vacioLabel="Sin proveedor"
+              placeholder="Elegí un proveedor"
+            />
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor="ep-iva">IVA</Label>
