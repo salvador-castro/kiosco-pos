@@ -27,6 +27,12 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 - **Pendiente de desplegar:** el commit de combobox + escaneo (`b53bc41`) es posterior al último deploy; hay que redeployar. Las migraciones `0023`/`0024` solo agregan valores de enum de auditoría.
 - **Vale = efectivo para ARCA (26/12, v0.8.7):** el vale es fiado (se paga otro día, sin comprobante al cobrarlo), así que una venta solo con vale **no se factura y queda fuera de ARCA**; sale solo el papel para firmar. Mixta (ej. débito + vale) sí factura por el pago real. Criterio `medio not in ('efectivo','vale')` en `fiscal.ts` (caja) y `crearComprobantesPendientes` (servidor). Ver [[efectivo-comanda-no-arca]].
 
+**Resiliencia verificada (27/12, consulta del usuario — sin cambios de código):**
+
+- **Corte de luz:** todo persiste en SQLite local; cada venta es atómica, no se pierde nada cobrado. Al reabrir (`arranque.tsx`) el **turno sigue abierto** (`turnoAbierto`) y el **carrito a medio armar** se audita y se ofrece recuperar/descartar (`auditarCarritoHuerfano` → cartel en `caja-page.tsx`). Hay que reingresar el **PIN** (la sesión no queda abierta a propósito); la caja sigue vinculada (token en el keyring del SO).
+- **Corte de internet:** se sigue vendiendo offline (venta local + ticket en el momento). La factura fiscal **no** se puede emitir offline (el CAE lo da ARCA); queda **encolada** y sale cuando vuelve la conexión: la venta sincroniza, el servidor pide el CAE a ARCA, la factura autorizada baja y se imprime. La caja nunca habla con ARCA directo (solo con el servidor).
+- **Aviso de factura pendiente al volver internet:** `FacturasPendientes` (polling cada 15s) ofrece imprimir las que ARCA autorizó, pero el cartel **se abre solo con el carrito vacío** (`vacio`), así que **no interrumpe una venta**; además hay botón manual en la barra y "Más tarde" (pospone 10 min).
+
 ## ▶ Dónde quedamos (24/12/2026, macOS)
 
 **Cambio de backend (decisión del usuario, 21/12): sin Supabase.** Postgres + API propia (Next.js) en el VPS del usuario (Ubuntu 24.04, 2 GB, ya tiene Postgres 18, Node 22 con nvm, pm2, nginx y certbot; no es el de clapton). URL provisoria: `https://kiosco.salvacastro.com.ar`. Build en el VPS. Backups diarios a Google Drive con rclone, sin copia en el VPS. Las cajas sincronizan solo por la API (pull periódico, sin Realtime). MySQL descartado.
