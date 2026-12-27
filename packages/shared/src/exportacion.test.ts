@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { csvProductos, escribirCsv } from './exportacion'
+import { csvFacturas, csvProductos, escribirCsv } from './exportacion'
 import { leerCsvProductos, parsearCsv } from './importacion'
 
 describe('exportación CSV', () => {
@@ -46,5 +46,58 @@ describe('exportación CSV', () => {
       alicuotaIvaBps: 1050,
       stockMinimo: 1_500,
     })
+  })
+
+  it('exporta facturas con comprobante, número con ceros e importes en pesos', () => {
+    const csv = csvFacturas([
+      {
+        fecha: '2026-12-20',
+        tipo: 6,
+        puntoVenta: 6,
+        numero: 123,
+        cae: '75123456789012',
+        caeVencimiento: '2026-12-30',
+        neto: 82_645,
+        iva: 17_355,
+        total: 100_000,
+      },
+      {
+        fecha: '2026-12-21',
+        tipo: 8,
+        puntoVenta: 6,
+        numero: 124,
+        cae: '75123456789013',
+        caeVencimiento: null,
+        neto: 826,
+        iva: 174,
+        total: 1_000,
+      },
+    ])
+    const filas = parsearCsv(csv)
+    expect(filas[0]).toEqual([
+      'fecha',
+      'comprobante',
+      'punto de venta',
+      'numero',
+      'CAE',
+      'vto CAE',
+      'neto',
+      'IVA',
+      'total',
+    ])
+    expect(filas[1]).toEqual([
+      '2026-12-20',
+      'Factura B',
+      '00006',
+      '00000123',
+      '75123456789012',
+      '2026-12-30',
+      '826,45',
+      '173,55',
+      '1000',
+    ])
+    // A credit note keeps its label; a null CAE expiry is an empty cell.
+    expect(filas[2]?.[1]).toBe('Nota de crédito B')
+    expect(filas[2]?.[5]).toBe('')
   })
 })

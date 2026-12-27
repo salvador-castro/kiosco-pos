@@ -4,6 +4,7 @@
  * and imported again (new products only; existing ones are skipped by name or code).
  */
 import { formatCantidad, type UnidadVenta } from './cantidad'
+import { NOMBRE_COMPROBANTE, type TipoComprobante } from './fiscal'
 import { formatPesosInput, formatPorcentajeInput } from './importes'
 
 const celda = (v: string) =>
@@ -59,6 +60,49 @@ export function csvProductos(productos: readonly ProductoExportado[]): string {
       formatPorcentajeInput(p.alicuotaIvaBps),
       cantidad(p.stockMinimo, p.unidadVenta),
       p.activo ? 'si' : 'no',
+    ]),
+  ])
+}
+
+/** One authorized voucher (factura or credit note with CAE), for the accountant's export. */
+export interface FacturaExportada {
+  fecha: string // yyyy-mm-dd (ARCA date, Argentina)
+  tipo: TipoComprobante
+  puntoVenta: number
+  numero: number
+  cae: string
+  caeVencimiento: string | null // yyyy-mm-dd
+  neto: number // centavos
+  iva: number // centavos
+  total: number // centavos
+}
+
+export const COLUMNAS_EXPORTACION_FACTURAS = [
+  'fecha',
+  'comprobante',
+  'punto de venta',
+  'numero',
+  'CAE',
+  'vto CAE',
+  'neto',
+  'IVA',
+  'total',
+] as const
+
+/** Authorized vouchers → CSV for the accountant (one row per comprobante). */
+export function csvFacturas(facturas: readonly FacturaExportada[]): string {
+  return escribirCsv([
+    COLUMNAS_EXPORTACION_FACTURAS,
+    ...facturas.map((f) => [
+      f.fecha,
+      NOMBRE_COMPROBANTE[f.tipo],
+      String(f.puntoVenta).padStart(5, '0'),
+      String(f.numero).padStart(8, '0'),
+      f.cae,
+      f.caeVencimiento ?? '',
+      formatPesosInput(f.neto),
+      formatPesosInput(f.iva),
+      formatPesosInput(f.total),
     ]),
   ])
 }

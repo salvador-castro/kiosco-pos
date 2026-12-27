@@ -1,11 +1,13 @@
 'use client'
 
 import {
+  csvFacturas,
   escribirCsv,
   formatCantidad,
   formatARS,
   formatPesosInput,
   MEDIO_PAGO_LABEL,
+  type FacturaExportada,
   type MedioPago,
 } from '@kiosco/shared'
 import { ChevronDown, ChevronRight } from 'lucide-react'
@@ -194,6 +196,30 @@ export default function ReportesPage() {
     void cargar(inicio, hoy, '', '', 'dia')
   }
 
+  // Authorized vouchers (facturas + credit notes) of the range, as a CSV for the accountant.
+  const descargarFacturas = async () => {
+    if (!desde || !hasta) return
+    try {
+      const { facturas } = await api<{ facturas: FacturaExportada[] }>(
+        `/api/reportes/facturas?desde=${desde}&hasta=${hasta}`,
+      )
+      if (facturas.length === 0) {
+        setErrorCarga('No hay facturas emitidas en ese rango')
+        return
+      }
+      const url = URL.createObjectURL(
+        new Blob([csvFacturas(facturas)], { type: 'text/csv;charset=utf-8' }),
+      )
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `facturas-${desde}-a-${hasta}.csv`
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (e) {
+      setErrorCarga(mensajeDeError(e))
+    }
+  }
+
   const r = reporte
   const conCosto = r?.productos.some((p) => p.costo !== null) ?? false
 
@@ -308,6 +334,16 @@ export default function ReportesPage() {
                   onClick={() => descargarCsv(reporte)}
                 >
                   Descargar CSV
+                </Button>
+              )}
+              {desde && hasta && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void descargarFacturas()}
+                >
+                  Facturas para el contador (CSV)
                 </Button>
               )}
             </form>

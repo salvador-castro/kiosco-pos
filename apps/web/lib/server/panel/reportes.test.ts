@@ -4,6 +4,7 @@ import { crearDbPrueba } from '../../../db/testing'
 import {
   cajas,
   comercios,
+  comprobantes,
   perfiles,
   productos,
   sedes,
@@ -13,7 +14,7 @@ import {
   ventas,
 } from '../db/schema'
 import type { DbLike } from '../db/tipo'
-import { reporteVentas } from './reportes'
+import { facturasEmitidas, reporteVentas } from './reportes'
 
 let db: DbLike
 let comercioId = ''
@@ -82,6 +83,7 @@ async function venta(
       createdAt: new Date(fecha),
     })
   }
+  return id
 }
 
 beforeAll(async () => {
@@ -234,5 +236,71 @@ describe('reporte de ventas', () => {
       agrupacion: 'dia',
     })
     expect(ajeno.resumen.ventas).toBe(0)
+  })
+})
+
+describe('facturas para el contador', () => {
+  it('solo las autorizadas del comercio en el rango, ordenadas por fecha', async () => {
+    const vA = await venta('cam', '2027-02-10T13:00:00Z', 1000_00, [['debito', 1000_00]])
+    const vB = await venta('cam', '2027-02-11T13:00:00Z', 2000_00, [['debito', 2000_00]])
+    const vPend = await venta('cam', '2027-02-12T13:00:00Z', 3000_00, [['debito', 3000_00]])
+    const vFuera = await venta('cam', '2027-03-01T13:00:00Z', 4000_00, [['debito', 4000_00]])
+    const base = (ventaId: string, extra: Record<string, unknown>) => ({
+      id: newId(),
+      comercioId,
+      sedeId: sede.cam!,
+      cajaId: caja.cam!,
+      ventaId,
+      ambiente: 'produccion' as const,
+      cuit: '30711415749',
+      puntoVenta: 6,
+      tipo: 6,
+      total: 1000_00,
+      neto: 826_45,
+      iva: 173_55,
+      alicuotas: [],
+      ...extra,
+    })
+    await db.insert(comprobantes).values([
+      // Inserted out of order on purpose; the result must come back by fecha.
+      base(vB, {
+        numero: 101,
+        fecha: '2027-02-11',
+        estado: 'autorizado',
+        cae: 'CAE-B',
+        caeVencimiento: '2027-02-21',
+        total: 2000_00,
+        neto: 1652_90,
+        iva: 347_10,
+      }),
+      base(vA, {
+        numero: 100,
+        fecha: '2027-02-10',
+        estado: 'autorizado',
+        cae: 'CAE-A',
+        caeVencimiento: '2027-02-20',
+      }),
+      base(vPend, { estado: 'pendiente' }), // no CAE yet: excluded
+      base(vFuera, {
+        numero: 102,
+        fecha: '2027-03-01',
+        estado: 'autorizado',
+        cae: 'CAE-C',
+        caeVencimiento: '2027-03-11',
+      }), // out of range
+    ])
+    const f = await facturasEmitidas(db, comercioId, { desde: '2027-02-01', hasta: '2027-02-28' })
+    expect(f.map((x) => x.numero)).toEqual([100, 101])
+    expect(f[0]).toMatchObject({
+      fecha: '2027-02-10',
+      tipo: 6,
+      puntoVenta: 6,
+      cae: 'CAE-A',
+      caeVencimiento: '2027-02-20',
+      neto: 826_45,
+      iva: 173_55,
+      total: 1000_00,
+    })
+    expect(f.some((x) => x.cae === 'CAE-C')).toBe(false)
   })
 })

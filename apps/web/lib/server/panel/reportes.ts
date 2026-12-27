@@ -3,13 +3,17 @@
  * sede, payment method and product. Only completed sales count; cancelled ones are shown
  * apart. Everything scoped by the session's comercio.
  */
+import type { FacturaExportada, TipoComprobante } from '@kiosco/shared'
 import {
   and,
+  asc,
   count,
   countDistinct,
   desc,
   eq,
+  gte,
   isNull,
+  lte,
   sql,
   type AnyColumn,
   type SQL,
@@ -17,6 +21,7 @@ import {
 import { z } from 'zod'
 import { ApiError } from '../auth'
 import {
+  comprobantes,
   perfiles,
   productos as productosT,
   sedes,
@@ -47,6 +52,54 @@ export const filtroReporteSchema = z.object({
   agrupacion: z.enum(AGRUPACIONES).default('dia'),
 })
 export type FiltroReporte = z.infer<typeof filtroReporteSchema>
+
+export const filtroFacturasSchema = z.object({ desde: z.iso.date(), hasta: z.iso.date() })
+export type FiltroFacturas = z.infer<typeof filtroFacturasSchema>
+
+/**
+ * Authorized vouchers (facturas and credit notes with CAE) of the comercio issued between
+ * `desde` and `hasta` (inclusive, by the voucher's ARCA date), for the accountant's export.
+ */
+export async function facturasEmitidas(
+  db: DbLike,
+  comercioId: string,
+  f: FiltroFacturas,
+): Promise<FacturaExportada[]> {
+  const filas = await db
+    .select({
+      fecha: comprobantes.fecha,
+      tipo: comprobantes.tipo,
+      puntoVenta: comprobantes.puntoVenta,
+      numero: comprobantes.numero,
+      cae: comprobantes.cae,
+      caeVencimiento: comprobantes.caeVencimiento,
+      neto: comprobantes.neto,
+      iva: comprobantes.iva,
+      total: comprobantes.total,
+    })
+    .from(comprobantes)
+    .where(
+      and(
+        eq(comprobantes.comercioId, comercioId),
+        eq(comprobantes.estado, 'autorizado'),
+        gte(comprobantes.fecha, f.desde),
+        lte(comprobantes.fecha, f.hasta),
+      ),
+    )
+    .orderBy(asc(comprobantes.fecha), asc(comprobantes.puntoVenta), asc(comprobantes.numero))
+  // An authorized voucher always has fecha, numero and CAE (schema checks guarantee it).
+  return filas.map((r) => ({
+    fecha: r.fecha ?? '',
+    tipo: r.tipo as TipoComprobante,
+    puntoVenta: r.puntoVenta,
+    numero: r.numero ?? 0,
+    cae: r.cae ?? '',
+    caeVencimiento: r.caeVencimiento,
+    neto: n(r.neto),
+    iva: n(r.iva),
+    total: n(r.total),
+  }))
+}
 
 const n = (v: unknown) => Number(v ?? 0)
 
