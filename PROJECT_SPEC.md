@@ -114,11 +114,11 @@ Roles: **admin** (técnico: todo lo del dueño + ARCA y ajustes avanzados), **du
 | Usuarios y asignación de sedes | ✅ | ✅ (no crea ni edita admins) | ❌ | ❌ |
 | Sedes y cajas, incluidos los **datos fiscales de cada sede** (razón social, CUIT, condición IVA, punto de venta) | ✅ | ✅ | ❌ | ❌ |
 | Ajustes de caja: tope de descuento, stock negativo, autobloqueo, redondeo, pie del ticket, modo de impresión | ✅ | ✅ | ❌ | ❌ |
-| Elegir la impresora de la lista + imprimir prueba | ✅ | ✅ | ✅ | ❌ |
+| Elegir la impresora de la lista + imprimir prueba | ✅ | ✅ | ❌ | ❌ |
 | Vincular, revincular y reemplazar la PC de una caja (`caja.vincular`) | ✅ | ✅ | ❌ | ❌ |
 | Ajustes avanzados: página de códigos, cajón, balanza | ✅ | ❌ | ❌ | ❌ |
 | Certificados de ARCA (subir y renovar, por CUIT) y ambiente | ✅ | ✅ | ❌ | ❌ |
-| Reportes | ✅ todas las sedes | ✅ todas las sedes | ✅ sus sedes, sin márgenes ni costos | ❌ (solo su turno) |
+| Reportes | ✅ todas las sedes | ✅ todas las sedes | ❌ (solo su turno) | ❌ (solo su turno) |
 | Panel web (email + contraseña + MFA) | ✅ | ✅ | ❌ | ❌ |
 
 Reglas: siempre queda **al menos un admin activo**; nadie se desactiva a sí mismo; el dueño no crea ni edita admins; encargado y cajero solo entran en las cajas de sus sedes.

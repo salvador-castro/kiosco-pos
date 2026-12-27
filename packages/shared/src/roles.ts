@@ -63,12 +63,12 @@ export const PERMISOS = {
   /** Discount cap, negative stock, auto-lock, rounding, ticket footer, print mode. */
   'ajustes.caja': NEGOCIO,
   /** Pick the printer from the list, paper width, test print. */
-  'ajustes.impresora': GESTION,
+  'ajustes.impresora': NEGOCIO,
   /** Code page, cash drawer, scale. */
   'ajustes.avanzados': TECNICO,
   'arca.configurar': TECNICO,
   // Reportes y panel
-  'reportes.ver': GESTION,
+  'reportes.ver': NEGOCIO,
   'reportes.ver_costos': NEGOCIO,
   'reportes.cierre_propio': TODOS,
   'panel.acceso': NEGOCIO,
