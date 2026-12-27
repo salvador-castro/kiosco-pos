@@ -176,6 +176,13 @@
       "when": 1798305590123,
       "tag": "0024_caja_desvinculada_evento",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798415241904,
+      "tag": "0025_codigos_recuperacion",
+      "breakpoints": true
     }
   ]
 }

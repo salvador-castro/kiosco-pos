@@ -18,7 +18,16 @@ const schema = z.object({ codigo: z.string().trim().max(12) })
 export const POST = publicRoute(async (req) => {
   const sesion = await resolverSesion(req, dbAuthDeps)
   const { codigo } = await parseBody(req, schema)
-  const { token, expiraEn } = await verificarMfa(db(), sesion, codigo, claveDeEnv(), contexto(req))
-  if (esClienteCaja(req)) return Response.json({ ok: true, token })
-  return Response.json({ ok: true }, { headers: { 'set-cookie': cookieSesion(token, expiraEn) } })
+  const { token, expiraEn, codigosRecuperacion } = await verificarMfa(
+    db(),
+    sesion,
+    codigo,
+    claveDeEnv(),
+    contexto(req),
+  )
+  if (esClienteCaja(req)) return Response.json({ ok: true, token, codigosRecuperacion })
+  return Response.json(
+    { ok: true, codigosRecuperacion },
+    { headers: { 'set-cookie': cookieSesion(token, expiraEn) } },
+  )
 })

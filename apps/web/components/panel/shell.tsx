@@ -11,6 +11,7 @@ import {
   Menu,
   Package,
   ReceiptText,
+  ShieldCheck,
   Store,
   Tags,
   Truck,
@@ -43,6 +44,7 @@ const SECCIONES: Seccion[] = [
   { ruta: '/facturacion', nombre: 'Facturación', icono: ReceiptText },
   { ruta: '/reportes', nombre: 'Reportes', icono: BarChart3 },
   { ruta: '/usuarios', nombre: 'Usuarios', icono: Users },
+  { ruta: '/cuenta', nombre: 'Mi cuenta', icono: ShieldCheck },
 ]
 
 function iniciales(nombre: string) {

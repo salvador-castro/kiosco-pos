@@ -69,6 +69,8 @@ export const TIPOS_EVENTO_PANEL = [
   'mfa_enrolado',
   'mfa_ok',
   'mfa_fallido',
+  'mfa_recuperacion',
+  'codigos_recuperacion_generados',
   'logout',
   'sede_creada',
   'sede_editada',
@@ -1081,6 +1083,27 @@ export const credenciales = pgTable('credenciales', {
   createdAt: ts('created_at').notNull().defaultNow(),
   updatedAt: ts('updated_at').notNull().defaultNow(),
 })
+
+/**
+ * Single-use MFA recovery codes (panel): for signing in when the authenticator app is lost.
+ * Only the SHA-256 of each code is stored; `usadoEn` marks a code as spent.
+ */
+export const codigosRecuperacion = pgTable(
+  'codigos_recuperacion',
+  {
+    id: id(),
+    perfilId: uuid('perfil_id')
+      .notNull()
+      .references(() => perfiles.id, { onDelete: 'cascade' }),
+    codigoHash: text('codigo_hash').notNull(),
+    usadoEn: ts('usado_en'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('codigos_recuperacion_perfil_idx').on(t.perfilId),
+    uniqueIndex('codigos_recuperacion_hash_key').on(t.codigoHash),
+  ],
+)
 
 /** Panel sessions. Only the SHA-256 of the token is stored. */
 export const sesiones = pgTable(

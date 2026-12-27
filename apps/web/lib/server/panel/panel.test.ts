@@ -29,8 +29,10 @@ import {
   BLOQUEO_MS,
   buscarSesion,
   cerrarSesion,
+  contarCodigosRecuperacion,
   enrolarMfa,
   iniciarSesion,
+  regenerarCodigosRecuperacion,
   verificarMfa,
   type Contexto,
 } from './sesion'
@@ -136,6 +138,7 @@ describe('login del panel', () => {
     })
     const ok = await verificarMfa(db, pre, codigo(secreto), clave, ctx())
     expect(ok.token).not.toBe(login.token)
+    expect(ok.codigosRecuperacion).toHaveLength(10) // handed over once, on first enrollment
     expect(await buscarSesion(db, hashToken(login.token), ctx().ahora)).toBeNull() // rotated
     expect(await sesion(ok.token)).toMatchObject({ mfa: true, perfilId: pre.perfilId })
 
@@ -153,6 +156,44 @@ describe('login del panel', () => {
 
     await cerrarSesion(db, await sesion(ok.token), ctx(2000))
     expect(await buscarSesion(db, hashToken(ok.token), ctx(3000).ahora)).toBeNull()
+  })
+
+  it('código de recuperación: entra una vez, no se reusa, y se regeneran', async () => {
+    await usuario('recup@uno.com', 'duenio')
+    const login = await iniciarSesion(db, { email: 'recup@uno.com', password: PASS }, ctx())
+    const pre = await sesion(login.token)
+    const { secreto } = await enrolarMfa(db, pre, clave, ctx())
+    const ok = await verificarMfa(db, pre, codigo(secreto), clave, ctx())
+    const codigos = ok.codigosRecuperacion!
+    const perfilId = pre.perfilId
+    expect(await contarCodigosRecuperacion(db, perfilId)).toBe(10)
+
+    // New login, using a recovery code instead of the authenticator app.
+    const login2 = await iniciarSesion(db, { email: 'recup@uno.com', password: PASS }, ctx(1000))
+    const pre2 = await sesion(login2.token, ctx(1000))
+    const entrada = await verificarMfa(db, pre2, codigos[0]!, clave, ctx(1000))
+    expect(await sesion(entrada.token, ctx(1000))).toMatchObject({ mfa: true, perfilId })
+    expect(await contarCodigosRecuperacion(db, perfilId)).toBe(9)
+
+    // The same code can't be used twice.
+    const login3 = await iniciarSesion(db, { email: 'recup@uno.com', password: PASS }, ctx(2000))
+    const pre3 = await sesion(login3.token, ctx(2000))
+    await expect(verificarMfa(db, pre3, codigos[0]!, clave, ctx(2000))).rejects.toMatchObject({
+      code: 'codigo_invalido',
+    })
+
+    // Regenerating invalidates the old set and hands over a fresh one.
+    const nuevos = await regenerarCodigosRecuperacion(db, { perfilId, comercioId }, ctx(3000))
+    expect(nuevos).toHaveLength(10)
+    expect(await contarCodigosRecuperacion(db, perfilId)).toBe(10)
+    const login4 = await iniciarSesion(db, { email: 'recup@uno.com', password: PASS }, ctx(4000))
+    const pre4 = await sesion(login4.token, ctx(4000))
+    await expect(verificarMfa(db, pre4, codigos[1]!, clave, ctx(4000))).rejects.toMatchObject({
+      code: 'codigo_invalido',
+    })
+    await expect(verificarMfa(db, pre4, nuevos[0]!, clave, ctx(4000))).resolves.toHaveProperty(
+      'token',
+    )
   })
 
   it('la sesión previa al MFA vence a los 10 minutos', async () => {

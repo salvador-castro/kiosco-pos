@@ -11,12 +11,14 @@
  * Every step leaves a row in eventos_panel. The db is a parameter (PGlite in tests).
  */
 import { can, type Rol } from '@kiosco/shared'
-import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, count, eq, gt, isNull, lt, or, sql } from 'drizzle-orm'
+import { randomBytes } from 'node:crypto'
 import { Secret, TOTP } from 'otpauth'
 import { ApiError, type SesionRow } from '../auth'
 import { cifrar, descifrar } from '../cifrado'
 import { hashPassword, verificarPassword } from '../credenciales'
 import {
+  codigosRecuperacion,
   comercios,
   credenciales,
   eventosPanel,
@@ -246,6 +248,80 @@ function exigirPreMfa(sesion: SesionRow) {
   if (sesion.mfa) throw new ApiError(409, 'mfa_ya_verificado', 'La sesión ya está verificada')
 }
 
+export const CANTIDAD_CODIGOS_RECUPERACION = 10
+
+/** Ignores spaces, dashes and case so the typed code matches what was shown. */
+const normalizarCodigo = (codigo: string) => codigo.replace(/[^a-z0-9]/gi, '').toLowerCase()
+
+/** 10 hex chars shown as "xxxxx-xxxxx"; stored only as SHA-256. */
+function nuevoCodigoRecuperacion(): string {
+  const h = randomBytes(5).toString('hex')
+  return `${h.slice(0, 5)}-${h.slice(5)}`
+}
+
+/**
+ * Replaces the perfil's recovery codes with a fresh set and returns the plaintext codes
+ * (shown once; only their SHA-256 is stored).
+ */
+async function generarCodigos(db: DbLike, perfilId: string, ahora: Date): Promise<string[]> {
+  await db.delete(codigosRecuperacion).where(eq(codigosRecuperacion.perfilId, perfilId))
+  const codigos = Array.from({ length: CANTIDAD_CODIGOS_RECUPERACION }, nuevoCodigoRecuperacion)
+  await db.insert(codigosRecuperacion).values(
+    codigos.map((c) => ({
+      perfilId,
+      codigoHash: hashToken(normalizarCodigo(c)),
+      createdAt: ahora,
+    })),
+  )
+  return codigos
+}
+
+/** Spends one unused recovery code (atomic); true if it was valid. */
+async function consumirCodigo(
+  db: DbLike,
+  perfilId: string,
+  codigo: string,
+  ahora: Date,
+): Promise<boolean> {
+  const limpio = normalizarCodigo(codigo)
+  if (!limpio) return false
+  const usado = await db
+    .update(codigosRecuperacion)
+    .set({ usadoEn: ahora })
+    .where(
+      and(
+        eq(codigosRecuperacion.perfilId, perfilId),
+        eq(codigosRecuperacion.codigoHash, hashToken(limpio)),
+        isNull(codigosRecuperacion.usadoEn),
+      ),
+    )
+    .returning({ id: codigosRecuperacion.id })
+  return usado.length > 0
+}
+
+/** How many recovery codes are still unused (for the panel to show). */
+export async function contarCodigosRecuperacion(db: DbLike, perfilId: string): Promise<number> {
+  const [r] = await db
+    .select({ n: count() })
+    .from(codigosRecuperacion)
+    .where(and(eq(codigosRecuperacion.perfilId, perfilId), isNull(codigosRecuperacion.usadoEn)))
+  return r?.n ?? 0
+}
+
+/**
+ * Regenerates the recovery codes (shown once); the old ones stop working. Only reached
+ * through an authenticated, MFA-verified route (apiRoute enforces aal2).
+ */
+export async function regenerarCodigosRecuperacion(
+  db: DbLike,
+  quien: { perfilId: string; comercioId: string },
+  ctx: Contexto,
+): Promise<string[]> {
+  const codigos = await generarCodigos(db, quien.perfilId, ctx.ahora)
+  await evento(db, ctx, 'codigos_recuperacion_generados', quien)
+  return codigos
+}
+
 /** New secret for the authenticator app. Only before MFA was ever confirmed. */
 export async function enrolarMfa(
   db: DbLike,
@@ -281,7 +357,7 @@ export async function verificarMfa(
   codigo: string,
   clave: Buffer,
   ctx: Contexto,
-): Promise<SesionCreada> {
+): Promise<SesionCreada & { codigosRecuperacion?: string[] }> {
   exigirPreMfa(sesion)
   const [c] = await db
     .select({
@@ -302,10 +378,25 @@ export async function verificarMfa(
   }
   const t = totp(descifrar(c.secreto, clave, `totp:${sesion.perfilId}`), sesion.email)
   const timestamp = ctx.ahora.getTime()
-  const delta = /^\d{6}$/.test(codigo)
+  const esTotp = /^\d{6}$/.test(codigo)
+  const delta = esTotp
     ? t.validate({ token: codigo, timestamp, window: 1, afterCounter: c.ultimo })
     : null
   if (delta === null) {
+    // A recovery code (not 6 digits) is accepted once MFA is already set up and the
+    // authenticator is lost. It's single-use and spent atomically.
+    if (!esTotp && c.confirmado && (await consumirCodigo(db, sesion.perfilId, codigo, ctx.ahora))) {
+      await db
+        .update(credenciales)
+        .set({ fallosConsecutivos: 0, updatedAt: ctx.ahora })
+        .where(eq(credenciales.perfilId, sesion.perfilId))
+      await db
+        .update(sesiones)
+        .set({ revocadaEn: ctx.ahora })
+        .where(eq(sesiones.id, sesion.sesionId))
+      await evento(db, ctx, 'mfa_recuperacion', perfil)
+      return crearSesion(db, ctx, perfil, true)
+    }
     throw (
       (await registrarFallo(db, ctx, perfil, c.fallos, 'mfa_fallido')) ??
       new ApiError(401, 'codigo_invalido', 'El código no es válido o ya se usó')
@@ -331,10 +422,16 @@ export async function verificarMfa(
   if (marcado.length === 0) {
     throw new ApiError(401, 'codigo_invalido', 'El código no es válido o ya se usó')
   }
-  if (!c.confirmado) await evento(db, ctx, 'mfa_enrolado', perfil)
+  let codigosNuevos: string[] | undefined
+  if (!c.confirmado) {
+    await evento(db, ctx, 'mfa_enrolado', perfil)
+    // First time MFA is confirmed: hand over the recovery codes (shown once).
+    codigosNuevos = await generarCodigos(db, sesion.perfilId, ctx.ahora)
+    await evento(db, ctx, 'codigos_recuperacion_generados', perfil)
+  }
   await db.update(sesiones).set({ revocadaEn: ctx.ahora }).where(eq(sesiones.id, sesion.sesionId))
   await evento(db, ctx, 'mfa_ok', perfil)
-  return crearSesion(db, ctx, perfil, true)
+  return { ...(await crearSesion(db, ctx, perfil, true)), codigosRecuperacion: codigosNuevos }
 }
 
 export async function cerrarSesion(db: DbLike, sesion: SesionRow, ctx: Contexto): Promise<void> {

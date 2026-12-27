@@ -14,6 +14,7 @@ type Paso =
   | { tipo: 'credenciales' }
   | { tipo: 'enrolar'; qr: string; secreto: string }
   | { tipo: 'verificar' }
+  | { tipo: 'codigos'; codigos: string[] }
 
 export default function LoginPage() {
   const router = useRouter()
@@ -22,6 +23,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [verPassword, setVerPassword] = useState(false)
   const [codigo, setCodigo] = useState('')
+  const [recuperacion, setRecuperacion] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
 
@@ -51,16 +53,31 @@ export default function LoginPage() {
 
   const verificar = (e: FormEvent) =>
     enviar(e, async () => {
-      await api('/api/auth/mfa/verificar', { body: { codigo } })
+      const r = await api<{ codigosRecuperacion?: string[] }>('/api/auth/mfa/verificar', {
+        body: { codigo: codigo.trim() },
+      })
+      setCodigo('')
+      // First enrollment hands over the recovery codes: show them once before entering.
+      if (r.codigosRecuperacion?.length) {
+        return setPaso({ tipo: 'codigos', codigos: r.codigosRecuperacion })
+      }
       router.replace('/')
     })
+
+  const codigoListo = recuperacion
+    ? codigo.replace(/[^a-z0-9]/gi, '').length >= 10
+    : codigo.length === 6
 
   const subtitulo =
     paso.tipo === 'credenciales'
       ? 'Ingresá con tu email y contraseña para administrar el kiosco.'
       : paso.tipo === 'enrolar'
         ? 'Primera vez: escaneá el código con tu app de autenticación (Google Authenticator, Authy, etc.) y escribí los 6 dígitos.'
-        : 'Escribí el código de 6 dígitos de tu app de autenticación.'
+        : paso.tipo === 'codigos'
+          ? 'Guardá estos códigos de recuperación en un lugar seguro: son tu forma de entrar si perdés el teléfono.'
+          : recuperacion
+            ? 'Escribí uno de tus códigos de recuperación (podés usar cada uno una sola vez).'
+            : 'Escribí el código de 6 dígitos de tu app de autenticación.'
 
   return (
     <div className="grid min-h-full w-full flex-1 lg:grid-cols-2">
@@ -121,6 +138,23 @@ export default function LoginPage() {
                   {enviando ? 'Ingresando…' : 'Ingresar'}
                 </Button>
               </form>
+            ) : paso.tipo === 'codigos' ? (
+              <div className="flex flex-col gap-5">
+                <div className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-card p-4">
+                  {paso.codigos.map((c) => (
+                    <code key={c} className="font-mono text-sm tracking-wider select-all">
+                      {c}
+                    </code>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Cada código sirve una sola vez. Si se te acaban o los perdés, generá nuevos desde
+                  el panel (Mi cuenta → Códigos de recuperación).
+                </p>
+                <Button type="button" className="w-full" onClick={() => router.replace('/')}>
+                  Ya los guardé, continuar
+                </Button>
+              </div>
             ) : (
               <form className="flex flex-col gap-5" onSubmit={verificar}>
                 {paso.tipo === 'enrolar' && (
@@ -141,24 +175,47 @@ export default function LoginPage() {
                   </div>
                 )}
                 <div className="flex flex-col gap-2">
-                  <Label htmlFor="codigo">Código</Label>
+                  <Label htmlFor="codigo">
+                    {recuperacion ? 'Código de recuperación' : 'Código'}
+                  </Label>
                   <Input
                     id="codigo"
-                    inputMode="numeric"
+                    inputMode={recuperacion ? 'text' : 'numeric'}
                     autoComplete="one-time-code"
-                    pattern="[0-9]{6}"
-                    maxLength={6}
+                    maxLength={recuperacion ? 11 : 6}
                     required
                     autoFocus
-                    className="text-center text-lg tracking-[0.4em]"
+                    placeholder={recuperacion ? 'xxxxx-xxxxx' : undefined}
+                    className="text-center text-lg tracking-[0.3em]"
                     value={codigo}
-                    onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))}
+                    onChange={(e) =>
+                      setCodigo(
+                        recuperacion
+                          ? e.target.value.toLowerCase()
+                          : e.target.value.replace(/\D/g, ''),
+                      )
+                    }
                   />
                 </div>
                 {error && <p className="text-sm text-destructive">{error}</p>}
-                <Button type="submit" className="w-full" disabled={enviando || codigo.length !== 6}>
+                <Button type="submit" className="w-full" disabled={enviando || !codigoListo}>
                   {enviando ? 'Verificando…' : 'Verificar'}
                 </Button>
+                {paso.tipo === 'verificar' && (
+                  <button
+                    type="button"
+                    className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                    onClick={() => {
+                      setRecuperacion((v) => !v)
+                      setCodigo('')
+                      setError(null)
+                    }}
+                  >
+                    {recuperacion
+                      ? 'Usar el código de la app'
+                      : 'Perdí el acceso a la app: usar un código de recuperación'}
+                  </button>
+                )}
                 <Button
                   type="button"
                   variant="ghost"
@@ -166,6 +223,7 @@ export default function LoginPage() {
                   onClick={() => {
                     setPaso({ tipo: 'credenciales' })
                     setCodigo('')
+                    setRecuperacion(false)
                     setError(null)
                   }}
                 >
