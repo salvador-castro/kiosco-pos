@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { accedeASede, can, PERMISOS, permisosDe, ROLES, type Permiso, type Rol } from './roles'
+import {
+  accedeASede,
+  can,
+  PERMISOS,
+  permisosDe,
+  rolAlcanza,
+  ROLES,
+  type Permiso,
+  type Rol,
+} from './roles'
 
 /**
  * The whole matrix (PROJECT_SPEC §4), written out on purpose: a permission change has to
@@ -65,6 +74,16 @@ describe('matriz de permisos', () => {
   it('usuario inactivo o ausente no tiene permisos', () => {
     expect(can({ rol: 'admin', activo: false }, 'venta.cobrar')).toBe(false)
     expect(can(null, 'venta.cobrar')).toBe(false)
+  })
+})
+
+describe('rolAlcanza', () => {
+  it('cada rol alcanza el suyo y los de abajo, nunca uno de arriba', () => {
+    expect(rolAlcanza('admin', 'cajero')).toBe(true)
+    expect(rolAlcanza('duenio', 'duenio')).toBe(true)
+    expect(rolAlcanza('duenio', 'cajero')).toBe(true)
+    expect(rolAlcanza('duenio', 'admin')).toBe(false)
+    expect(rolAlcanza('cajero', 'encargado')).toBe(false)
   })
 })
 

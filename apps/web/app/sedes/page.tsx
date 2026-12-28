@@ -113,6 +113,16 @@ export default function SedesPage() {
     )
   if (!me || !sedes) return <p className="p-6 text-muted-foreground">Cargando…</p>
 
+  if (me.perfil.rol !== 'admin') {
+    return (
+      <Shell me={me} titulo="Sedes y cajas">
+        <p className="text-sm text-muted-foreground">
+          Las sedes y las cajas las administra solo el administrador.
+        </p>
+      </Shell>
+    )
+  }
+
   const gestiona = me.permisos.includes('sedes.gestionar')
   const configuraArca = me.permisos.includes('arca.configurar')
 

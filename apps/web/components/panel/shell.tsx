@@ -31,18 +31,22 @@ interface Seccion {
   ruta: string
   nombre: string
   icono: LucideIcon
+  /** When set, the section shows only for the roles it allows. */
+  ver?: (me: Me) => boolean
 }
 
+const esAdmin = (me: Me) => me.perfil.rol === 'admin'
+
 const SECCIONES: Seccion[] = [
+  { ruta: '/reportes', nombre: 'Reportes', icono: BarChart3 },
   { ruta: '/', nombre: 'Inicio', icono: LayoutDashboard },
-  { ruta: '/sedes', nombre: 'Sedes y cajas', icono: Store },
+  { ruta: '/sedes', nombre: 'Sedes y cajas', icono: Store, ver: esAdmin },
   { ruta: '/productos', nombre: 'Productos', icono: Package },
   { ruta: '/categorias', nombre: 'Categorías', icono: Tags },
   { ruta: '/proveedores', nombre: 'Proveedores', icono: Building2 },
   { ruta: '/stock', nombre: 'Stock', icono: Boxes },
   { ruta: '/compras', nombre: 'Compras y envíos', icono: Truck },
-  { ruta: '/facturacion', nombre: 'Facturación', icono: ReceiptText },
-  { ruta: '/reportes', nombre: 'Reportes', icono: BarChart3 },
+  { ruta: '/facturacion', nombre: 'Facturación', icono: ReceiptText, ver: esAdmin },
   { ruta: '/usuarios', nombre: 'Usuarios', icono: Users },
   { ruta: '/cuenta', nombre: 'Mi cuenta', icono: ShieldCheck },
 ]
@@ -81,7 +85,7 @@ export function Shell({
 
   const nav = (
     <nav className="flex flex-1 flex-col gap-1 px-3 py-4">
-      {SECCIONES.map((s) => {
+      {SECCIONES.filter((s) => !s.ver || s.ver(me)).map((s) => {
         const Icono = s.icono
         return (
           <Link

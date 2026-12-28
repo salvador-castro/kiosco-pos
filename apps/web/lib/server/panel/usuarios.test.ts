@@ -56,10 +56,20 @@ beforeAll(async () => {
 
 describe('usuarios en el panel', () => {
   it('lista roles, sedes y si tienen PIN (sin el hash)', async () => {
-    const l = await listarUsuariosPanel(db, comercioId)
+    const l = await listarUsuariosPanel(db, actor('admin'))
     const ana = l.find((x) => x.nombre === 'Ana')
     expect(ana).toMatchObject({ rol: 'cajero', tienePin: true, sedes: [{ nombre: 'Campus' }] })
     expect(JSON.stringify(l)).not.toContain('$2b$')
+  })
+
+  it('cada uno ve su rol o para abajo: el dueño no ve a los admins', async () => {
+    const paraAdmin = await listarUsuariosPanel(db, actor('admin'))
+    expect(paraAdmin.map((x) => x.rol)).toEqual(
+      expect.arrayContaining(['admin', 'duenio', 'cajero']),
+    )
+    const paraDuenio = await listarUsuariosPanel(db, actor('duenio'))
+    expect(paraDuenio.some((x) => x.rol === 'admin')).toBe(false)
+    expect(paraDuenio.map((x) => x.rol)).toEqual(expect.arrayContaining(['duenio', 'cajero']))
   })
 
   it('cambia las sedes de un cajero; admin y dueño trabajan en todas', async () => {

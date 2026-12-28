@@ -9,6 +9,7 @@
 import {
   cambioRolRequierePin,
   pinResetSchema,
+  rolAlcanza,
   rolDePanel,
   ROLES_TODAS_LAS_SEDES,
   sedesParaRol,
@@ -48,7 +49,8 @@ const PIN_COSTO = 10
 
 export type ActorConRol = Actor & { rol: Rol }
 
-export async function listarUsuariosPanel(db: DbLike, comercioId: string) {
+export async function listarUsuariosPanel(db: DbLike, actor: ActorConRol) {
+  const comercioId = actor.comercioId
   const filas = await db
     .select({
       id: perfiles.id,
@@ -69,15 +71,17 @@ export async function listarUsuariosPanel(db: DbLike, comercioId: string) {
     .innerJoin(sedes, and(eq(sedes.comercioId, comercioId), eq(sedes.id, perfilSedes.sedeId)))
     .where(and(eq(perfilSedes.comercioId, comercioId), isNull(perfilSedes.deletedAt)))
     .orderBy(asc(sedes.nombre))
-  return filas.map(({ pinHash, passwordHash, ...u }) => ({
-    ...u,
-    tienePin: !!pinHash,
-    tieneClave: !!passwordHash,
-    todasLasSedes: ROLES_TODAS_LAS_SEDES.includes(u.rol),
-    sedes: asignadas
-      .filter((a) => a.perfilId === u.id)
-      .map((a) => ({ id: a.sedeId, nombre: a.nombre })),
-  }))
+  return filas
+    .filter((u) => rolAlcanza(actor.rol, u.rol))
+    .map(({ pinHash, passwordHash, ...u }) => ({
+      ...u,
+      tienePin: !!pinHash,
+      tieneClave: !!passwordHash,
+      todasLasSedes: ROLES_TODAS_LAS_SEDES.includes(u.rol),
+      sedes: asignadas
+        .filter((a) => a.perfilId === u.id)
+        .map((a) => ({ id: a.sedeId, nombre: a.nombre })),
+    }))
 }
 
 async function objetivo(db: DbLike, actor: ActorConRol, id: string) {

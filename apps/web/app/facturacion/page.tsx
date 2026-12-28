@@ -83,6 +83,15 @@ export default function FacturacionPage() {
       </p>
     )
   if (!me) return <p className="p-6 text-muted-foreground">Cargando…</p>
+  if (me.perfil.rol !== 'admin') {
+    return (
+      <Shell me={me} titulo="Facturación">
+        <p className="text-sm text-muted-foreground">
+          La facturación electrónica la configura y consulta solo el administrador.
+        </p>
+      </Shell>
+    )
+  }
   const puede = me.permisos.includes('arca.configurar')
 
   async function accion(fn: () => Promise<unknown>, ok: string) {

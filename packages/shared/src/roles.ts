@@ -97,6 +97,14 @@ export function permisosDe(rol: Rol): Permiso[] {
   )
 }
 
+/**
+ * Role hierarchy: admin (0) > duenio (1) > encargado (2) > cajero (3), by position in ROLES.
+ * `actor` reaches `objetivo` when it sits at the same level or above it — used so each panel
+ * user manages and sees users of their own role or below, never one above them.
+ */
+export const rolAlcanza = (actor: Rol, objetivo: Rol): boolean =>
+  ROLES.indexOf(actor) <= ROLES.indexOf(objetivo)
+
 /** Admin and dueño access every sede; encargado and cajero only their assigned ones. */
 export function accedeASede(
   user: UsuarioConRol | null | undefined,
