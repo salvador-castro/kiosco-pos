@@ -239,7 +239,7 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
       if (!r.ok)
         avisarErrorImpresion(r, () => imprimirTicket(ventaId, { reimpresion, esperaFactura }))
       if (r.facturaPendiente && !reimpresion) {
-        toast.info('La factura todavía no está autorizada: se imprime sola cuando ARCA responda')
+        toast.info('La factura se está emitiendo: sale sola en unos segundos.')
       }
       void queryClient.invalidateQueries({ queryKey: ['impresiones-fiscales'] })
     })

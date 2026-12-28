@@ -57,8 +57,12 @@ export const useVistaPrevia = create<{ vista: Vista | null }>()(() => ({
 }))
 export const mostrarVistaPrevia = (vista: Vista) => useVistaPrevia.setState({ vista })
 
-/** How long a sale waits for its invoice before printing the plain ticket instead. */
-const ESPERA_FACTURA_MS = 12_000
+/**
+ * How long a sale waits inline for its invoice before leaving it to the queue (which prints
+ * it on its own once authorized). Under the Rust HTTP timeout (20 s), so a slow ARCA/WSAA
+ * round-trip still lands inline instead of falling through to the queue.
+ */
+const ESPERA_FACTURA_MS = 18_000
 
 /**
  * Uploads what's pending (the sale) and asks the server for the sale's vouchers, stored
