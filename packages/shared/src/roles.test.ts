@@ -8,7 +8,7 @@ import { accedeASede, can, PERMISOS, permisosDe, ROLES, type Permiso, type Rol }
 const MATRIZ: Record<Permiso, Record<Rol, boolean>> = {
   'venta.cobrar': { admin: true, duenio: true, encargado: true, cajero: true },
   'caja.abrir_cerrar': { admin: true, duenio: true, encargado: true, cajero: true },
-  'facturas.ver': { admin: true, duenio: true, encargado: false, cajero: true },
+  'facturas.ver': { admin: true, duenio: true, encargado: false, cajero: false },
   'venta.anular': { admin: true, duenio: true, encargado: true, cajero: false },
   'caja.modificar_precio': { admin: true, duenio: true, encargado: true, cajero: false },
   'turno.cierre_forzado': { admin: true, duenio: true, encargado: true, cajero: false },

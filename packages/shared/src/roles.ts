@@ -20,8 +20,6 @@ const TODOS = ['admin', 'duenio', 'encargado', 'cajero'] as const
 const GESTION = ['admin', 'duenio', 'encargado'] as const
 const NEGOCIO = ['admin', 'duenio'] as const
 const TECNICO = ['admin'] as const
-/** Everyone who rings sales, minus the encargado: for views the encargado must not see. */
-const SIN_ENCARGADO = ['admin', 'duenio', 'cajero'] as const
 
 /**
  * Permission matrix (PROJECT_SPEC §4). Enforced again in the API (apiRoute);
@@ -33,8 +31,8 @@ export const PERMISOS = {
   // Caja
   'venta.cobrar': TODOS,
   'caja.abrir_cerrar': TODOS,
-  /** See the list of issued invoices (reprint). The encargado doesn't. */
-  'facturas.ver': SIN_ENCARGADO,
+  /** See the list of issued invoices (reprint). Only admin and owner. */
+  'facturas.ver': NEGOCIO,
   'venta.anular': GESTION,
   /** Change a price at the register (F9) and authorize F6 over the cap, drawer, withdrawals. */
   'caja.modificar_precio': GESTION,
