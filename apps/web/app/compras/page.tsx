@@ -18,7 +18,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Combobox } from '@/components/ui/combobox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { api, mensajeDeError } from '@/lib/cliente'
+import { api } from '@/lib/cliente'
+import { avisarError, avisarExito } from '@/lib/toast'
 
 interface Sede {
   id: string
@@ -71,7 +72,6 @@ export default function ComprasPage() {
   const [sedes, setSedes] = useState<Sede[]>([])
   const [envios, setEnvios] = useState<Envio[] | null>(null)
   const [compras, setCompras] = useState<Compra[] | null>(null)
-  const [errorLista, setErrorLista] = useState<string | null>(null)
 
   const cargar = useCallback(async () => {
     try {
@@ -84,7 +84,7 @@ export default function ComprasPage() {
       setEnvios(e.envios)
       setCompras(c.compras)
     } catch (e) {
-      setErrorLista(mensajeDeError(e))
+      avisarError(e)
     }
   }, [])
 
@@ -105,8 +105,9 @@ export default function ComprasPage() {
     try {
       await api(`/api/compras/${c.id}/anular`, { method: 'POST' })
       await cargar()
+      avisarExito('Compra anulada.')
     } catch (e) {
-      setErrorLista(mensajeDeError(e))
+      avisarError(e)
     }
   }
 
@@ -124,7 +125,6 @@ export default function ComprasPage() {
 
   return (
     <Shell me={me} titulo="Compras y envíos">
-      {errorLista && <p className="text-sm text-destructive">{errorLista}</p>}
       <NuevaCompra sedes={sedes} alGuardar={cargar} />
       <EnvioManual sedes={sedes} alGuardar={cargar} />
       <section className="flex flex-col gap-3">
@@ -192,14 +192,14 @@ export default function ComprasPage() {
 }
 
 function EnvioCard({ envio: e, alCambiar }: { envio: Envio; alCambiar: () => Promise<void> }) {
-  const [error, setError] = useState<string | null>(null)
   async function anular() {
     if (!window.confirm(`¿Anular el envío ${e.numero}?`)) return
     try {
       await api(`/api/envios/${e.id}/anular`, { body: {} })
       await alCambiar()
+      avisarExito(`Envío ${e.numero} anulado.`)
     } catch (err) {
-      setError(mensajeDeError(err))
+      avisarError(err)
     }
   }
   const diferencias = e.items.filter((i) => i.recibido !== null && i.recibido !== i.enviado)
@@ -260,7 +260,6 @@ function EnvioCard({ envio: e, alCambiar }: { envio: Envio; alCambiar: () => Pro
             Anular
           </Button>
         )}
-        {error && <p className="text-sm text-destructive">{error}</p>}
       </CardContent>
     </Card>
   )
@@ -323,8 +322,6 @@ function NuevaCompra({ sedes, alGuardar }: { sedes: Sede[]; alGuardar: () => Pro
   const [comprobante, setComprobante] = useState('')
   const [dia, setDia] = useState(hoy)
   const [filas, setFilas] = useState<FilaCompra[]>([])
-  const [error, setError] = useState<string | null>(null)
-  const [ok, setOk] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
 
   useEffect(() => {
@@ -354,14 +351,12 @@ function NuevaCompra({ sedes, alGuardar }: { sedes: Sede[]; alGuardar: () => Pro
   )
 
   async function guardar() {
-    setError(null)
-    setOk(null)
     const mal = leidas.find(
       (l) => !l.cantidad || l.costo === null || l.reparto.some((r) => r.cantidad === null),
     )
-    if (mal) return setError(`Revisá cantidad, costo y reparto de ${mal.f.producto.nombre}`)
+    if (mal) return avisarError(`Revisá cantidad, costo y reparto de ${mal.f.producto.nombre}`)
     const pasado = leidas.find((l) => l.repartido > (l.cantidad ?? 0))
-    if (pasado) return setError(`En ${pasado.f.producto.nombre} se reparte más de lo comprado`)
+    if (pasado) return avisarError(`En ${pasado.f.producto.nombre} se reparte más de lo comprado`)
     setEnviando(true)
     try {
       const r = await api<{ envios: number[] }>('/api/compras', {
@@ -383,14 +378,14 @@ function NuevaCompra({ sedes, alGuardar }: { sedes: Sede[]; alGuardar: () => Pro
       })
       setFilas([])
       setComprobante('')
-      setOk(
+      await alGuardar()
+      avisarExito(
         r.envios.length
           ? `Compra registrada. Envíos generados: ${r.envios.map((n) => `#${n}`).join(', ')}.`
           : 'Compra registrada (sin envíos: no se repartió a ninguna sede).',
       )
-      await alGuardar()
     } catch (e) {
-      setError(mensajeDeError(e))
+      avisarError(e)
     } finally {
       setEnviando(false)
     }
@@ -528,8 +523,6 @@ function NuevaCompra({ sedes, alGuardar }: { sedes: Sede[]; alGuardar: () => Pro
           </Button>
           {filas.length > 0 && <span className="text-sm">Total: {formatARS(total)}</span>}
         </div>
-        {error && <p className="text-sm text-destructive">{error}</p>}
-        {ok && <p className="text-sm text-green-700">{ok}</p>}
       </CardContent>
     </Card>
   )
@@ -539,19 +532,15 @@ function EnvioManual({ sedes, alGuardar }: { sedes: Sede[]; alGuardar: () => Pro
   const [sedeId, setSedeId] = useState('')
   const [notas, setNotas] = useState('')
   const [filas, setFilas] = useState<{ producto: ProductoBuscado; cantidad: string }[]>([])
-  const [error, setError] = useState<string | null>(null)
-  const [ok, setOk] = useState<string | null>(null)
 
   async function guardar() {
-    setError(null)
-    setOk(null)
-    if (!sedeId) return setError('Elegí la sede')
+    if (!sedeId) return avisarError('Elegí la sede')
     const items = filas.map((f) => ({
       f,
       cantidad: parseCantidad(f.cantidad, f.producto.unidadVenta),
     }))
     const mal = items.find((i) => !i.cantidad)
-    if (mal) return setError(`Cantidad inválida en ${mal.f.producto.nombre}`)
+    if (mal) return avisarError(`Cantidad inválida en ${mal.f.producto.nombre}`)
     try {
       const r = await api<{ numero: number }>('/api/envios', {
         body: {
@@ -562,10 +551,10 @@ function EnvioManual({ sedes, alGuardar }: { sedes: Sede[]; alGuardar: () => Pro
       })
       setFilas([])
       setNotas('')
-      setOk(`Envío ${r.numero} creado.`)
       await alGuardar()
+      avisarExito(`Envío ${r.numero} creado.`)
     } catch (e) {
-      setError(mensajeDeError(e))
+      avisarError(e)
     }
   }
 
@@ -627,8 +616,6 @@ function EnvioManual({ sedes, alGuardar }: { sedes: Sede[]; alGuardar: () => Pro
         <Button className="self-start" disabled={filas.length === 0} onClick={() => void guardar()}>
           Crear envío
         </Button>
-        {error && <p className="text-sm text-destructive">{error}</p>}
-        {ok && <p className="text-sm text-green-700">{ok}</p>}
       </CardContent>
     </Card>
   )

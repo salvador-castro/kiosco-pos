@@ -1,6 +1,7 @@
 import 'server-only'
 import { unstable_rethrow } from 'next/navigation'
 import { connection } from 'next/server'
+import { z } from 'zod'
 import { ApiError, assertSinComercioId, createApiRoute, errorResponse, type AuthDeps } from './auth'
 import { db } from './db'
 import { buscarSesion, type Contexto } from './panel/sesion'
@@ -11,6 +12,9 @@ import {
   type Dispositivo,
 } from './panel/vincular'
 import { COOKIE_SESION, hashToken } from './tokens'
+
+// Validation errors in Spanish: apiRoute → parseBody → zod issues reach the UI as the toast text.
+z.config(z.locales.es())
 
 export {
   ApiError,

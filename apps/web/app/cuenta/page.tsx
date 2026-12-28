@@ -5,7 +5,8 @@ import { useMe } from '@/components/panel/encabezado'
 import { Shell } from '@/components/panel/shell'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { api, mensajeDeError } from '@/lib/cliente'
+import { api } from '@/lib/cliente'
+import { avisarError, avisarExito } from '@/lib/toast'
 
 export default function CuentaPage() {
   const { me, error } = useMe()
@@ -13,33 +14,32 @@ export default function CuentaPage() {
   const [codigos, setCodigos] = useState<string[] | null>(null)
   const [confirmando, setConfirmando] = useState(false)
   const [generando, setGenerando] = useState(false)
-  const [err, setErr] = useState<string | null>(null)
 
   const cargar = useCallback(async () => {
     try {
       const r = await api<{ restantes: number }>('/api/auth/mfa/codigos')
       setRestantes(r.restantes)
     } catch (e) {
-      setErr(mensajeDeError(e))
+      avisarError(e)
     }
   }, [])
   useEffect(() => {
     void api<{ restantes: number }>('/api/auth/mfa/codigos').then(
       (r) => setRestantes(r.restantes),
-      (e) => setErr(mensajeDeError(e)),
+      (e) => avisarError(e),
     )
   }, [])
 
   const regenerar = async () => {
     setGenerando(true)
-    setErr(null)
     try {
       const r = await api<{ codigos: string[] }>('/api/auth/mfa/codigos', { body: {} })
       setCodigos(r.codigos)
       setConfirmando(false)
       await cargar()
+      avisarExito('Se generaron 10 códigos nuevos. Los anteriores ya no sirven.')
     } catch (e) {
-      setErr(mensajeDeError(e))
+      avisarError(e)
     } finally {
       setGenerando(false)
     }
@@ -80,7 +80,6 @@ export default function CuentaPage() {
                 : `Te quedan ${restantes} código${restantes === 1 ? '' : 's'} sin usar.`}
             </p>
           )}
-          {err && <p className="text-sm text-destructive">{err}</p>}
           {confirmando ? (
             <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 p-3 sm:max-w-sm">
               <p className="text-sm">

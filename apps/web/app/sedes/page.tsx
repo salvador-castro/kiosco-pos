@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api, esSinSesion, mensajeDeError } from '@/lib/cliente'
+import { avisarError, avisarExito } from '@/lib/toast'
 
 interface Sede {
   id: string
@@ -118,8 +119,9 @@ export default function SedesPage() {
       await api(`/api/sedes/${s.id}/cajas/${c.id}`, { method: 'DELETE' })
       setEditandoCaja(null)
       await cargar()
+      avisarExito(`Caja #${c.numero} “${c.nombre}” eliminada.`)
     } catch (e) {
-      setError(mensajeDeError(e))
+      avisarError(e)
     }
   }
 
@@ -134,8 +136,9 @@ export default function SedesPage() {
     try {
       await api(`/api/sedes/${s.id}/cajas/${c.id}/dispositivo`, { method: 'DELETE' })
       await cargar()
+      avisarExito(`PC desvinculada de la caja #${c.numero} “${c.nombre}”.`)
     } catch (e) {
-      setError(mensajeDeError(e))
+      avisarError(e)
     }
   }
 
@@ -281,33 +284,33 @@ export default function SedesPage() {
 }
 
 function useFormulario(alCrear: () => Promise<void>) {
-  const [error, setError] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
   async function enviar(
     e: FormEvent<HTMLFormElement>,
     ruta: string,
     body: unknown,
     method = 'POST',
+    exito?: string,
   ) {
     e.preventDefault()
     const form = e.currentTarget
-    setError(null)
     setEnviando(true)
     try {
       await api(ruta, { method, body })
       if (method === 'POST') form.reset()
       await alCrear()
+      if (exito) avisarExito(exito)
     } catch (err) {
-      setError(mensajeDeError(err))
+      avisarError(err)
     } finally {
       setEnviando(false)
     }
   }
-  return { error, enviando, enviar }
+  return { enviando, enviar }
 }
 
 function NuevaSede({ alCrear }: { alCrear: () => Promise<void> }) {
-  const { error, enviando, enviar } = useFormulario(alCrear)
+  const { enviando, enviar } = useFormulario(alCrear)
   return (
     <Card>
       <CardHeader>
@@ -321,11 +324,17 @@ function NuevaSede({ alCrear }: { alCrear: () => Promise<void> }) {
           className="grid gap-3 sm:grid-cols-[2fr_1fr_3fr_auto] sm:items-end"
           onSubmit={(e) => {
             const f = new FormData(e.currentTarget)
-            void enviar(e, '/api/sedes', {
-              nombre: f.get('nombre'),
-              codigo: f.get('codigo'),
-              domicilio: f.get('domicilio'),
-            })
+            void enviar(
+              e,
+              '/api/sedes',
+              {
+                nombre: f.get('nombre'),
+                codigo: f.get('codigo'),
+                domicilio: f.get('domicilio'),
+              },
+              'POST',
+              'Sede creada.',
+            )
           }}
         >
           <div className="flex flex-col gap-2">
@@ -342,8 +351,7 @@ function NuevaSede({ alCrear }: { alCrear: () => Promise<void> }) {
           </div>
           <Button type="submit" disabled={enviando}>
             Crear
-          </Button>
-          {error && <p className="text-sm text-destructive sm:col-span-4">{error}</p>}
+          </Button>{' '}
         </form>
       </CardContent>
     </Card>
@@ -351,17 +359,23 @@ function NuevaSede({ alCrear }: { alCrear: () => Promise<void> }) {
 }
 
 function NuevaCaja({ sede, alCrear }: { sede: Sede; alCrear: () => Promise<void> }) {
-  const { error, enviando, enviar } = useFormulario(alCrear)
+  const { enviando, enviar } = useFormulario(alCrear)
   const siguiente = Math.max(0, ...sede.cajas.map((c) => c.numero)) + 1
   return (
     <form
       className="flex flex-wrap items-end gap-2"
       onSubmit={(e) => {
         const f = new FormData(e.currentTarget)
-        void enviar(e, `/api/sedes/${sede.id}/cajas`, {
-          nombre: f.get('nombre'),
-          numero: f.get('numero'),
-        })
+        void enviar(
+          e,
+          `/api/sedes/${sede.id}/cajas`,
+          {
+            nombre: f.get('nombre'),
+            numero: f.get('numero'),
+          },
+          'POST',
+          'Caja creada.',
+        )
       }}
     >
       <div className="flex flex-col gap-1">
@@ -395,8 +409,7 @@ function NuevaCaja({ sede, alCrear }: { sede: Sede; alCrear: () => Promise<void>
       </div>
       <Button type="submit" size="sm" variant="secondary" disabled={enviando}>
         Agregar
-      </Button>
-      {error && <p className="w-full text-sm text-destructive">{error}</p>}
+      </Button>{' '}
     </form>
   )
 }
@@ -410,7 +423,7 @@ function EditarSede({
   alGuardar: () => Promise<void>
   onCerrar: () => void
 }) {
-  const { error, enviando, enviar } = useFormulario(async () => {
+  const { enviando, enviar } = useFormulario(async () => {
     await alGuardar()
     onCerrar()
   })
@@ -424,6 +437,7 @@ function EditarSede({
           `/api/sedes/${sede.id}`,
           { nombre: f.get('nombre'), codigo: f.get('codigo'), domicilio: f.get('domicilio') },
           'PATCH',
+          'Sede actualizada.',
         )
       }}
     >
@@ -458,8 +472,7 @@ function EditarSede({
         <Button type="button" size="sm" variant="ghost" onClick={onCerrar}>
           Cancelar
         </Button>
-      </div>
-      {error && <p className="text-sm text-destructive sm:col-span-4">{error}</p>}
+      </div>{' '}
     </form>
   )
 }
@@ -475,7 +488,7 @@ function EditarCaja({
   alGuardar: () => Promise<void>
   onCerrar: () => void
 }) {
-  const { error, enviando, enviar } = useFormulario(async () => {
+  const { enviando, enviar } = useFormulario(async () => {
     await alGuardar()
     onCerrar()
   })
@@ -489,6 +502,7 @@ function EditarCaja({
           `/api/sedes/${sede.id}/cajas/${caja.id}`,
           { nombre: f.get('nombre'), numero: f.get('numero') },
           'PATCH',
+          'Caja actualizada.',
         )
       }}
     >
@@ -524,8 +538,7 @@ function EditarCaja({
       </Button>
       <Button type="button" size="sm" variant="ghost" onClick={onCerrar}>
         Cancelar
-      </Button>
-      {error && <p className="w-full text-sm text-destructive">{error}</p>}
+      </Button>{' '}
     </form>
   )
 }
@@ -550,7 +563,7 @@ function EditarDatosFiscales({
   alGuardar: () => Promise<void>
   onCerrar: () => void
 }) {
-  const { error, enviando, enviar } = useFormulario(async () => {
+  const { enviando, enviar } = useFormulario(async () => {
     await alGuardar()
     onCerrar()
   })
@@ -637,6 +650,7 @@ function EditarDatosFiscales({
             puntoVenta,
           },
           'PATCH',
+          'Datos fiscales guardados.',
         )
       }
     >
@@ -743,8 +757,7 @@ function EditarDatosFiscales({
         <Button type="button" size="sm" variant="ghost" onClick={onCerrar}>
           Cancelar
         </Button>
-      </div>
-      {error && <p className="text-sm text-destructive sm:col-span-2">{error}</p>}
+      </div>{' '}
     </form>
   )
 }

@@ -25,7 +25,8 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { api, mensajeDeError } from '@/lib/cliente'
+import { api } from '@/lib/cliente'
+import { avisarError, avisarExito } from '@/lib/toast'
 
 type SedeOpc = { id: string; nombre: string }
 
@@ -59,13 +60,12 @@ export default function UsuariosPage() {
   const [usuarios, setUsuarios] = useState<Usuario[] | null>(null)
   const [sedes, setSedes] = useState<SedeOpc[]>([])
   const [modal, setModal] = useState<Modal>(null)
-  const [aviso, setAviso] = useState<string | null>(null)
 
   const cargar = useCallback(async () => {
     try {
       setUsuarios((await api<{ usuarios: Usuario[] }>('/api/usuarios')).usuarios)
     } catch (e) {
-      setAviso(mensajeDeError(e))
+      avisarError(e)
     }
   }, [])
 
@@ -85,14 +85,13 @@ export default function UsuariosPage() {
   const puedeAdmin = me.perfil.rol === 'admin'
 
   async function accion(fn: () => Promise<unknown>, ok: string) {
-    setAviso(null)
     try {
       await fn()
-      setAviso(ok)
       setModal(null)
       await cargar()
+      avisarExito(ok)
     } catch (e) {
-      setAviso(mensajeDeError(e))
+      avisarError(e)
     }
   }
 
@@ -108,7 +107,6 @@ export default function UsuariosPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
-          {aviso && <p className="text-sm">{aviso}</p>}
           <div>
             <Button size="sm" onClick={() => setModal({ tipo: 'nuevo' })}>
               Nuevo usuario

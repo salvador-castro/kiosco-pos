@@ -16,7 +16,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { api, mensajeDeError } from '@/lib/cliente'
+import { api } from '@/lib/cliente'
+import { avisarError, avisarExito } from '@/lib/toast'
 
 type Ambiente = 'homologacion' | 'produccion'
 interface Estado {
@@ -58,16 +59,13 @@ const diasHasta = (iso: string) => Math.floor((new Date(iso).getTime() - Date.no
 export default function FacturacionPage() {
   const { me, error } = useMe()
   const [estado, setEstado] = useState<Estado | null>(null)
-  const [errorCarga, setErrorCarga] = useState<string | null>(null)
-  const [aviso, setAviso] = useState<string | null>(null)
   const [fiscalDe, setFiscalDe] = useState<string | null>(null)
 
   const cargar = useCallback(async () => {
     try {
       setEstado(await api<Estado>('/api/arca'))
-      setErrorCarga(null)
     } catch (e) {
-      setErrorCarga(mensajeDeError(e))
+      avisarError(e)
     }
   }, [])
 
@@ -82,20 +80,17 @@ export default function FacturacionPage() {
   const puede = me.permisos.includes('arca.configurar')
 
   async function accion(fn: () => Promise<unknown>, ok: string) {
-    setAviso(null)
     try {
       await fn()
-      setAviso(ok)
       await cargar()
+      avisarExito(ok)
     } catch (e) {
-      setAviso(mensajeDeError(e))
+      avisarError(e)
     }
   }
 
   return (
     <Shell me={me} titulo="Facturación">
-      {errorCarga && <p className="text-sm text-destructive">{errorCarga}</p>}
-      {aviso && <p className="text-sm">{aviso}</p>}
       {estado && (
         <>
           <Card>
@@ -208,7 +203,7 @@ export default function FacturacionPage() {
                       esAdmin={puede}
                       onHecho={() => {
                         setFiscalDe(null)
-                        setAviso(`Datos fiscales de ${s.nombre} guardados`)
+                        avisarExito(`Datos fiscales de ${s.nombre} guardados.`)
                         void cargar()
                       }}
                     />
@@ -328,7 +323,6 @@ function FiscalSede({
   const [condicionIva, setCondicionIva] = useState(sede.condicionIva ?? '')
   const [puntoVenta, setPuntoVenta] = useState(sede.puntoVenta ? String(sede.puntoVenta) : '')
   const [inicioActividades, setInicio] = useState(sede.inicioActividades ?? '')
-  const [error, setError] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
   const [trayendo, setTrayendo] = useState(false)
   const [avisoArca, setAvisoArca] = useState<string | null>(null)
@@ -342,7 +336,6 @@ function FiscalSede({
       return
     }
     setAvisoArca(null)
-    setError(null)
     setTrayendo(true)
     try {
       const d = await api<DatosFiscalesArca>(
@@ -371,7 +364,7 @@ function FiscalSede({
         )
       setAvisoArca(partes.length ? partes.join(' ') : 'Datos traídos de ARCA. Revisá y guardá.')
     } catch (err) {
-      setError(mensajeDeError(err))
+      avisarError(err)
     } finally {
       setTrayendo(false)
     }
@@ -379,7 +372,6 @@ function FiscalSede({
 
   async function guardar(e: React.FormEvent) {
     e.preventDefault()
-    setError(null)
     setEnviando(true)
     try {
       await api(`/api/sedes/${sede.id}/fiscal`, {
@@ -394,7 +386,7 @@ function FiscalSede({
       })
       onHecho()
     } catch (err) {
-      setError(mensajeDeError(err))
+      avisarError(err)
     } finally {
       setEnviando(false)
     }
@@ -484,7 +476,6 @@ function FiscalSede({
           Guardar
         </Button>
       </div>
-      {error && <p className="text-sm text-destructive sm:col-span-2">{error}</p>}
     </form>
   )
 }
@@ -501,21 +492,20 @@ function Certificados({
   const [cert, setCert] = useState<string | null>(null)
   const [key, setKey] = useState<string | null>(null)
   const [ambiente, setAmbiente] = useState<Ambiente>(estado.ambiente)
-  const [msg, setMsg] = useState<string | null>(null)
   const leer = (f: File | undefined, set: (t: string | null) => void) => {
     if (!f) return set(null)
     void f.text().then(set)
   }
   async function subir() {
-    if (!cert || !key) return setMsg('Elegí el certificado (.crt) y la clave (.key)')
+    if (!cert || !key) return avisarError('Elegí el certificado (.crt) y la clave (.key)')
     try {
       const r = await api<{ cuit: string; validoHasta: string }>('/api/arca/certificado', {
         body: { certPem: cert, keyPem: key, ambiente },
       })
-      setMsg(`Certificado de ${formatCuit(r.cuit)} cargado (vence ${fecha(r.validoHasta)})`)
       await alGuardar()
+      avisarExito(`Certificado de ${formatCuit(r.cuit)} cargado (vence ${fecha(r.validoHasta)}).`)
     } catch (e) {
-      setMsg(mensajeDeError(e))
+      avisarError(e)
     }
   }
   async function eliminar(c: Estado['certificados'][number]) {
@@ -529,10 +519,10 @@ function Certificados({
       await api(`/api/arca/certificado?cuit=${encodeURIComponent(c.cuit)}&ambiente=${c.ambiente}`, {
         method: 'DELETE',
       })
-      setMsg(`Certificado de ${formatCuit(c.cuit)} eliminado`)
       await alGuardar()
+      avisarExito(`Certificado de ${formatCuit(c.cuit)} eliminado.`)
     } catch (e) {
-      setMsg(mensajeDeError(e))
+      avisarError(e)
     }
   }
   return (
@@ -601,7 +591,6 @@ function Certificados({
             <Button className="self-start" onClick={() => void subir()}>
               Cargar certificado
             </Button>
-            {msg && <p className="text-sm sm:col-span-3">{msg}</p>}
           </div>
         )}
       </CardContent>

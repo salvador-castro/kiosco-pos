@@ -14,7 +14,8 @@ import { Combobox } from '@/components/ui/combobox'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { api, mensajeDeError } from '@/lib/cliente'
+import { api } from '@/lib/cliente'
+import { avisarError, avisarExito } from '@/lib/toast'
 
 const CSV_MODELO = [
   'nombre,codigo,precio,costo,margen,categoria,proveedor,iva,unidad,stock,stock_minimo',
@@ -73,7 +74,6 @@ export default function ProductosPage() {
   const { me, error } = useMe()
   const [busqueda, setBusqueda] = useState('')
   const [productos, setProductos] = useState<Producto[] | null>(null)
-  const [errorLista, setErrorLista] = useState<string | null>(null)
   const [editando, setEditando] = useState<string | null>(null)
 
   const [pendientes, setPendientes] = useState(false)
@@ -95,9 +95,8 @@ export default function ProductosPage() {
       setProductos(r.productos)
       setTotal(r.total)
       setPorPagina(r.porPagina)
-      setErrorLista(null)
     } catch (e) {
-      setErrorLista(mensajeDeError(e))
+      avisarError(e)
     }
   }, [])
 
@@ -160,9 +159,7 @@ export default function ProductosPage() {
             <button
               type="button"
               className="text-sm text-muted-foreground underline-offset-2 hover:underline"
-              onClick={() =>
-                void exportar().catch((e: unknown) => setErrorLista(mensajeDeError(e)))
-              }
+              onClick={() => void exportar().catch(avisarError)}
             >
               Exportar a Excel (CSV)
             </button>
@@ -188,7 +185,6 @@ export default function ProductosPage() {
             }}
           />
         </div>
-        {errorLista && <p className="text-sm text-destructive">{errorLista}</p>}
         {productos && productos.length === 0 && (
           <p className="text-sm text-muted-foreground">
             {busqueda ? 'No hay productos con esa búsqueda.' : 'Todavía no hay productos.'}
@@ -271,7 +267,6 @@ function Importar({ alTerminar }: { alTerminar: () => void }) {
   const [sedes, setSedes] = useState<{ id: string; nombre: string }[]>([])
   const [sedeId, setSedeId] = useState('')
   const [resultado, setResultado] = useState<Resultado | null>(null)
-  const [error, setError] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
   const [abierto, setAbierto] = useState(false)
 
@@ -283,15 +278,19 @@ function Importar({ alTerminar }: { alTerminar: () => void }) {
 
   async function enviar(texto: string, confirmar: boolean) {
     setEnviando(true)
-    setError(null)
     try {
       const r = await api<Resultado>('/api/productos/importar', {
         body: { csv: texto, sedeId: sedeId || null, confirmar },
       })
       setResultado(r)
-      if (confirmar && r.creados) alTerminar()
+      if (confirmar && r.creados) {
+        alTerminar()
+        avisarExito(
+          `${r.creados} producto${r.creados === 1 ? '' : 's'} importado${r.creados === 1 ? '' : 's'}.`,
+        )
+      }
     } catch (e) {
-      setError(mensajeDeError(e))
+      avisarError(e)
     } finally {
       setEnviando(false)
     }
@@ -367,7 +366,6 @@ function Importar({ alTerminar }: { alTerminar: () => void }) {
               </select>
             </div>
           </div>
-          {error && <p className="text-sm text-destructive">{error}</p>}
           {resultado?.errorArchivo && (
             <p className="text-sm text-destructive">{resultado.errorArchivo}</p>
           )}
@@ -451,7 +449,6 @@ function NuevoProducto({ onCerrar, onCreado }: { onCerrar: () => void; onCreado:
   const [costo, setCosto] = useState('')
   const [precio, setPrecio] = useState('')
   const [activo, setActivo] = useState(true)
-  const [error, setError] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
 
   useEffect(() => {
@@ -461,12 +458,11 @@ function NuevoProducto({ onCerrar, onCreado }: { onCerrar: () => void; onCreado:
   }, [])
 
   async function guardar() {
-    setError(null)
     const precioC = parsePesos(precio)
     const costoC = costo.trim() ? parsePesos(costo) : 0
-    if (!nombre.trim()) return setError('Falta el nombre')
-    if (precioC === null) return setError('Precio inválido')
-    if (costoC === null) return setError('Costo inválido')
+    if (!nombre.trim()) return avisarError('Falta el nombre')
+    if (precioC === null) return avisarError('Precio inválido')
+    if (costoC === null) return avisarError('Costo inválido')
     setEnviando(true)
     try {
       await api('/api/productos', {
@@ -489,9 +485,10 @@ function NuevoProducto({ onCerrar, onCreado }: { onCerrar: () => void; onCreado:
           sedes: [],
         },
       })
+      avisarExito(`“${nombre.trim()}” creado.`)
       onCreado()
     } catch (e) {
-      setError(mensajeDeError(e))
+      avisarError(e)
     } finally {
       setEnviando(false)
     }
@@ -566,7 +563,6 @@ function NuevoProducto({ onCerrar, onCreado }: { onCerrar: () => void; onCreado:
           <input type="checkbox" checked={activo} onChange={(e) => setActivo(e.target.checked)} />
           Activo (se vende en la caja)
         </label>
-        {error && <p className="text-sm text-destructive sm:col-span-2">{error}</p>}
         <div className="flex gap-2 sm:col-span-2">
           <Button onClick={() => void guardar()} disabled={enviando}>
             Crear producto

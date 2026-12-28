@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { api, mensajeDeError } from '@/lib/cliente'
+import { api } from '@/lib/cliente'
+import { avisarError, avisarExito } from '@/lib/toast'
 
 interface Resultado {
   productos: number
@@ -48,7 +49,6 @@ export function ActualizarPrecios({ alTerminar }: { alTerminar: () => void }) {
   const [categorias, setCategorias] = useState<{ id: string; nombre: string }[]>([])
   const [proveedores, setProveedores] = useState<{ id: string; nombre: string }[]>([])
   const [vista, setVista] = useState<Resultado | null>(null)
-  const [msg, setMsg] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
 
   useEffect(() => {
@@ -98,7 +98,7 @@ export function ActualizarPrecios({ alTerminar }: { alTerminar: () => void }) {
   async function enviar(confirmar: boolean) {
     const body = pedido(confirmar)
     if (!body) {
-      return setMsg(
+      return avisarError(
         destino === 'sedes' && !sedesDestino.length
           ? 'Elegí al menos una sede'
           : modo === 'porcentaje'
@@ -107,11 +107,10 @@ export function ActualizarPrecios({ alTerminar }: { alTerminar: () => void }) {
       )
     }
     setOcupado(true)
-    setMsg(null)
     try {
       const r = await api<Resultado>('/api/productos/precios', { body })
       if (confirmar) {
-        setMsg(
+        avisarExito(
           `Listo: ${r.cambios} precios actualizados. Llegan a las cajas en la próxima sincronización.`,
         )
         setVista(null)
@@ -120,7 +119,7 @@ export function ActualizarPrecios({ alTerminar }: { alTerminar: () => void }) {
         setVista(r)
       }
     } catch (e) {
-      setMsg(mensajeDeError(e))
+      avisarError(e)
     } finally {
       setOcupado(false)
     }
@@ -307,7 +306,6 @@ export function ActualizarPrecios({ alTerminar }: { alTerminar: () => void }) {
             Cerrar
           </Button>
         </div>
-        {msg && <p className="text-sm">{msg}</p>}
 
         {vista && (
           <div className="flex flex-col gap-2">

@@ -19,7 +19,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { api, mensajeDeError } from '@/lib/cliente'
+import { api } from '@/lib/cliente'
+import { avisar, avisarError } from '@/lib/toast'
 
 type Agrupacion = 'hora' | 'dia' | 'mes' | 'anio'
 
@@ -143,7 +144,6 @@ export default function ReportesPage() {
   const [agrupacion, setAgrupacion] = useState<Agrupacion>('dia')
   const [sedes, setSedes] = useState<{ id: string; nombre: string }[]>([])
   const [reporte, setReporte] = useState<Reporte | null>(null)
-  const [errorCarga, setErrorCarga] = useState<string | null>(null)
   const [cargando, setCargando] = useState(false)
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false)
 
@@ -158,9 +158,8 @@ export default function ReportesPage() {
         ...(p ? { perfilId: p } : {}),
       })
       setReporte(await api<Reporte>(`/api/reportes?${q}`))
-      setErrorCarga(null)
     } catch (e) {
-      setErrorCarga(mensajeDeError(e))
+      avisarError(e)
     } finally {
       setCargando(false)
     }
@@ -204,7 +203,7 @@ export default function ReportesPage() {
         `/api/reportes/facturas?desde=${desde}&hasta=${hasta}`,
       )
       if (facturas.length === 0) {
-        setErrorCarga('No hay facturas emitidas en ese rango')
+        avisar('No hay facturas emitidas en ese rango.')
         return
       }
       const url = URL.createObjectURL(
@@ -216,7 +215,7 @@ export default function ReportesPage() {
       a.click()
       URL.revokeObjectURL(url)
     } catch (e) {
-      setErrorCarga(mensajeDeError(e))
+      avisarError(e)
     }
   }
 
@@ -347,7 +346,6 @@ export default function ReportesPage() {
                 </Button>
               )}
             </form>
-            {errorCarga && <p className="mt-3 text-sm text-destructive">{errorCarga}</p>}
           </CardContent>
         )}
       </Card>

@@ -10,7 +10,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Combobox } from '@/components/ui/combobox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { api, mensajeDeError } from '@/lib/cliente'
+import { api } from '@/lib/cliente'
+import { avisarError, avisarExito } from '@/lib/toast'
 
 interface Ajuste {
   productoId: string
@@ -80,7 +81,6 @@ export default function StockPage() {
   const [soloFaltantes, setSoloFaltantes] = useState(true)
   const [proveedores, setProveedores] = useState<{ id: string; nombre: string }[]>([])
   const [r, setR] = useState<Existencias | null>(null)
-  const [errorLista, setErrorLista] = useState<string | null>(null)
   const [ajuste, setAjuste] = useState<Ajuste | null>(null)
 
   const cargar = useCallback(async (b: string, prov: string, faltantes: boolean) => {
@@ -89,9 +89,8 @@ export default function StockPage() {
       if (prov) q.set('proveedorId', prov)
       if (faltantes) q.set('faltantes', '1')
       setR(await api<Existencias>(`/api/existencias?${q.toString()}`))
-      setErrorLista(null)
     } catch (e) {
-      setErrorLista(mensajeDeError(e))
+      avisarError(e)
     }
   }, [])
 
@@ -172,7 +171,6 @@ export default function StockPage() {
               </Button>
             )}
           </div>
-          {errorLista && <p className="text-sm text-destructive">{errorLista}</p>}
           {r && (
             <p className="text-sm text-muted-foreground">
               {r.faltantes === 0
@@ -280,14 +278,12 @@ function AjustarStock({
 }) {
   const [cantidad, setCantidad] = useState(formatCantidad(ajuste.actual, ajuste.unidadVenta))
   const [motivo, setMotivo] = useState('')
-  const [error, setError] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
 
   async function guardar() {
-    setError(null)
     const nueva = parseCantidad(cantidad, ajuste.unidadVenta)
-    if (nueva === null || nueva < 0) return setError('Cantidad inválida')
-    if (!motivo.trim()) return setError('Ingresá el motivo del ajuste')
+    if (nueva === null || nueva < 0) return avisarError('Cantidad inválida')
+    if (!motivo.trim()) return avisarError('Ingresá el motivo del ajuste')
     setEnviando(true)
     try {
       await api('/api/existencias/ajuste', {
@@ -298,9 +294,10 @@ function AjustarStock({
           motivo: motivo.trim(),
         },
       })
+      avisarExito(`Stock de ${ajuste.nombre} actualizado.`)
       onHecho()
     } catch (e) {
-      setError(mensajeDeError(e))
+      avisarError(e)
     } finally {
       setEnviando(false)
     }
@@ -341,7 +338,6 @@ function AjustarStock({
         <Button variant="ghost" onClick={onCerrar}>
           Cancelar
         </Button>
-        {error && <p className="w-full text-sm text-destructive">{error}</p>}
       </CardContent>
     </Card>
   )

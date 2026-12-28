@@ -20,6 +20,7 @@ import { Combobox } from '@/components/ui/combobox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api, mensajeDeError } from '@/lib/cliente'
+import { avisarError, avisarExito } from '@/lib/toast'
 import { useMe } from '@/components/panel/encabezado'
 
 type Unidad = 'unidad' | 'kg'
@@ -192,12 +193,12 @@ export function EditarProducto({
     )
       return
     setEliminando(true)
-    setError(null)
     try {
       await api(`/api/productos/${d.producto.id}`, { method: 'DELETE' })
+      avisarExito(`“${d.producto.nombre}” eliminado.`)
       onGuardado()
     } catch (e) {
-      setError(mensajeDeError(e))
+      avisarError(e)
     } finally {
       setEliminando(false)
     }
@@ -249,21 +250,20 @@ export function EditarProducto({
     const precio = parsePesos(f.precio)
     const margen = f.margen.trim() ? parsePorcentaje(f.margen) : null
     const stockMinimo = f.stockMinimo.trim() ? leerMinimo(f.stockMinimo, unidad) : 0
-    if (costo === null) return setError('Costo inválido')
-    if (precio === null) return setError('Precio inválido')
-    if (f.margen.trim() && margen === null) return setError('Margen inválido')
-    if (stockMinimo === null) return setError('Stock mínimo inválido')
+    if (costo === null) return avisarError('Costo inválido')
+    if (precio === null) return avisarError('Precio inválido')
+    if (f.margen.trim() && margen === null) return avisarError('Margen inválido')
+    if (stockMinimo === null) return avisarError('Stock mínimo inválido')
     const sedes = []
     for (const s of f.sedes) {
       const p = s.precio.trim() ? parsePesos(s.precio) : null
       const m = s.stockMinimo.trim() ? leerMinimo(s.stockMinimo, unidad) : null
-      if (s.precio.trim() && p === null) return setError(`Precio inválido en ${s.nombre}`)
+      if (s.precio.trim() && p === null) return avisarError(`Precio inválido en ${s.nombre}`)
       if (s.stockMinimo.trim() && m === null)
-        return setError(`Stock mínimo inválido en ${s.nombre}`)
+        return avisarError(`Stock mínimo inválido en ${s.nombre}`)
       sedes.push({ sedeId: s.sedeId, habilitado: s.habilitado, precioVenta: p, stockMinimo: m })
     }
     setGuardando(true)
-    setError(null)
     try {
       await api(`/api/productos/${d.producto.id}`, {
         body: {
@@ -285,9 +285,10 @@ export function EditarProducto({
           sedes,
         },
       })
+      avisarExito('Cambios guardados.')
       onGuardado()
     } catch (e) {
-      setError(mensajeDeError(e))
+      avisarError(e)
     } finally {
       setGuardando(false)
     }
@@ -482,7 +483,6 @@ export function EditarProducto({
             Marcar como revisado (lo creó un encargado: revisá en qué sedes se vende y su precio)
           </label>
         )}
-        {error && <p className="text-sm text-destructive">{error}</p>}
         <div className="flex gap-2">
           <Button onClick={() => void guardar()} disabled={guardando || eliminando}>
             {guardando ? 'Guardando…' : 'Guardar'}

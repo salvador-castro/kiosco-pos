@@ -8,7 +8,8 @@ import { BotonTema } from '@/components/panel/tema'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { api, mensajeDeError } from '@/lib/cliente'
+import { api } from '@/lib/cliente'
+import { avisarError } from '@/lib/toast'
 
 type Paso =
   | { tipo: 'credenciales' }
@@ -24,17 +25,15 @@ export default function LoginPage() {
   const [verPassword, setVerPassword] = useState(false)
   const [codigo, setCodigo] = useState('')
   const [recuperacion, setRecuperacion] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
 
   async function enviar(e: FormEvent, accion: () => Promise<void>) {
     e.preventDefault()
-    setError(null)
     setEnviando(true)
     try {
       await accion()
     } catch (err) {
-      setError(mensajeDeError(err))
+      avisarError(err)
     } finally {
       setEnviando(false)
     }
@@ -133,7 +132,6 @@ export default function LoginPage() {
                     </button>
                   </div>
                 </div>
-                {error && <p className="text-sm text-destructive">{error}</p>}
                 <Button type="submit" className="w-full" disabled={enviando}>
                   {enviando ? 'Ingresando…' : 'Ingresar'}
                 </Button>
@@ -197,7 +195,6 @@ export default function LoginPage() {
                     }
                   />
                 </div>
-                {error && <p className="text-sm text-destructive">{error}</p>}
                 <Button type="submit" className="w-full" disabled={enviando || !codigoListo}>
                   {enviando ? 'Verificando…' : 'Verificar'}
                 </Button>
@@ -208,7 +205,6 @@ export default function LoginPage() {
                     onClick={() => {
                       setRecuperacion((v) => !v)
                       setCodigo('')
-                      setError(null)
                     }}
                   >
                     {recuperacion
@@ -224,7 +220,6 @@ export default function LoginPage() {
                     setPaso({ tipo: 'credenciales' })
                     setCodigo('')
                     setRecuperacion(false)
-                    setError(null)
                   }}
                 >
                   Volver

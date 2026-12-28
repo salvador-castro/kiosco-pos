@@ -13,7 +13,8 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { api, mensajeDeError } from '@/lib/cliente'
+import { api } from '@/lib/cliente'
+import { avisarError, avisarExito } from '@/lib/toast'
 
 interface Item {
   id: string
@@ -40,14 +41,13 @@ export function GestionTaxonomia({
 }) {
   const [items, setItems] = useState<Item[]>([])
   const [modal, setModal] = useState<Modal>(null)
-  const [error, setError] = useState<string | null>(null)
 
   async function cargar() {
     try {
       const r = await api<Record<string, Item[]>>(`/api/${base}`)
       setItems(r[clave] ?? [])
     } catch (e) {
-      setError(mensajeDeError(e))
+      avisarError(e)
     }
   }
   useEffect(() => {
@@ -56,14 +56,14 @@ export function GestionTaxonomia({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  async function accion(fn: () => Promise<unknown>) {
-    setError(null)
+  async function accion(fn: () => Promise<unknown>, exito: string) {
     try {
       await fn()
       setModal(null)
       await cargar()
+      avisarExito(exito)
     } catch (e) {
-      setError(mensajeDeError(e))
+      avisarError(e)
     }
   }
 
@@ -75,7 +75,6 @@ export function GestionTaxonomia({
           <Plus className="size-4" /> Agregar {singular}
         </Button>
       </div>
-      {error && <p className="text-sm text-destructive">{error}</p>}
       <ul className="flex flex-col divide-y rounded-md border">
         {items.length === 0 && <li className="p-2 text-sm text-muted-foreground">Vacío.</li>}
         {items.map((it) => (
@@ -102,10 +101,12 @@ export function GestionTaxonomia({
           inicial={modal.tipo === 'editar' ? modal.it.nombre : ''}
           onClose={() => setModal(null)}
           onGuardar={(nombre) =>
-            void accion(() =>
-              modal.tipo === 'editar'
-                ? api(`/api/${base}/${modal.it.id}`, { method: 'PATCH', body: { nombre } })
-                : api(`/api/${base}`, { body: { nombre } }),
+            void accion(
+              () =>
+                modal.tipo === 'editar'
+                  ? api(`/api/${base}/${modal.it.id}`, { method: 'PATCH', body: { nombre } })
+                  : api(`/api/${base}`, { body: { nombre } }),
+              modal.tipo === 'editar' ? 'Cambios guardados.' : `Se agregó «${nombre}».`,
             )
           }
         />
@@ -129,7 +130,10 @@ export function GestionTaxonomia({
                 type="button"
                 variant="destructive"
                 onClick={() =>
-                  void accion(() => api(`/api/${base}/${modal.it.id}`, { method: 'DELETE' }))
+                  void accion(
+                    () => api(`/api/${base}/${modal.it.id}`, { method: 'DELETE' }),
+                    `Se eliminó «${modal.it.nombre}».`,
+                  )
                 }
               >
                 Eliminar
