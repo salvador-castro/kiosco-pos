@@ -233,7 +233,7 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
   /** Never undoes the sale: on failure, an error toast with preview and retry. */
   const imprimirTicket = (ventaId: string, { reimpresion = false, esperaFactura = false } = {}) => {
     // The fiscal ticket waits a few seconds for ARCA: show it's working so no one re-charges.
-    const aviso = esperaFactura ? toast.loading('Emitiendo factura…') : undefined
+    const aviso = esperaFactura ? toast.loading('Comunicando con ARCA…') : undefined
     void imprimirVenta(ventaId, { reimpresion }).then((r) => {
       if (aviso) toast.dismiss(aviso)
       if (!r.ok)
