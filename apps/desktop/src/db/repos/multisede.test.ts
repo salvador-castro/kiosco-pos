@@ -321,16 +321,19 @@ describe('sedes y cajas', () => {
 })
 
 describe('ajustes por permiso', () => {
-  it('el encargado elige impresora y ancho, pero no caracteres, cajón ni balanza', async () => {
-    const { db, actorEnc } = await dosSedes()
-    await guardarAjustes(db, actorEnc, { impresora: 'EPSON', ancho_ticket: 32 })
+  it('impresora y ancho son del dueño/admin; el encargado ya no los cambia', async () => {
+    const { db, actor, actorEnc } = await dosSedes()
+    // Printer and width now need ajustes.impresora (admin/dueño only).
+    await guardarAjustes(db, actor, { impresora: 'EPSON', ancho_ticket: 32 })
     expect(await leerConfig(db)).toMatchObject({ impresora: 'EPSON', ancho_ticket: 32 })
+    await expect(guardarAjustes(db, actorEnc, { impresora: 'OTRA' })).rejects.toThrow(/permiso/)
+    await expect(guardarAjustes(db, actorEnc, { ancho_ticket: 48 })).rejects.toThrow(/permiso/)
     await expect(guardarAjustes(db, actorEnc, { pagina_codigos: 'sin_acentos' })).rejects.toThrow(
       /permiso/,
     )
     await expect(guardarAjustes(db, actorEnc, { autobloqueo_min: 5 })).rejects.toThrow(/permiso/)
     // Sending unchanged values of keys it can't edit is fine (the screen sends them all).
-    await guardarAjustes(db, actorEnc, { impresora: 'EPSON', autobloqueo_min: 10 })
+    await guardarAjustes(db, actorEnc, { impresora: 'EPSON', ancho_ticket: 32 })
   })
 })
 
