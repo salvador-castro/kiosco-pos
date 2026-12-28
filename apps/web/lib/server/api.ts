@@ -13,8 +13,32 @@ import {
 } from './panel/vincular'
 import { COOKIE_SESION, hashToken } from './tokens'
 
-// Validation errors in Spanish: apiRoute → parseBody → zod issues reach the UI as the toast text.
-z.config(z.locales.es())
+// Validation errors in plain Spanish: apiRoute → parseBody → the first zod issue is the toast
+// text a cashier/manager/owner reads. A schema's own message (e.g. .min(1, '…')) still wins.
+z.config({
+  customError: (iss): string | undefined => {
+    switch (iss.code) {
+      case 'invalid_type':
+        return iss.input === undefined
+          ? 'Falta completar este campo.'
+          : 'El valor no tiene el formato esperado.'
+      case 'too_small':
+        return iss.origin === 'string' && Number(iss.minimum) <= 1
+          ? 'Este campo es obligatorio.'
+          : `El valor es muy chico (mínimo ${iss.minimum}).`
+      case 'too_big':
+        return `El valor es muy grande (máximo ${iss.maximum}).`
+      case 'invalid_format':
+        return 'format' in iss && iss.format === 'email'
+          ? 'El correo electrónico no es válido.'
+          : 'El formato no es válido.'
+      case 'invalid_value':
+        return 'Elegí una de las opciones válidas.'
+      default:
+        return 'Revisá este dato: no es válido.'
+    }
+  },
+})
 
 export {
   ApiError,

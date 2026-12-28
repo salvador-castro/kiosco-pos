@@ -108,7 +108,10 @@ export async function requireAuth(req: Request, deps: AuthDeps): Promise<AuthCon
 
 export function requirePermiso(auth: AuthContext, permiso: Permiso): void {
   if (!can({ rol: auth.rol }, permiso)) {
-    throw new ApiError(403, 'sin_permiso', `Tu rol (${auth.rol}) no permite: ${permiso}`)
+    // User-facing message stays free of internal role/permission slugs; the slug goes in details.
+    throw new ApiError(403, 'sin_permiso', 'Tu usuario no tiene permiso para hacer esto.', {
+      permiso,
+    })
   }
 }
 
