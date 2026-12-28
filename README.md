@@ -110,6 +110,14 @@ crontab -e   # 15 3 * * * $HOME/kiosco-pos/deploy/backup-db.sh >> $HOME/kiosco-b
 
 **Restaurar un backup:** bajarlo de Drive (`rclone copy drive:kiosco-pos/backups/<archivo> .`) y `pg_restore --clean --no-owner -h localhost -U kiosco -d kiosco <archivo>`.
 
+**Alertas por mail:** `pnpm --filter @kiosco/web monitoreo` revisa el estado (facturas rechazadas o que llevan mucho sin autorizar) y manda un mail si hay algo. Configurar en `apps/web/.env.local`: `ALERTA_SMTP_URL` (con Gmail, una [clave de aplicación](https://myaccount.google.com/apppasswords), p. ej. `smtps://usuario%40gmail.com:clave-de-app@smtp.gmail.com:465`) y `ALERTA_EMAIL_DESTINO`. Cron cada 20 min:
+
+```bash
+crontab -e   # */20 * * * * cd $HOME/kiosco-pos/apps/web && $HOME/.local/share/pnpm/pnpm monitoreo >> $HOME/kiosco-monitoreo.log 2>&1
+```
+
+No reenvía la misma alerta en cada corrida: solo cuando cambian los problemas o pasan 6 h (estado en `apps/web/.monitoreo-estado.json`, configurable con `MONITOREO_ESTADO`).
+
 ## Facturación (ARCA): probar en producción
 
 Procedimiento para activar la facturación electrónica. El sistema nuevo reemplaza al viejo: **nunca conviven** (ARCA no da un segundo ticket de acceso WSAA para el mismo certificado mientras el viejo tenga uno vigente, hasta 12 h).

@@ -29,3 +29,7 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 next-env.d.ts
+
+# Estado del chequeo de salud (pnpm monitoreo)
+apps/web/.monitoreo-estado.json
+.monitoreo-estado.json
