@@ -211,9 +211,12 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
       // All in vale: it's credit paid another day, outside ARCA, so the vale is the only paper
       // (it carries the order and the signature). Nothing else prints, now or at collection.
       const soloVale = pagos.every((p) => p.medio === 'vale')
+      // A non-cash payment (débito/transferencia) makes the sale fiscal: the invoice must come
+      // out on its own, without the "¿imprimir?" prompt and whatever the print mode is.
+      const facturable = pagos.some((p) => p.medio !== 'efectivo' && p.medio !== 'vale')
       if (soloVale) {
         setDialogo(null)
-      } else if (cfg.impresion_modo === 'siempre') {
+      } else if (facturable || cfg.impresion_modo === 'siempre') {
         setDialogo(null)
         imprimirTicket(r.id, cajon)
       } else {
