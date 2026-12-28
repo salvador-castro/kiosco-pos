@@ -17,7 +17,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api } from '@/lib/cliente'
-import { avisar, avisarError, avisarExito } from '@/lib/toast'
+import { avisar, avisarError, avisarExito, confirmar } from '@/lib/toast'
 
 type Ambiente = 'homologacion' | 'produccion'
 interface Estado {
@@ -117,14 +117,15 @@ export default function FacturacionPage() {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => {
+                  onClick={async () => {
                     const otro: Ambiente =
                       estado.ambiente === 'produccion' ? 'homologacion' : 'produccion'
                     if (
                       otro === 'produccion' &&
-                      !window.confirm(
+                      !(await confirmar(
                         'En producción cada venta genera una factura real ante ARCA. ¿Pasar a producción?',
-                      )
+                        { confirmar: 'Pasar a producción', tono: 'normal' },
+                      ))
                     )
                       return
                     void accion(
@@ -180,13 +181,14 @@ export default function FacturacionPage() {
                         size="sm"
                         variant={s.facturacionDesde ? 'outline' : 'default'}
                         disabled={!s.facturacionDesde && s.faltan.length > 0}
-                        onClick={() => {
+                        onClick={async () => {
                           const activa = !s.facturacionDesde
                           if (
                             activa &&
-                            !window.confirm(
+                            !(await confirmar(
                               `Desde ahora, cada venta de ${s.nombre} se factura ante ARCA (${AMBIENTE_LABEL[estado.ambiente]}). ¿Activar?`,
-                            )
+                              { confirmar: 'Activar', tono: 'normal' },
+                            ))
                           )
                             return
                           void accion(
@@ -513,9 +515,10 @@ function Certificados({
   }
   async function eliminar(c: Estado['certificados'][number]) {
     if (
-      !window.confirm(
+      !(await confirmar(
         `¿Eliminar el certificado de ${formatCuit(c.cuit)} (${AMBIENTE_LABEL[c.ambiente]})? Una sede que facture con ese CUIT dejará de poder hacerlo hasta cargar otro.`,
-      )
+        { confirmar: 'Eliminar' },
+      ))
     )
       return
     try {

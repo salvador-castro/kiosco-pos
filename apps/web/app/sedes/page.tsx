@@ -12,7 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api, esSinSesion } from '@/lib/cliente'
-import { avisar, avisarError, avisarExito } from '@/lib/toast'
+import { avisar, avisarError, avisarExito, confirmar } from '@/lib/toast'
 
 interface Sede {
   id: string
@@ -117,9 +117,10 @@ export default function SedesPage() {
 
   async function eliminarCaja(s: Sede, c: Sede['cajas'][number]) {
     if (
-      !window.confirm(
+      !(await confirmar(
         `¿Eliminar la caja #${c.numero} “${c.nombre}” de ${s.nombre}? Sus ventas y turnos quedan guardados.`,
-      )
+        { confirmar: 'Eliminar' },
+      ))
     ) {
       return
     }
@@ -135,9 +136,10 @@ export default function SedesPage() {
 
   async function desvincularPc(s: Sede, c: Sede['cajas'][number]) {
     if (
-      !window.confirm(
+      !(await confirmar(
         `¿Desvincular la PC${c.nombreEquipo ? ` “${c.nombreEquipo}”` : ''} de la caja #${c.numero} “${c.nombre}”? Esa PC va a dejar de funcionar hasta volver a vincularla; la caja queda libre para vincular otra.`,
-      )
+        { confirmar: 'Desvincular' },
+      ))
     ) {
       return
     }

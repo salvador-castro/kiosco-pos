@@ -19,7 +19,7 @@ import { Combobox } from '@/components/ui/combobox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api } from '@/lib/cliente'
-import { avisarError, avisarExito } from '@/lib/toast'
+import { avisarError, avisarExito, confirmar } from '@/lib/toast'
 
 interface Sede {
   id: string
@@ -96,9 +96,10 @@ export default function ComprasPage() {
 
   async function anular(c: Compra) {
     if (
-      !window.confirm(
-        `¿Anular la compra ${c.numeroComprobante ?? `del ${c.fecha.split('-').reverse().join('/')}`}?\n\nSe cancelan los envíos pendientes y se descuenta de cada sede el stock que ya se había recibido. No se puede deshacer.`,
-      )
+      !(await confirmar(
+        `¿Anular la compra ${c.numeroComprobante ?? `del ${c.fecha.split('-').reverse().join('/')}`}? Se cancelan los envíos pendientes y se descuenta de cada sede el stock que ya se había recibido. No se puede deshacer.`,
+        { confirmar: 'Anular' },
+      ))
     ) {
       return
     }
@@ -198,7 +199,7 @@ export default function ComprasPage() {
 
 function EnvioCard({ envio: e, alCambiar }: { envio: Envio; alCambiar: () => Promise<void> }) {
   async function anular() {
-    if (!window.confirm(`¿Anular el envío ${e.numero}?`)) return
+    if (!(await confirmar(`¿Anular el envío ${e.numero}?`, { confirmar: 'Anular' }))) return
     try {
       await api(`/api/envios/${e.id}/anular`, { body: {} })
       await alCambiar()

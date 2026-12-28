@@ -20,7 +20,7 @@ import { Combobox } from '@/components/ui/combobox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api, mensajeDeError } from '@/lib/cliente'
-import { avisarError, avisarExito } from '@/lib/toast'
+import { avisarError, avisarExito, confirmar } from '@/lib/toast'
 import { useMe } from '@/components/panel/encabezado'
 
 type Unidad = 'unidad' | 'kg'
@@ -187,9 +187,10 @@ export function EditarProducto({
   async function eliminar() {
     if (!d) return
     if (
-      !window.confirm(
+      !(await confirmar(
         `¿Eliminar "${d.producto.nombre}"? Dejará de estar en el panel y en las cajas.`,
-      )
+        { confirmar: 'Eliminar' },
+      ))
     )
       return
     setEliminando(true)

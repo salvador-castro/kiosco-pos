@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api } from '@/lib/cliente'
-import { avisarError, avisarExito } from '@/lib/toast'
+import { avisarError, avisarExito, confirmar } from '@/lib/toast'
 
 interface Resultado {
   productos: number
@@ -294,8 +294,13 @@ export function ActualizarPrecios({ alTerminar }: { alTerminar: () => void }) {
           </Button>
           <Button
             disabled={ocupado || !vista || vista.cambios === 0}
-            onClick={() => {
-              if (vista && window.confirm(`Se actualizan ${vista.cambios} precios. ¿Confirmás?`)) {
+            onClick={async () => {
+              if (
+                vista &&
+                (await confirmar(`Se actualizan ${vista.cambios} precios. ¿Confirmás?`, {
+                  tono: 'normal',
+                }))
+              ) {
                 void enviar(true)
               }
             }}
