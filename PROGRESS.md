@@ -11,6 +11,16 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 | 3 — ARCA                | 🚧 Hecho (0.8.x): servidor + caja; sin probar contra ARCA    | —          |
 | 4 — Extras              | Pendiente                                                    | —          |
 
+## ▶ Dónde quedamos (27/12/2026, macOS)
+
+**Permisos y mejoras del panel (27/12, web; falta desplegar):**
+
+- **Roles:** el **encargado** ya no elige impresora (`ajustes.impresora`) ni ve reportes (`reportes.ver`) — pasaron a admin/dueño. Conserva anular, precios/stock de su sede, recibir envíos, cierre forzado y su propio cierre. Matriz en `packages/shared/src/roles.ts` y `PROJECT_SPEC.md §4`. Ver [[acceso-panel-credenciales]].
+- **7 · Export para el contador:** Reportes → "Facturas para el contador (CSV)": comprobantes autorizados del rango (fecha, comprobante, PV, número, CAE, vto, neto, IVA, total).
+- **4 · Códigos de recuperación 2FA:** al enrolar el 2FA se generan 10 códigos de un solo uso (se muestran una vez); en el login se puede usar uno en lugar del TOTP; en "Mi cuenta" se ven cuántos quedan y se regeneran. Tabla `codigos_recuperacion` (**migración 0025**). Solo SHA-256.
+- **3 · Alertas por mail:** `pnpm --filter @kiosco/web monitoreo` (cron cada 15–30 min) avisa por mail facturas rechazadas o atascadas. Config por env (`ALERTA_SMTP_URL`, `ALERTA_EMAIL_DESTINO` → el mail del dueño) en `apps/web/.env.local`; clave de aplicación de Gmail. README actualizado.
+- **Pendiente de desplegar:** `./deploy/deploy.sh` (aplica **0025** y publica). Para las alertas: cargar las vars de mail y el cron en el VPS. Decisiones del usuario: restore drill (martes), prueba ARCA real (28/12), "vender sin stock" ya existe (Ajustes), no se vende por peso, Medrano = etapa 2.
+
 ## ▶ Dónde quedamos (26/12/2026, macOS)
 
 **App renombrada a "Albert" (26/12):** `APP_NAME`, panel, login, 2FA, y el desktop (`productName`/`publisher`/ventana/instalador, v0.8.6). El `identifier` sigue `ar.kiosco.pos` (no se pierde base ni token; reinstalación manual una vez por PC). Logo Albert Einstein ya estaba. Release "Albert v0.8.6" publicado.
