@@ -26,7 +26,7 @@ import { servidor } from '@/lib/servidor'
 import { subir } from '@/sync/motor'
 import { armarComanda } from './comanda'
 import { armarFactura, type ComprobanteTicket } from './factura'
-import { aEscPos, armarTicket, aTexto, texto, type Linea } from './ticket'
+import { aEscPos, armarTicket, aTexto, type Linea } from './ticket'
 import { armarComprobanteCobroVale, armarVale, type CobroValeImpresion } from './vale'
 import {
   armarComprobanteMovimiento,
@@ -109,31 +109,34 @@ export type ResultadoImpresionVenta = ResultadoImpresion & {
 }
 
 /**
- * Prints a sale: its invoice when the sede invoices (asks the server for it, waiting a
- * few seconds), otherwise the plain ticket. Without the invoice in time, the plain ticket
- * goes out and the invoice is queued to print when it's authorized.
+ * Prints a sale. When the sede invoices the sale, the ONLY paper is the fiscal ticket: it
+ * asks the server for it, waiting a few seconds, and if it isn't authorized in time nothing
+ * prints now — the invoice is queued and comes out on its own once ARCA authorizes it (no
+ * plain-ticket placeholder). A cash-only sale (never invoiced) prints a comanda instead.
  */
 export async function imprimirVenta(
   ventaId: string,
   { reimpresion = false } = {},
 ): Promise<ResultadoImpresionVenta> {
   let factura: ComprobanteTicket | null = null
-  let facturaPendiente = false
+  let facturable = false
   try {
     if (await seFactura(db, ventaId)) {
+      facturable = true
       factura = await comprobanteTicket((await comprobantesDeVenta(db, ventaId)).factura)
       if (!factura) {
         await conLimite(pedirComprobantes(ventaId), ESPERA_FACTURA_MS).catch(() => undefined)
         factura = await comprobanteTicket((await comprobantesDeVenta(db, ventaId)).factura)
       }
-      if (!factura) {
-        facturaPendiente = true
-        if (!reimpresion) await encolarImpresion(db, ventaId, 'factura')
-      }
+      if (!factura && !reimpresion) await encolarImpresion(db, ventaId, 'factura')
     }
   } catch {
-    // Unknown fiscal state: never block the sale's paper.
+    // Unknown fiscal state: fall through and print the non-fiscal paper (comanda/ticket).
   }
+
+  // Invoiced sale without its invoice yet: print nothing now; only the fiscal ticket may
+  // come out, and it does when ARCA authorizes it (FacturasPendientes).
+  if (facturable && !factura) return { ok: true, facturaPendiente: true }
 
   let lineas: Linea[] | null = null
   let ancho = 48
@@ -151,15 +154,11 @@ export async function imprimirVenta(
       : soloEfectivo
         ? armarComanda(venta, opc)
         : armarTicket(venta, opc)
-    if (facturaPendiente) {
-      lineas.push({ tipo: 'blanco' }, texto('La factura se entrega aparte', 'centro'))
-    }
     if (!cfg.impresora) {
       return {
         ok: false,
         error: 'No hay una impresora configurada (Ajustes → Impresora)',
         vista: { texto: aTexto(lineas, ancho), ancho },
-        facturaPendiente,
       }
     }
     const bytes = aEscPos(lineas, { ancho, pagina: cfg.pagina_codigos })
@@ -171,13 +170,12 @@ export async function imprimirVenta(
         : `${soloEfectivo ? 'Comanda' : 'Ticket'} ${venta.venta.numero}`,
     )
     if (factura) await marcarImpresa(db, ventaId, 'factura')
-    return { ok: true, facturaPendiente }
+    return { ok: true }
   } catch (e) {
     return {
       ok: false,
       error: mensajeError(e),
       vista: lineas ? { texto: aTexto(lineas, ancho), ancho } : null,
-      facturaPendiente,
     }
   }
 }

@@ -235,9 +235,7 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
     void imprimirVenta(ventaId, { reimpresion }).then((r) => {
       if (!r.ok) avisarErrorImpresion(r, () => imprimirTicket(ventaId, reimpresion))
       if (r.facturaPendiente && !reimpresion) {
-        toast.info(
-          'La factura todavía no está autorizada: salió el ticket y la factura se imprime cuando ARCA responda',
-        )
+        toast.info('La factura todavía no está autorizada: se imprime sola cuando ARCA responda')
       }
       void queryClient.invalidateQueries({ queryKey: ['impresiones-fiscales'] })
     })
