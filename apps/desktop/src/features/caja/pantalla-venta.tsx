@@ -215,7 +215,7 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
         setDialogo(null)
       } else if (facturable || cfg.impresion_modo === 'siempre') {
         setDialogo(null)
-        imprimirTicket(r.id)
+        imprimirTicket(r.id, { esperaFactura: facturable })
       } else {
         setDialogo({ tipo: 'imprimir', ventaId: r.id })
       }
@@ -231,9 +231,13 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
   }
 
   /** Never undoes the sale: on failure, an error toast with preview and retry. */
-  const imprimirTicket = (ventaId: string, reimpresion = false) => {
+  const imprimirTicket = (ventaId: string, { reimpresion = false, esperaFactura = false } = {}) => {
+    // The fiscal ticket waits a few seconds for ARCA: show it's working so no one re-charges.
+    const aviso = esperaFactura ? toast.loading('Emitiendo factura…') : undefined
     void imprimirVenta(ventaId, { reimpresion }).then((r) => {
-      if (!r.ok) avisarErrorImpresion(r, () => imprimirTicket(ventaId, reimpresion))
+      if (aviso) toast.dismiss(aviso)
+      if (!r.ok)
+        avisarErrorImpresion(r, () => imprimirTicket(ventaId, { reimpresion, esperaFactura }))
       if (r.facturaPendiente && !reimpresion) {
         toast.info('La factura todavía no está autorizada: se imprime sola cuando ARCA responda')
       }
@@ -253,7 +257,7 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
       const v = await ultimaVenta(db, actor.cajaId)
       if (!v) return toast.info('Todavía no hay ventas para reimprimir')
       await registrarReimpresion(db, actor, v)
-      imprimirTicket(v.id, true)
+      imprimirTicket(v.id, { reimpresion: true })
       toast.info(`Reimprimiendo la venta #${v.numero}`)
     } catch (e) {
       toast.error(mensajeError(e))
