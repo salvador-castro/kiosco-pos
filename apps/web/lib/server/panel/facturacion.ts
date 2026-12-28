@@ -86,6 +86,7 @@ export async function estadoFacturacion(db: DbLike, comercioId: string) {
       cuit: s.cuit ?? c.cuit,
       razonSocial: s.razonSocial ?? c.razonSocial,
       condicionIva: s.condicionIva ?? c.condicionIva,
+      ingresosBrutos: s.ingresosBrutos ?? c.ingresosBrutos,
       inicioActividades: s.inicioActividades ?? c.inicioActividades,
       puntoVenta: s.puntoVenta,
       facturacionDesde: s.facturacionDesde?.toISOString() ?? null,

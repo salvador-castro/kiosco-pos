@@ -9,6 +9,7 @@ import { CONDICIONES_IVA, type CondicionIva } from './dominio'
 export const CONDICION_IVA_LABEL: Record<CondicionIva, string> = {
   monotributo: 'Monotributo',
   responsable_inscripto: 'Responsable inscripto',
+  exento: 'IVA Exento',
 }
 
 const vacioANull = (v: string) => v || null
@@ -33,6 +34,7 @@ const datosFiscales = {
     .enum([...CONDICIONES_IVA, ''])
     .default('')
     .transform((v) => (v || null) as CondicionIva | null),
+  ingresosBrutos: z.string().trim().max(20).default('').transform(vacioANull),
   inicioActividades: z
     .string()
     .trim()
@@ -105,6 +107,7 @@ export interface DatosFiscales {
   razonSocial: string | null
   cuit: string | null
   condicionIva: CondicionIva | null
+  ingresosBrutos: string | null
   domicilio: string | null
   inicioActividades: string | null
 }

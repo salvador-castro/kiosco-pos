@@ -83,6 +83,7 @@ export async function emisorDeLaSede(
     razonSocial: c?.razonSocial ?? null,
     cuit: c?.cuit ?? null,
     condicionIva: c?.condicionIva ?? null,
+    ingresosBrutos: c?.ingresosBrutos ?? null,
     domicilio: c?.domicilio ?? null,
     inicioActividades: c?.inicioActividades ?? null,
   }
@@ -90,6 +91,7 @@ export async function emisorDeLaSede(
     razonSocial: s?.razonSocial ?? null,
     cuit: s?.cuit ?? null,
     condicionIva: s?.condicionIva ?? null,
+    ingresosBrutos: s?.ingresosBrutos ?? null,
     domicilio: s?.domicilio ?? null,
     inicioActividades: s?.inicioActividades ?? null,
   }

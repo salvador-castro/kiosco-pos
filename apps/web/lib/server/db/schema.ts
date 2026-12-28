@@ -155,6 +155,7 @@ export const comercios = pgTable(
     /** Fiscal data is optional until the admin configures ARCA (varies per client). */
     cuit: text('cuit'),
     condicionIva: condicionIva('condicion_iva'),
+    ingresosBrutos: text('ingresos_brutos'),
     domicilio: text('domicilio'),
     inicioActividades: date('inicio_actividades', { mode: 'string' }),
     puntoVenta: integer('punto_venta'),
@@ -188,6 +189,7 @@ export const sedes = pgTable(
     razonSocial: text('razon_social'),
     cuit: text('cuit'),
     condicionIva: condicionIva('condicion_iva'),
+    ingresosBrutos: text('ingresos_brutos'),
     inicioActividades: date('inicio_actividades', { mode: 'string' }),
     /** ARCA web-services (RECE) point of sale of this sede. */
     puntoVenta: integer('punto_venta'),

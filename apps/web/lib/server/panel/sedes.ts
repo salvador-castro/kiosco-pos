@@ -23,6 +23,7 @@ export interface SedeConCajas {
   razonSocial: string | null
   cuit: string | null
   condicionIva: string | null
+  ingresosBrutos: string | null
   inicioActividades: string | null
   puntoVenta: number | null
   cajas: {
@@ -64,6 +65,7 @@ export async function listarSedes(db: DbLike, comercioId: string): Promise<SedeC
       razonSocial: sedes.razonSocial,
       cuit: sedes.cuit,
       condicionIva: sedes.condicionIva,
+      ingresosBrutos: sedes.ingresosBrutos,
       inicioActividades: sedes.inicioActividades,
       puntoVenta: sedes.puntoVenta,
     })
@@ -209,6 +211,7 @@ export interface DatosFiscalesSede {
   razonSocial: string | null
   cuit: string | null
   condicionIva: CondicionIva | null
+  ingresosBrutos: string | null
   inicioActividades: string | null
   puntoVenta: number | null
 }

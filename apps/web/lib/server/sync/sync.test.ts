@@ -166,6 +166,7 @@ describe('push: catálogo', () => {
         razon_social: 'x',
         cuit: null,
         condicion_iva: null,
+        ingresos_brutos: null,
         domicilio: null,
         inicio_actividades: null,
         punto_venta: null,

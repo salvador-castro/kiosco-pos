@@ -8,6 +8,7 @@ const VENTA: VentaTicket = {
     razonSocial: 'Bufet Estudiantil SRL',
     cuit: '30712345671',
     condicionIva: 'responsable_inscripto',
+    ingresosBrutos: '901-123456-7',
     domicilio: 'Av. Siempreviva 742, CABA',
     inicioActividades: '2016-03-01',
   },
@@ -63,6 +64,7 @@ describe('factura', () => {
     expect(t).toContain('Cód. 006')
     expect(t).toMatch(/Nº 00006-00001234 +05\/01\/2027/)
     expect(t).toContain('A consumidor final')
+    expect(t).toContain('Ing. Brutos 901-123456-7')
     expect(t).toContain('IVA contenido: $31,50')
     expect(t).toContain('Otros impuestos nacionales indirectos: $0,00')
     expect(t).toContain('CAE 76012345678901')
@@ -70,6 +72,17 @@ describe('factura', () => {
     expect(t).toContain('[ Código QR de ARCA ]')
     expect(t).toContain('Su vuelto')
     expect(t).not.toMatch(/NO VÁLIDO|PRUEBA/)
+  })
+
+  it('emisor IVA Exento: muestra la condición y sigue siendo Factura B', () => {
+    const exento = aTexto(
+      armarFactura({ ...VENTA, emisor: { ...VENTA.emisor, condicionIva: 'exento' } }, FACTURA, {
+        ancho: 48,
+      }),
+      48,
+    )
+    expect(exento).toContain('IVA Exento')
+    expect(exento).toContain('F A C T U R A   B')
   })
 
   it('homologación y reimpresión se marcan; la C no lleva IVA contenido', () => {

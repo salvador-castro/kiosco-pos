@@ -218,6 +218,7 @@ describe('sedes y cajas', () => {
       razonSocial: null,
       cuit: null,
       condicionIva: null,
+      ingresosBrutos: null,
       inicioActividades: null,
       puntoVenta: null,
     }
@@ -248,6 +249,7 @@ describe('sedes y cajas', () => {
       razonSocial: null,
       cuit: null,
       condicionIva: null,
+      ingresosBrutos: null,
       inicioActividades: null,
       puntoVenta: null,
     })
@@ -277,6 +279,7 @@ describe('sedes y cajas', () => {
       razonSocial: null,
       cuit: null,
       condicionIva: null,
+      ingresosBrutos: null,
       inicioActividades: null,
       puntoVenta: null,
     })
@@ -306,6 +309,7 @@ describe('sedes y cajas', () => {
       razonSocial: null,
       cuit: null,
       condicionIva: null,
+      ingresosBrutos: null,
       inicioActividades: null,
       puntoVenta: null,
     })
@@ -313,6 +317,7 @@ describe('sedes y cajas', () => {
       razonSocial: 'Kiosco SRL',
       cuit: '30710000001',
       condicionIva: 'responsable_inscripto',
+      ingresosBrutos: '30710000001',
       inicioActividades: '2020-01-01',
       puntoVenta: 3,
     })
@@ -321,6 +326,7 @@ describe('sedes y cajas', () => {
       razonSocial: 'Kiosco SRL',
       cuit: '30710000001',
       condicionIva: 'responsable_inscripto',
+      ingresosBrutos: '30710000001',
       inicioActividades: '2020-01-01',
       puntoVenta: 3,
     })

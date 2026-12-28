@@ -62,6 +62,7 @@ const fiscal = {
   razon_social: textoN(200),
   cuit: textoN(11),
   condicion_iva: enumN(CONDICIONES_IVA),
+  ingresos_brutos: textoN(20),
   inicio_actividades: dia,
   punto_venta: enteroN,
 }

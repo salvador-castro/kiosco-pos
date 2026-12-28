@@ -40,7 +40,13 @@ export function cabecera(c: CabeceraImpresion, titulo: string, ancho: number): L
       texto(l, 'centro', { grande: true }),
     ),
     ...lineasEmisor(
-      { ...c.emisor, condicionIva: null, domicilio: null, inicioActividades: null },
+      {
+        ...c.emisor,
+        condicionIva: null,
+        ingresosBrutos: null,
+        domicilio: null,
+        inicioActividades: null,
+      },
       tituloEmisor(c.emisor, c.comercio),
       ancho,
     ).map((l) => texto(l, 'centro')),

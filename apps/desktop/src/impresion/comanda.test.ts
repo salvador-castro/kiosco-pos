@@ -8,6 +8,7 @@ const VENTA: VentaTicket = {
     razonSocial: 'Buffet Albert Einstein',
     cuit: '33714415749',
     condicionIva: 'responsable_inscripto',
+    ingresosBrutos: null,
     domicilio: 'Campus',
     inicioActividades: '2020-03-01',
   },

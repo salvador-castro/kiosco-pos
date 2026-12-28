@@ -29,6 +29,7 @@ interface Estado {
     cuit: string | null
     razonSocial: string | null
     condicionIva: string | null
+    ingresosBrutos: string | null
     inicioActividades: string | null
     puntoVenta: number | null
     facturacionDesde: string | null
@@ -328,6 +329,7 @@ function FiscalSede({
   const [razonSocial, setRazonSocial] = useState(sede.razonSocial ?? '')
   const [cuit, setCuit] = useState(sede.cuit ?? cuitsDisponibles[0] ?? '')
   const [condicionIva, setCondicionIva] = useState(sede.condicionIva ?? '')
+  const [ingresosBrutos, setIngresosBrutos] = useState(sede.ingresosBrutos ?? '')
   const [puntoVenta, setPuntoVenta] = useState(sede.puntoVenta ? String(sede.puntoVenta) : '')
   const [inicioActividades, setInicio] = useState(sede.inicioActividades ?? '')
   const [enviando, setEnviando] = useState(false)
@@ -386,6 +388,7 @@ function FiscalSede({
           razonSocial,
           cuit,
           condicionIva,
+          ingresosBrutos,
           inicioActividades: inicioActividades || null,
           puntoVenta,
         },
@@ -462,6 +465,14 @@ function FiscalSede({
             </option>
           ))}
         </select>
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label className="text-xs">Ingresos Brutos</Label>
+        <Input
+          value={ingresosBrutos}
+          onChange={(e) => setIngresosBrutos(e.target.value)}
+          placeholder="Nº de IIBB (o CUIT si es local)"
+        />
       </div>
       <div className="flex flex-col gap-1">
         <Label className="text-xs">Punto de venta</Label>

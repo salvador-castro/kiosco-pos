@@ -1,6 +1,6 @@
 /** Domain enums shared by SQLite, Postgres and the UI. Keep in sync with the server Postgres enums (apps/web schema). */
 
-export const CONDICIONES_IVA = ['monotributo', 'responsable_inscripto'] as const
+export const CONDICIONES_IVA = ['monotributo', 'responsable_inscripto', 'exento'] as const
 export type CondicionIva = (typeof CONDICIONES_IVA)[number]
 
 /**

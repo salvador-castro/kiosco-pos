@@ -146,6 +146,7 @@ describe('datosSetupSchema', () => {
       razonSocial: null,
       cuit: null,
       condicionIva: null,
+      ingresosBrutos: null,
       inicioActividades: null,
       puntoVenta: null,
     })

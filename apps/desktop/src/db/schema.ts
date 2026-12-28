@@ -66,6 +66,7 @@ export const comercio = sqliteTable(
     /** Fiscal data is optional until the admin configures ARCA (varies per client). */
     cuit: text('cuit'),
     condicionIva: text('condicion_iva', { enum: CONDICIONES_IVA }),
+    ingresosBrutos: text('ingresos_brutos'),
     domicilio: text('domicilio'),
     inicioActividades: text('inicio_actividades'),
     puntoVenta: integer('punto_venta'),
@@ -93,6 +94,7 @@ export const sedes = sqliteTable(
     razonSocial: text('razon_social'),
     cuit: text('cuit'),
     condicionIva: text('condicion_iva', { enum: CONDICIONES_IVA }),
+    ingresosBrutos: text('ingresos_brutos'),
     inicioActividades: text('inicio_actividades'),
     /** ARCA point of sale (RECE / web services) of this sede. */
     puntoVenta: integer('punto_venta'),

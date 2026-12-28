@@ -22,6 +22,7 @@ interface Sede {
   razonSocial: string | null
   cuit: string | null
   condicionIva: string | null
+  ingresosBrutos: string | null
   inicioActividades: string | null
   puntoVenta: number | null
   cajas: {
@@ -580,6 +581,7 @@ function EditarDatosFiscales({
   const [razonSocial, setRazonSocial] = useState(sede.razonSocial ?? '')
   const [cuit, setCuit] = useState(sede.cuit ?? '')
   const [condicionIva, setCondicionIva] = useState(sede.condicionIva ?? '')
+  const [ingresosBrutos, setIngresosBrutos] = useState(sede.ingresosBrutos ?? '')
   const [puntoVenta, setPuntoVenta] = useState(sede.puntoVenta ? String(sede.puntoVenta) : '')
   const [inicioActividades, setInicio] = useState(sede.inicioActividades ?? '')
   // CUIT options from the loaded ARCA certificates (admin only); each has its own environment.
@@ -655,6 +657,7 @@ function EditarDatosFiscales({
             razonSocial,
             cuit,
             condicionIva,
+            ingresosBrutos,
             inicioActividades: inicioActividades || null,
             puntoVenta,
           },
@@ -734,6 +737,17 @@ function EditarDatosFiscales({
             </option>
           ))}
         </select>
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`fi-ib-${sede.id}`} className="text-xs">
+          Ingresos Brutos
+        </Label>
+        <Input
+          id={`fi-ib-${sede.id}`}
+          value={ingresosBrutos}
+          onChange={(e) => setIngresosBrutos(e.target.value)}
+          placeholder="Nº de IIBB (o CUIT si es local)"
+        />
       </div>
       <div className="flex flex-col gap-1">
         <Label htmlFor={`fi-pv-${sede.id}`} className="text-xs">

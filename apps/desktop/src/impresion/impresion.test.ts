@@ -18,6 +18,7 @@ const VENTA: VentaTicket = {
     razonSocial: 'Ñandú SRL',
     cuit: '20111111112',
     condicionIva: 'monotributo',
+    ingresosBrutos: null,
     domicilio: 'Av. Siempreviva 742, CABA',
     inicioActividades: '2024-03-01',
   },

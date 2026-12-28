@@ -146,6 +146,7 @@ export function lineasEmisor(
     const iva = e.condicionIva ? ` · ${CONDICION_IVA_LABEL[e.condicionIva]}` : ''
     out.push(...envolver(`CUIT ${formatCuit(e.cuit)}${iva}`, ancho))
   }
+  if (e.ingresosBrutos) out.push(...envolver(`Ing. Brutos ${e.ingresosBrutos}`, ancho))
   if (e.domicilio && e.domicilio !== domicilioSede) out.push(...envolver(e.domicilio, ancho))
   if (e.inicioActividades) out.push(`Inicio de actividades ${fechaCorta(e.inicioActividades)}`)
   return out

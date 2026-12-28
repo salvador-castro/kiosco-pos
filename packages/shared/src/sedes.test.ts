@@ -10,6 +10,7 @@ describe('sedes y cajas', () => {
       razonSocial: null,
       cuit: null,
       condicionIva: null,
+      ingresosBrutos: null,
       inicioActividades: null,
       puntoVenta: null,
     })
@@ -56,6 +57,7 @@ describe('sedes y cajas', () => {
       razonSocial: 'Comercio SA',
       cuit: '30111111118',
       condicionIva: 'responsable_inscripto' as const,
+      ingresosBrutos: null,
       domicilio: 'Central 1',
       inicioActividades: null,
     }
