@@ -11,8 +11,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { api, esSinSesion, mensajeDeError } from '@/lib/cliente'
-import { avisarError, avisarExito } from '@/lib/toast'
+import { api, esSinSesion } from '@/lib/cliente'
+import { avisar, avisarError, avisarExito } from '@/lib/toast'
 
 interface Sede {
   id: string
@@ -80,7 +80,7 @@ export default function SedesPage() {
   const router = useRouter()
   const [me, setMe] = useState<Me | null>(null)
   const [sedes, setSedes] = useState<Sede[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState(false)
   const [editandoSede, setEditandoSede] = useState<string | null>(null)
   const [editandoFiscal, setEditandoFiscal] = useState<string | null>(null)
   const [editandoCaja, setEditandoCaja] = useState<string | null>(null)
@@ -92,7 +92,10 @@ export default function SedesPage() {
       setSedes(s.sedes)
     } catch (e) {
       if (esSinSesion(e)) router.replace('/login')
-      else setError(mensajeDeError(e))
+      else {
+        setError(true)
+        avisarError(e)
+      }
     }
   }, [router])
 
@@ -101,7 +104,12 @@ export default function SedesPage() {
     void cargar()
   }, [cargar])
 
-  if (error) return <p className="p-6 text-destructive">{error}</p>
+  if (error)
+    return (
+      <p className="p-6 text-muted-foreground">
+        No se pudo cargar la página. Actualizá e intentá de nuevo.
+      </p>
+    )
   if (!me || !sedes) return <p className="p-6 text-muted-foreground">Cargando…</p>
 
   const gestiona = me.permisos.includes('sedes.gestionar')
@@ -577,7 +585,6 @@ function EditarDatosFiscales({
     [],
   )
   const [trayendo, setTrayendo] = useState(false)
-  const [avisoArca, setAvisoArca] = useState<string | null>(null)
   const cuits = [...new Set(certs.map((c) => c.cuit))]
   // Authenticate in the chosen certificate's own environment, not the comercio's current one.
   const ambiente = certs.find((c) => c.cuit === cuit)?.ambiente
@@ -597,10 +604,9 @@ function EditarDatosFiscales({
 
   async function traerDeArca() {
     if (!cuit || !ambiente) {
-      setAvisoArca('Elegí primero el CUIT de un certificado cargado.')
+      avisarError('Elegí primero el CUIT de un certificado cargado.')
       return
     }
-    setAvisoArca(null)
     setTrayendo(true)
     try {
       const d = await api<DatosFiscalesArca>(
@@ -627,9 +633,10 @@ function EditarDatosFiscales({
         partes.push(
           'No se pudo consultar el padrón; completá razón social, condición e inicio a mano.',
         )
-      setAvisoArca(partes.length ? partes.join(' ') : 'Datos traídos de ARCA. Revisá y guardá.')
+      if (partes.length) avisar(partes.join(' '), { persistente: true })
+      else avisarExito('Datos traídos de ARCA. Revisá y guardá.')
     } catch (err) {
-      setAvisoArca(mensajeDeError(err))
+      avisarError(err)
     } finally {
       setTrayendo(false)
     }
@@ -670,7 +677,6 @@ function EditarDatosFiscales({
           </Button>
         )}
       </div>
-      {avisoArca && <p className="text-xs text-muted-foreground sm:col-span-2">{avisoArca}</p>}
       <div className="flex flex-col gap-1">
         <Label htmlFor={`fi-rs-${sede.id}`} className="text-xs">
           Razón social

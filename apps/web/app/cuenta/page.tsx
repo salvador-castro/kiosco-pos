@@ -45,7 +45,12 @@ export default function CuentaPage() {
     }
   }
 
-  if (error) return <p className="p-6 text-destructive">{error}</p>
+  if (error)
+    return (
+      <p className="p-6 text-muted-foreground">
+        No se pudo cargar la página. Actualizá e intentá de nuevo.
+      </p>
+    )
   if (!me) return <p className="p-6 text-muted-foreground">Cargando…</p>
 
   return (

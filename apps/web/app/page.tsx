@@ -9,7 +9,8 @@ import { type Me } from '@/components/panel/encabezado'
 import { VentasPorDia, VentasPorMedio, VentasPorSede } from '@/components/panel/graficos'
 import { Kpi } from '@/components/panel/kpi'
 import { Shell } from '@/components/panel/shell'
-import { api, esSinSesion, mensajeDeError } from '@/lib/cliente'
+import { api, esSinSesion } from '@/lib/cliente'
+import { avisarError } from '@/lib/toast'
 
 interface Reporte {
   resumen: { ventas: number; total: number; ticketPromedio: number }
@@ -64,7 +65,7 @@ export default function InicioPage() {
   const [faltantes, setFaltantes] = useState<number | null>(null)
   const [recepcionesDif, setRecepcionesDif] = useState<RecepcionDif[]>([])
   const [sinReportes, setSinReportes] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState(false)
 
   useEffect(() => {
     const hasta = new Date()
@@ -75,7 +76,10 @@ export default function InicioPage() {
         setMe(await api<Me>('/api/me'))
       } catch (e) {
         if (esSinSesion(e)) router.replace('/login')
-        else setError(mensajeDeError(e))
+        else {
+          setError(true)
+          avisarError(e)
+        }
         return
       }
       try {
@@ -111,7 +115,12 @@ export default function InicioPage() {
     })()
   }, [router])
 
-  if (error) return <p className="p-6 text-destructive">{error}</p>
+  if (error)
+    return (
+      <p className="p-6 text-muted-foreground">
+        No se pudo cargar la página. Actualizá e intentá de nuevo.
+      </p>
+    )
   if (!me) return <p className="p-6 text-muted-foreground">Cargando…</p>
 
   const r = reporte

@@ -14,7 +14,7 @@ export function avisarError(e: unknown) {
   toast.error(typeof e === 'string' ? e : mensajeDeError(e))
 }
 
-/** Neutral info toast. */
-export function avisar(mensaje: string) {
-  toast.info(mensaje)
+/** Neutral info toast. With `persistente`, it stays until dismissed (for guidance to read). */
+export function avisar(mensaje: string, opciones?: { persistente?: boolean }) {
+  toast.info(mensaje, opciones?.persistente ? { autoClose: false } : undefined)
 }

@@ -180,7 +180,12 @@ export default function ReportesPage() {
     // Only on load; later changes apply with "Ver".
   }, [me, cargar])
 
-  if (error) return <p className="p-6 text-destructive">{error}</p>
+  if (error)
+    return (
+      <p className="p-6 text-muted-foreground">
+        No se pudo cargar la página. Actualizá e intentá de nuevo.
+      </p>
+    )
   if (!me) return <p className="p-6 text-muted-foreground">Cargando…</p>
 
   /** Resets filters to the default range (this month) and reloads. */

@@ -105,7 +105,12 @@ export default function ProductosPage() {
     return () => clearTimeout(t)
   }, [busqueda, pendientes, pagina, cargar])
 
-  if (error) return <p className="p-6 text-destructive">{error}</p>
+  if (error)
+    return (
+      <p className="p-6 text-muted-foreground">
+        No se pudo cargar la página. Actualizá e intentá de nuevo.
+      </p>
+    )
   if (!me) return <p className="p-6 text-muted-foreground">Cargando…</p>
   const importa = me.permisos.includes('productos.precio_general')
   const masiva = me.permisos.includes('precios.actualizacion_masiva')

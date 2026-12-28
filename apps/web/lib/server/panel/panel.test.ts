@@ -8,6 +8,7 @@ import { hashPassword } from '../credenciales'
 import {
   comercios,
   credenciales,
+  dispositivosCaja,
   eventosPanel,
   perfiles,
   perfilSedes,
@@ -265,6 +266,35 @@ describe('sedes y cajas', () => {
     await expect(editarCaja(db, a, cajaId, { nombre: 'X', numero: 3 })).rejects.toMatchObject({
       status: 404,
     })
+  })
+
+  it('no elimina una caja con una PC vinculada: pide desvincularla antes', async () => {
+    const a = { comercioId, perfilId: (await db.select().from(perfiles).limit(1))[0]!.id }
+    const { id: sedeId } = await crearSede(db, a, {
+      nombre: 'Caballito',
+      codigo: 'CAB',
+      domicilio: null,
+      razonSocial: null,
+      cuit: null,
+      condicionIva: null,
+      inicioActividades: null,
+      puntoVenta: null,
+    })
+    const { id: cajaId } = await crearCaja(db, a, sedeId, { nombre: 'Caja 1', numero: 1 })
+    await db.insert(dispositivosCaja).values({
+      comercioId,
+      cajaId,
+      tokenHash: hashToken(`tok-${cajaId}`),
+      nombreEquipo: 'PC Mostrador',
+      vinculadoPor: a.perfilId,
+      creadoEn: new Date(),
+    })
+    await expect(eliminarCaja(db, a, cajaId)).rejects.toMatchObject({
+      status: 409,
+      code: 'caja_con_pc',
+    })
+    // La caja sigue existiendo: no se borró.
+    expect((await listarSedes(db, comercioId)).find((x) => x.id === sedeId)!.cajas).toHaveLength(1)
   })
 
   it('edita los datos fiscales de una sede (los tres van juntos)', async () => {
