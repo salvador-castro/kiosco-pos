@@ -29,7 +29,6 @@ const raya = (etiqueta: string, ancho: number): Linea =>
 export function armarVale(v: VentaTicket, o: OpcionesVale): Linea[] {
   const { ancho } = o
   const mitad = Math.floor(ancho / 2)
-  const debe = v.pagos.filter((p) => p.medio === 'vale').reduce((s, p) => s + p.monto, 0)
   const pagado = v.pagos.filter((p) => p.medio !== 'vale')
   const out: Linea[] = []
 
@@ -47,7 +46,7 @@ export function armarVale(v: VentaTicket, o: OpcionesVale): Linea[] {
   )) {
     out.push(texto(l))
   }
-  for (const l of envolver(`${v.caja.nombre} · Atendió: ${v.cajero}`, ancho)) out.push(texto(l))
+  for (const l of envolver(v.caja.nombre, ancho)) out.push(texto(l))
   out.push({ tipo: 'separador' })
   out.push(...lineasItemsYTotal(v, ancho))
 
@@ -58,9 +57,6 @@ export function armarVale(v: VentaTicket, o: OpcionesVale): Linea[] {
         out.push(texto(l))
       }
     }
-  }
-  for (const l of columnas('DEBE', pesos(debe), mitad)) {
-    out.push(texto(l, 'izq', { grande: true, negrita: true }))
   }
 
   out.push({ tipo: 'blanco' }, { tipo: 'blanco' }, raya('Firma', ancho))

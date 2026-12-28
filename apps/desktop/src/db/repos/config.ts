@@ -35,8 +35,6 @@ export interface ConfigValores {
   pagina_codigos: PaginaCodigos
   /** Optional text at the bottom of the ticket. */
   ticket_pie: string | null
-  /** Kick the cash drawer when a sale is paid (partly) in cash. */
-  cajon_al_cobrar_efectivo: boolean
 }
 
 export type ClaveConfig = keyof ConfigValores
@@ -56,7 +54,6 @@ export const CONFIG_DEFAULTS: {
   impresion_modo: { ambito: 'caja', valor: 'siempre' },
   pagina_codigos: { ambito: 'caja', valor: 'pc850' },
   ticket_pie: { ambito: 'comercio', valor: null },
-  cajon_al_cobrar_efectivo: { ambito: 'caja', valor: false },
 }
 
 /** Default values only (what a key that isn't stored yet reads as). */
@@ -112,7 +109,6 @@ export const ajustesSchema = z
       .max(200)
       .nullable()
       .transform((v) => v || null),
-    cajon_al_cobrar_efectivo: z.boolean(),
   })
   .partial()
 
@@ -130,7 +126,6 @@ export const PERMISO_AJUSTE: Record<ClaveConfig, Permiso> = {
   impresora: 'ajustes.impresora',
   ancho_ticket: 'ajustes.impresora',
   pagina_codigos: 'ajustes.avanzados',
-  cajon_al_cobrar_efectivo: 'ajustes.avanzados',
   balanza: 'ajustes.avanzados',
 }
 

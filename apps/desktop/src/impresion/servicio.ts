@@ -26,7 +26,7 @@ import { servidor } from '@/lib/servidor'
 import { subir } from '@/sync/motor'
 import { armarComanda } from './comanda'
 import { armarFactura, type ComprobanteTicket } from './factura'
-import { aEscPos, armarTicket, aTexto, bytesAbrirCajon, texto, type Linea } from './ticket'
+import { aEscPos, armarTicket, aTexto, texto, type Linea } from './ticket'
 import { armarComprobanteCobroVale, armarVale, type CobroValeImpresion } from './vale'
 import {
   armarComprobanteMovimiento,
@@ -111,12 +111,11 @@ export type ResultadoImpresionVenta = ResultadoImpresion & {
 /**
  * Prints a sale: its invoice when the sede invoices (asks the server for it, waiting a
  * few seconds), otherwise the plain ticket. Without the invoice in time, the plain ticket
- * goes out and the invoice is queued to print when it's authorized. `abrirCajon` kicks
- * the drawer (right away when it has to wait for the invoice).
+ * goes out and the invoice is queued to print when it's authorized.
  */
 export async function imprimirVenta(
   ventaId: string,
-  { reimpresion = false, abrirCajon: cajon = false } = {},
+  { reimpresion = false } = {},
 ): Promise<ResultadoImpresionVenta> {
   let factura: ComprobanteTicket | null = null
   let facturaPendiente = false
@@ -124,11 +123,6 @@ export async function imprimirVenta(
     if (await seFactura(db, ventaId)) {
       factura = await comprobanteTicket((await comprobantesDeVenta(db, ventaId)).factura)
       if (!factura) {
-        // The customer is waiting for the change: open the drawer before asking ARCA.
-        if (cajon) {
-          cajon = false
-          void abrirCajon().then((r) => !r.ok && avisarErrorImpresion(r))
-        }
         await conLimite(pedirComprobantes(ventaId), ESPERA_FACTURA_MS).catch(() => undefined)
         factura = await comprobanteTicket((await comprobantesDeVenta(db, ventaId)).factura)
       }
@@ -168,7 +162,7 @@ export async function imprimirVenta(
         facturaPendiente,
       }
     }
-    const bytes = aEscPos(lineas, { ancho, pagina: cfg.pagina_codigos, abrirCajon: cajon })
+    const bytes = aEscPos(lineas, { ancho, pagina: cfg.pagina_codigos })
     await enviarAImpresora(
       cfg.impresora,
       bytes,
@@ -215,24 +209,6 @@ export async function imprimirComprobante(
   return r
 }
 
-/** Drawer kick alone (cash sale without ticket, or authorized manual opening). */
-export async function abrirCajon(): Promise<ResultadoImpresion> {
-  try {
-    const cfg = await leerConfig(db)
-    if (!cfg.impresora) {
-      return {
-        ok: false,
-        error: 'El cajón se abre por la impresora: configurala en Ajustes',
-        vista: null,
-      }
-    }
-    await enviarAImpresora(cfg.impresora, bytesAbrirCajon(cfg.pagina_codigos), 'Abrir cajón')
-    return { ok: true }
-  } catch (e) {
-    return { ok: false, error: mensajeError(e), vista: null }
-  }
-}
-
 /** Error toast with a "Ver ticket" action (and an optional retry). */
 export function avisarErrorImpresion(
   r: Extract<ResultadoImpresion, { ok: false }>,
@@ -253,7 +229,6 @@ export function avisarErrorImpresion(
 export async function imprimirLineas(
   armar: (ancho: number) => Linea[] | Promise<Linea[]>,
   documento: string,
-  { abrirCajon = false } = {},
 ): Promise<ResultadoImpresion> {
   let lineas: Linea[] | null = null
   let ancho = 48
@@ -270,7 +245,7 @@ export async function imprimirLineas(
     }
     await enviarAImpresora(
       cfg.impresora,
-      aEscPos(lineas, { ancho, pagina: cfg.pagina_codigos, abrirCajon }),
+      aEscPos(lineas, { ancho, pagina: cfg.pagina_codigos }),
       documento,
     )
     return { ok: true }
@@ -319,7 +294,7 @@ export const lineasZDiario = async (
 export const imprimirZDiario = (actor: Actor, dia: string, desde: string, hasta: string) =>
   imprimirLineas((ancho) => lineasZDiario(actor, dia, desde, hasta, ancho), `Cierre del día ${dia}`)
 
-/** Withdrawal / deposit voucher; opens the drawer in the same job. */
+/** Withdrawal / deposit voucher. */
 export const imprimirMovimiento = (cajaId: string, m: MovimientoImpresion) =>
   imprimirLineas(
     async (ancho) =>
@@ -328,17 +303,15 @@ export const imprimirMovimiento = (cajaId: string, m: MovimientoImpresion) =>
         impreso: new Date(),
       }),
     m.tipo === 'retiro' ? 'Retiro de efectivo' : 'Ingreso de efectivo',
-    { abrirCajon: true },
   )
 
 /** The vale to sign, from its sale (always printed: the kiosk keeps the signed paper). */
 export const imprimirVale = (ventaId: string) =>
   imprimirLineas(async (ancho) => armarVale(await ventaParaTicket(db, ventaId), { ancho }), 'Vale')
 
-/** Receipt of a vale payment; opens the drawer when it was paid in cash. */
+/** Receipt of a vale payment. */
 export const imprimirCobroVale = (cajaId: string, c: CobroValeImpresion) =>
   imprimirLineas(
     async (ancho) => armarComprobanteCobroVale(c, await cabeceraImpresion(db, cajaId), { ancho }),
     `Pago de vale ${c.numero}`,
-    { abrirCajon: c.medio === 'efectivo' },
   )

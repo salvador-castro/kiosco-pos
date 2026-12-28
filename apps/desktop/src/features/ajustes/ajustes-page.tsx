@@ -105,7 +105,6 @@ function FormularioAjustes({ inicial }: { inicial: ConfigValores }) {
         impresion_modo: f.impresion_modo,
         pagina_codigos: f.pagina_codigos,
         ticket_pie: f.ticket_pie,
-        cajon_al_cobrar_efectivo: f.cajon_al_cobrar_efectivo,
       })
       await queryClient.invalidateQueries({ queryKey: ['config'] })
       toast.success(
@@ -262,15 +261,6 @@ function FormularioAjustes({ inicial }: { inicial: ConfigValores }) {
                 onChange={(e) => set('ticket_pie', e.target.value || null)}
               />
             </Campo>
-            <div className="flex items-center justify-between gap-3">
-              <Label htmlFor="cajon">Abrir el cajón al cobrar en efectivo</Label>
-              <Switch
-                id="cajon"
-                checked={f.cajon_al_cobrar_efectivo}
-                disabled={!puedeAvanzados}
-                onCheckedChange={(v) => set('cajon_al_cobrar_efectivo', v)}
-              />
-            </div>
             <div className="flex gap-2 border-t pt-4">
               <Button
                 variant="outline"

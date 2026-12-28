@@ -3,7 +3,7 @@
  * the cash withdrawal / deposit voucher. Same line model as the ticket.
  */
 import { MEDIO_PAGO_LABEL, numeroTicket, type MedioPago } from '@kiosco/shared'
-import type { MovimientoCajaFila, ResumenTurno } from '@/db/repos/turnos'
+import type { ResumenTurno } from '@/db/repos/turnos'
 import {
   columnas,
   envolver,
@@ -59,18 +59,13 @@ export function cabecera(c: CabeceraImpresion, titulo: string, ancho: number): L
 const fila = (izq: string, der: string, ancho: number, extra = {}): Linea[] =>
   columnas(izq, der, ancho).map((l) => texto(l, 'izq', extra))
 
-const MOVIMIENTO_LABEL = {
-  retiro: 'Retiros',
-  ingreso: 'Ingresos',
-  retiro_cierre: 'Retiro al cierre',
-} as const
-
 const sumar = (xs: [unknown, number][]) => xs.reduce((s, [, v]) => s + v, 0)
 
-function totalMovimientos(movs: MovimientoCajaFila[], tipo: MovimientoCajaFila['tipo']) {
-  return movs.filter((m) => m.tipo === tipo).reduce((s, m) => s + m.monto, 0)
-}
-
+/**
+ * Shift Z (simplified by request): sales broken down by payment type, plus the opening cash
+ * and the closing cash (what the system expects to be in the drawer, `calculado.efectivo`).
+ * The arqueo count, cash-flow detail and control counters are intentionally left out.
+ */
 export function armarZTurno(r: ResumenTurno, cab: CabeceraImpresion, o: OpcionesZ): Linea[] {
   const { ancho } = o
   const t = r.turno
@@ -94,78 +89,18 @@ export function armarZTurno(r: ResumenTurno, cab: CabeceraImpresion, o: Opciones
   out.push(...envolver(`Empleado: ${t.duenio}`, ancho).map((l) => texto(l)))
   out.push(...fila('Apertura', fecha(t.abiertoEn), ancho))
   if (t.cerradoEn) out.push(...fila('Cierre', fecha(t.cerradoEn), ancho))
-  if (t.cierreForzado && t.cerradoPor) {
-    const quien = `Cerró: ${t.cerradoPor}${t.autorizadoCierrePor ? ` (autorizó ${t.autorizadoCierrePor})` : ''}`
-    out.push(...envolver(quien, ancho).map((l) => texto(l)))
-  }
 
-  // Sales
+  // Sales by payment type
   out.push({ tipo: 'separador' }, texto('VENTAS', 'izq', { negrita: true }))
-  out.push(...fila('Cantidad', String(r.ventas.cantidad), ancho))
-  out.push(...fila('Total vendido', pesos(r.ventas.total), ancho, { negrita: true }))
-  if (r.ventas.descuentos) out.push(...fila('Descuentos', pesos(r.ventas.descuentos), ancho))
   for (const [medio, monto] of Object.entries(r.cobrosPorMedio) as [MedioPago, number][]) {
     out.push(...fila(`  ${MEDIO_PAGO_LABEL[medio]}`, pesos(monto), ancho))
   }
+  out.push(...fila('Total vendido', pesos(r.ventas.total), ancho, { negrita: true }))
 
-  // Vales: what was left owed (not money) and what was paid of earlier vales (money).
-  const cobrosVale = Object.entries(r.cobrosVale) as [MedioPago, number][]
-  if (r.cobrosPorMedio.vale || cobrosVale.length) {
-    out.push({ tipo: 'separador' }, texto('VALES', 'izq', { negrita: true }))
-    out.push(...fila('Quedaron en vale', pesos(r.cobrosPorMedio.vale ?? 0), ancho))
-    out.push(...fila('Pagos de vales', pesos(sumar(cobrosVale)), ancho))
-    for (const [medio, monto] of cobrosVale) {
-      out.push(...fila(`  ${MEDIO_PAGO_LABEL[medio]}`, pesos(monto), ancho))
-    }
-  }
-
-  // Cash flow
-  const ingresos = totalMovimientos(r.movimientos, 'ingreso')
-  const retiros = totalMovimientos(r.movimientos, 'retiro')
+  // Cash: opening and closing (expected)
   out.push({ tipo: 'separador' }, texto('EFECTIVO', 'izq', { negrita: true }))
-  if (t.montoSugerido !== null)
-    out.push(...fila('Dejó el turno anterior', pesos(t.montoSugerido), ancho))
   out.push(...fila('Inicial', pesos(t.montoInicial), ancho))
-  if (t.diferenciaApertura) {
-    out.push(...fila('Diferencia de apertura', signo(t.diferenciaApertura), ancho))
-    if (t.motivoDiferenciaApertura) {
-      out.push(...envolver(`  ${t.motivoDiferenciaApertura}`, ancho).map((l) => texto(l)))
-    }
-  }
-  out.push(...fila('+ Cobros en efectivo', pesos(r.cobrosPorMedio.efectivo ?? 0), ancho))
-  if (r.cobrosVale.efectivo) {
-    out.push(...fila('+ Pagos de vales en efectivo', pesos(r.cobrosVale.efectivo), ancho))
-  }
-  if (ingresos) out.push(...fila(`+ ${MOVIMIENTO_LABEL.ingreso}`, pesos(ingresos), ancho))
-  if (retiros) out.push(...fila(`- ${MOVIMIENTO_LABEL.retiro}`, pesos(retiros), ancho))
-  out.push(...fila('= Debería haber', pesos(r.calculado.efectivo), ancho, { negrita: true }))
-
-  // Count (closed shifts)
-  if (r.arqueo.length) {
-    out.push({ tipo: 'separador' }, texto('ARQUEO', 'izq', { negrita: true }))
-    for (const a of r.arqueo) {
-      out.push(texto(MEDIO_PAGO_LABEL[a.medio]))
-      out.push(...fila('  Calculado', pesos(a.calculado), ancho))
-      out.push(...fila('  Declarado', a.contado ? pesos(a.declarado) : 'no declarado', ancho))
-      if (a.contado) out.push(...fila('  Diferencia', signo(a.declarado - a.calculado), ancho))
-    }
-    out.push(...fila('DIFERENCIA TOTAL', signo(t.diferencia ?? 0), ancho, { negrita: true }))
-    out.push(...fila('Queda en caja', pesos(t.efectivoDejado ?? 0), ancho))
-    const alCierre = totalMovimientos(r.movimientos, 'retiro_cierre')
-    out.push(...fila(MOVIMIENTO_LABEL.retiro_cierre, pesos(alCierre), ancho))
-  }
-
-  // Control
-  const c = r.contadores
-  out.push({ tipo: 'separador' }, texto('CONTROL', 'izq', { negrita: true }))
-  const cm = (label: string, x: { cantidad: number; monto: number }) =>
-    fila(`${label} (${x.cantidad})`, pesos(x.monto), ancho)
-  out.push(...cm('Ítems quitados', c.itemsQuitados))
-  out.push(...cm('Ventas canceladas', c.ventasCanceladas))
-  out.push(...cm('Descuentos', c.descuentos))
-  out.push(...cm('Precios cambiados', c.preciosModificados))
-  out.push(...fila('Cajón sin venta', String(c.cajonManual), ancho))
-  out.push(...fila('Retiros con PIN', String(c.retirosAutorizados), ancho))
+  out.push(...fila('Al cierre', pesos(r.calculado.efectivo), ancho, { negrita: true }))
 
   out.push({ tipo: 'separador' })
   out.push(texto(`Impreso ${fechaTicket(o.impreso.toISOString(), o.zonaHoraria)}`))

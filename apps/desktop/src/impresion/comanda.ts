@@ -40,7 +40,7 @@ export function armarComanda(v: VentaTicket, o: OpcionesTicket): Linea[] {
   )) {
     out.push(texto(l))
   }
-  for (const l of envolver(`${v.caja.nombre} · Atendió: ${v.cajero}`, ancho)) out.push(texto(l))
+  for (const l of envolver(v.caja.nombre, ancho)) out.push(texto(l))
   out.push({ tipo: 'separador' })
 
   out.push(...lineasItemsYTotal(v, ancho))

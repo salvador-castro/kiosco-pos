@@ -24,7 +24,7 @@ import {
   type PagoIngresado,
 } from '@kiosco/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { DoorClosed, Inbox, ScanBarcode } from 'lucide-react'
+import { DoorClosed, ScanBarcode } from 'lucide-react'
 import { useDeferredValue, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Confirmar } from '@/components/confirmar'
@@ -35,7 +35,6 @@ import { CONFIG_VALORES_DEFAULT, leerConfig } from '@/db/repos/config'
 import type { TurnoAbierto } from '@/db/repos/turnos'
 import {
   buscarParaVenta,
-  registrarCajonManual,
   registrarItemQuitado,
   registrarReimpresion,
   registrarVenta,
@@ -49,7 +48,7 @@ import { mensajeError } from '@/lib/errores'
 import { cn } from '@/lib/utils'
 import { actualizarCarrito, cancelarCarrito, useCarrito, vaciarCarrito } from '@/stores/carrito'
 import { useSesion } from '@/stores/sesion'
-import { abrirCajon, avisarErrorImpresion, imprimirVale, imprimirVenta } from '@/impresion/servicio'
+import { avisarErrorImpresion, imprimirVale, imprimirVenta } from '@/impresion/servicio'
 import { IndicadorSync } from '@/features/sync/indicador-sync'
 import { CierreTurnoDialog } from '@/features/turnos/cierre-dialog'
 import { MovimientoDialog } from '@/features/turnos/movimiento-dialog'
@@ -70,7 +69,7 @@ type Dialogo =
   | { tipo: 'cobro' }
   | { tipo: 'vale' }
   | { tipo: 'cancelar' }
-  | { tipo: 'imprimir'; ventaId: string; cajon: boolean }
+  | { tipo: 'imprimir'; ventaId: string }
   | { tipo: 'movimiento' }
   | { tipo: 'cierre' }
   | null
@@ -206,8 +205,6 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
       })
       vaciarCarrito()
       setUltima({ numero: r.numero, total: r.total, vuelto: r.vuelto })
-      const cajon =
-        cfg.cajon_al_cobrar_efectivo && pagos.some((p) => p.medio === 'efectivo' && p.monto > 0)
       // All in vale: it's credit paid another day, outside ARCA, so the vale is the only paper
       // (it carries the order and the signature). Nothing else prints, now or at collection.
       const soloVale = pagos.every((p) => p.medio === 'vale')
@@ -218,9 +215,9 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
         setDialogo(null)
       } else if (facturable || cfg.impresion_modo === 'siempre') {
         setDialogo(null)
-        imprimirTicket(r.id, cajon)
+        imprimirTicket(r.id)
       } else {
-        setDialogo({ tipo: 'imprimir', ventaId: r.id, cajon })
+        setDialogo({ tipo: 'imprimir', ventaId: r.id })
       }
       // The vale is always printed: it's the paper the customer signs.
       if (r.valeId) imprimirValeVenta(r.id)
@@ -234,9 +231,9 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
   }
 
   /** Never undoes the sale: on failure, an error toast with preview and retry. */
-  const imprimirTicket = (ventaId: string, cajon: boolean, reimpresion = false) => {
-    void imprimirVenta(ventaId, { abrirCajon: cajon, reimpresion }).then((r) => {
-      if (!r.ok) avisarErrorImpresion(r, () => imprimirTicket(ventaId, false, reimpresion))
+  const imprimirTicket = (ventaId: string, reimpresion = false) => {
+    void imprimirVenta(ventaId, { reimpresion }).then((r) => {
+      if (!r.ok) avisarErrorImpresion(r, () => imprimirTicket(ventaId, reimpresion))
       if (r.facturaPendiente && !reimpresion) {
         toast.info(
           'La factura todavía no está autorizada: salió el ticket y la factura se imprime cuando ARCA responda',
@@ -258,27 +255,8 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
       const v = await ultimaVenta(db, actor.cajaId)
       if (!v) return toast.info('Todavía no hay ventas para reimprimir')
       await registrarReimpresion(db, actor, v)
-      imprimirTicket(v.id, false, true)
+      imprimirTicket(v.id, true)
       toast.info(`Reimprimiendo la venta #${v.numero}`)
-    } catch (e) {
-      toast.error(mensajeError(e))
-    }
-  }
-
-  /** Manual drawer opening (no sale): encargado/admin PIN, always audited. */
-  const abrirCajonManual = async () => {
-    try {
-      let autorizadoPor = perfil?.id ?? null
-      if (!puedeAutorizar) {
-        const enc = await solicitarAutorizacion('Abrir el cajón sin una venta.')
-        if (!enc) return enfocar()
-        autorizadoPor = enc.id
-      }
-      if (!autorizadoPor) return
-      await registrarCajonManual(db, actor, autorizadoPor)
-      const r = await abrirCajon()
-      if (!r.ok) avisarErrorImpresion(r)
-      enfocar()
     } catch (e) {
       toast.error(mensajeError(e))
     }
@@ -522,9 +500,6 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
               </Button>
             ))}
           </div>
-          <Button variant="ghost" size="sm" onClick={() => void abrirCajonManual()}>
-            <Inbox /> Abrir cajón
-          </Button>
           <Button
             variant="outline"
             size="sm"
@@ -683,16 +658,10 @@ export function PantallaVenta({ turno }: { turno: TurnoAbierto }) {
         accion="Imprimir (Enter)"
         cancelar="Sin ticket (Esc)"
         onConfirmar={() => {
-          if (dialogo?.tipo === 'imprimir') imprimirTicket(dialogo.ventaId, dialogo.cajon)
+          if (dialogo?.tipo === 'imprimir') imprimirTicket(dialogo.ventaId)
           setDialogo(null)
         }}
-        onCerrar={() => {
-          // No ticket, but a cash sale still opens the drawer.
-          if (dialogo?.tipo === 'imprimir' && dialogo.cajon) {
-            void abrirCajon().then((r) => !r.ok && avisarErrorImpresion(r))
-          }
-          setDialogo(null)
-        }}
+        onCerrar={() => setDialogo(null)}
       />
 
       <Confirmar

@@ -66,14 +66,14 @@ describe('vales', () => {
     )
   })
 
-  it('se imprime para firmar con lo que pagó y lo que debe', async () => {
+  it('se imprime para firmar con lo que pagó (sin el DEBE)', async () => {
     const { db, venta } = await conVale()
     const lineas = armarVale(await ventaParaTicket(db, venta.id), { ancho: 48 })
     const grandes = lineas.flatMap((l) => (l.tipo === 'texto' && l.grande ? [l.texto] : []))
     expect(grandes).toContain('VALE')
-    expect(grandes.some((t) => /^DEBE\s+\$2\.000,00$/.test(t))).toBe(true)
     const texto = aTexto(lineas, 48)
     expect(texto).toMatch(/Pagó \(Efectivo\)\s+\$1\.000,00/)
+    expect(texto).not.toContain('DEBE')
     expect(texto).toContain('Firma: ')
     expect(texto).toContain('Aclaración: ')
   })
@@ -108,9 +108,9 @@ describe('vales', () => {
       }),
       48,
     )
-    expect(z).toMatch(/Quedaron en vale\s+\$2\.000,00/)
-    expect(z).toMatch(/Pagos de vales\s+\$2\.000,00/)
-    expect(z).toMatch(/\+ Pagos de vales en efectivo\s+\$500,00/)
+    // Simplified Z: the vale sale shows under VENTAS; vale payments are no longer itemized.
+    expect(z).toMatch(/ {2}Vale\s+\$2\.000,00/)
+    expect(z).not.toContain('Pagos de vales')
   })
 
   it('sin turno propio abierto no se cobra', async () => {

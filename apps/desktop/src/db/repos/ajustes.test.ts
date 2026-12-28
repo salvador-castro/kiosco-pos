@@ -46,8 +46,8 @@ describe('guardarAjustes', () => {
     expect(contar('outbox', "tabla = 'config'")).toBe(1)
 
     // A key that wasn't stored yet (added after the wizard) is inserted.
-    await guardarAjustes(db, actor, { cajon_al_cobrar_efectivo: true })
-    expect((await leerConfig(db)).cajon_al_cobrar_efectivo).toBe(true)
+    await guardarAjustes(db, actor, { pagina_codigos: 'sin_acentos' })
+    expect((await leerConfig(db)).pagina_codigos).toBe('sin_acentos')
   })
 
   it('valida los valores y exige admin', async () => {

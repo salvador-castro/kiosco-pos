@@ -40,7 +40,7 @@ interface ItemMenu {
 const MENU: ItemMenu[] = [
   { to: '/caja', label: 'Caja', icono: ShoppingCart },
   { to: '/vales', label: 'Vales', icono: ReceiptText },
-  { to: '/facturas', label: 'Facturas', icono: FileText },
+  { to: '/facturas', label: 'Facturas', icono: FileText, permiso: 'facturas.ver' },
   { to: '/productos', label: 'Productos', icono: Package, permiso: 'catalogo.abm' },
   { to: '/envios', label: 'Envíos', icono: Truck, permiso: 'envios.recibir' },
   { to: '/categorias', label: 'Categorías', icono: Tags, permiso: 'catalogo.abm' },

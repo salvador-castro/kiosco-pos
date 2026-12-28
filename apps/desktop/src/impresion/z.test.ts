@@ -75,7 +75,7 @@ const resumen = (cambios: Partial<ResumenTurno['turno']> = {}): ResumenTurno => 
 })
 
 describe('Z del turno', () => {
-  it('muestra ventas, flujo de efectivo, arqueo y controles', () => {
+  it('solo ventas por tipo de pago y efectivo inicial / al cierre', () => {
     const txt = aTexto(armarZTurno(resumen(), cab, o), 48)
     for (const esperado of [
       'CIERRE DE TURNO (Z)',
@@ -83,25 +83,28 @@ describe('Z del turno', () => {
       'MED-C01',
       'Empleado: Ana',
       'Apertura                        19/11/2026 08:02',
-      'Diferencia de apertura',
-      'faltaba un billete',
-      '= Debería haber',
-      'DIFERENCIA TOTAL',
-      'no declarado',
-      'Retiro al cierre',
-      'Ítems quitados (1)',
-      'Cajón sin venta',
+      'VENTAS',
+      'EFECTIVO',
       'Firma:',
     ]) {
       expect(txt).toContain(esperado)
     }
-    console.log(JSON.stringify(txt.split('\n').filter((l) => /Diferencia|vendido/.test(l))))
-    expect(txt).toMatch(/ {2}Diferencia\s+-\$10,00/)
+    expect(txt).toMatch(/ {2}Efectivo\s+\$1\.600,00/)
+    expect(txt).toMatch(/ {2}Débito\s+\$800,00/)
+    expect(txt).toMatch(/Total vendido\s+\$2\.400,00/)
+    expect(txt).toMatch(/Inicial\s+\$900,00/)
+    expect(txt).toMatch(/Al cierre\s+\$2\.000,00/)
+    // Simplified by request: no cash-flow detail, arqueo or control counters.
+    expect(txt).not.toContain('Debería haber')
+    expect(txt).not.toContain('Diferencia de apertura')
+    expect(txt).not.toContain('ARQUEO')
+    expect(txt).not.toContain('CONTROL')
+    expect(txt).not.toContain('Cajón sin venta')
     expect(txt).not.toContain('CIERRE FORZADO')
     for (const l of txt.split('\n')) expect([...l].length).toBeLessThanOrEqual(48)
   })
 
-  it('cierre forzado: lo marca y dice quién cerró y quién autorizó', () => {
+  it('cierre forzado: lo marca (sin detalle de quién cerró)', () => {
     const txt = aTexto(
       armarZTurno(
         resumen({ cierreForzado: true, cerradoPor: 'Caro', autorizadoCierrePor: 'Beto' }),
@@ -111,10 +114,10 @@ describe('Z del turno', () => {
       48,
     )
     expect(txt).toContain('*** CIERRE FORZADO ***')
-    expect(txt).toContain('Cerró: Caro (autorizó Beto)')
+    expect(txt).not.toContain('Cerró:')
   })
 
-  it('turno abierto: parcial, sin arqueo ni firma', () => {
+  it('turno abierto: parcial, sin firma', () => {
     const r = { ...resumen({ estado: 'abierto', cerradoEn: null }), arqueo: [] }
     const txt = aTexto(armarZTurno(r, cab, o), 48)
     expect(txt).toContain('TURNO ABIERTO (parcial)')

@@ -4,7 +4,6 @@ import {
   aEscPos,
   armarTicket,
   aTexto,
-  bytesAbrirCajon,
   columnas,
   envolver,
   paginaDePrueba,
@@ -144,7 +143,8 @@ describe('armado', () => {
     expect(t).toMatch(/Ticket CAM-C03-000123\s+17\/11\/2026 16:30/)
     expect(t).toContain('Sede Campus')
     expect(t).toContain('Av. Siempreviva 742, CABA')
-    expect(t).toContain('Caja 3 · Atendió: Ana')
+    expect(t).toContain('Caja 3')
+    expect(t).not.toContain('Atendió')
     expect(t).toMatch(/ {2}3 x \$800,00\s+\$2\.400,00/)
     expect(t).toMatch(/ {2}0,250 kg x \$12\.345,67\/kg\s+\$3\.086,42/)
     expect(t).toMatch(/Descuento\s+-\$1\.852,64/)
@@ -168,12 +168,6 @@ describe('bytes ESC/POS', () => {
     expect(hex(b.slice(-4))).toBe('1d564203') // GS V 66 3
     expect([...b]).toContain(0xa4) // ñ in PC850
     expect(hex(b)).not.toContain('1b7000') // no drawer kick
-  })
-
-  it('abre el cajón solo si se pide, antes del texto', () => {
-    const b = aEscPos(lineas, { ancho: 48, pagina: 'pc850', abrirCajon: true })
-    expect(hex(b.slice(5, 10))).toBe('1b700019fa')
-    expect(hex(bytesAbrirCajon('pc850'))).toBe('1b401b74021b700019fa')
   })
 
   it('sin acentos: solo ASCII imprimible y comandos', () => {

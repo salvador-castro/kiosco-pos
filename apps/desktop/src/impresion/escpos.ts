@@ -58,12 +58,6 @@ export class EscPos {
     return this
   }
 
-  /** ESC p m t1 t2: kick pin 2 for 50 ms on / 500 ms off (standard cash drawer). */
-  abrirCajon(): this {
-    this.bytes.push(ESC, 0x70, 0x00, 0x19, 0xfa)
-    return this
-  }
-
   /**
    * QR code (GS ( k, model 2, error correction M). `modulo` is the dot size of each
    * square (1–16). Data is ASCII (the fiscal QR is a URL with base64).

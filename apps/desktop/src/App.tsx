@@ -62,7 +62,14 @@ const router = createHashRouter([
               </ConPermiso>
             ),
           },
-          { path: 'facturas', element: <FacturasPage /> },
+          {
+            path: 'facturas',
+            element: (
+              <ConPermiso permiso="facturas.ver">
+                <FacturasPage />
+              </ConPermiso>
+            ),
+          },
           {
             path: 'envios',
             element: (

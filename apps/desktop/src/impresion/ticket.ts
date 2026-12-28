@@ -201,7 +201,7 @@ export function armarTicket(v: VentaTicket, o: OpcionesTicket): Linea[] {
   )) {
     out.push(texto(l))
   }
-  for (const l of envolver(`${v.caja.nombre} · Atendió: ${v.cajero}`, ancho)) out.push(texto(l))
+  for (const l of envolver(v.caja.nombre, ancho)) out.push(texto(l))
   out.push({ tipo: 'separador' })
 
   out.push(...lineasItemsYTotal(v, ancho))
@@ -252,13 +252,10 @@ export function aTexto(lineas: Linea[], ancho: number): string {
 export interface OpcionesImpresion {
   ancho: number
   pagina: PaginaCodigos
-  abrirCajon?: boolean
 }
 
 export function aEscPos(lineas: Linea[], o: OpcionesImpresion): Uint8Array {
   const p = new EscPos(o.pagina).inicializar()
-  // Open the drawer first: the cashier gets the change while the ticket prints.
-  if (o.abrirCajon) p.abrirCajon()
   for (const l of lineas) {
     if (l.tipo === 'separador') {
       p.alinear('izq').linea('-'.repeat(o.ancho))
@@ -284,10 +281,6 @@ export function aEscPos(lineas: Linea[], o: OpcionesImpresion): Uint8Array {
   }
   return p.alinear('izq').avanzar(4).cortar().build()
 }
-
-/** Bytes for "open the drawer" alone (manual opening, authorized). */
-export const bytesAbrirCajon = (pagina: PaginaCodigos) =>
-  new EscPos(pagina).inicializar().abrirCajon().build()
 
 /** Test page for Settings: sample text with accents and the configured width. */
 export function paginaDePrueba(ancho: number, impresora: string): Linea[] {

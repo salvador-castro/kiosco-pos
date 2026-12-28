@@ -40,6 +40,7 @@ const REEMPLAZOS: Record<string, string> = {
   '–': '-',
   '—': '-',
   '−': '-',
+  '·': '-', // middle dot: not in PC850, printed as "?" otherwise
   '“': '"',
   '”': '"',
   '‘': "'",
