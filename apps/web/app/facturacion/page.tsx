@@ -8,14 +8,12 @@ import {
   NOMBRE_COMPROBANTE,
   type TipoComprobante,
 } from '@kiosco/shared'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useMe } from '@/components/panel/encabezado'
 import { Shell } from '@/components/panel/shell'
-import { Badge } from '@/components/ui/badge'
+import { Campo, Select, Tabla, Td, Th } from '@/components/panel/ui'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { api } from '@/lib/cliente'
 import { avisar, avisarError, avisarExito, confirmar } from '@/lib/toast'
 
@@ -57,6 +55,29 @@ const AMBIENTE_LABEL: Record<Ambiente, string> = {
 const fecha = (iso: string) => new Date(iso).toLocaleString('es-AR')
 const diasHasta = (iso: string) => Math.floor((new Date(iso).getTime() - Date.now()) / 86_400_000)
 
+/** A titled panel (replaces the old Card). */
+function Panel({ children }: { children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-6">
+      {children}
+    </section>
+  )
+}
+function Encabezado({ titulo, extra, children }: { titulo: string; extra?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <h2 className="flex flex-wrap items-center gap-2 text-title font-semibold">
+        {titulo}
+        {extra}
+      </h2>
+      {children && <p className="text-muted-foreground">{children}</p>}
+    </div>
+  )
+}
+function Nota({ children }: { children: ReactNode }) {
+  return <span className="text-note font-normal text-muted-foreground">{children}</span>
+}
+
 export default function FacturacionPage() {
   const { me, error } = useMe()
   const [estado, setEstado] = useState<Estado | null>(null)
@@ -86,7 +107,7 @@ export default function FacturacionPage() {
   if (me.perfil.rol !== 'admin') {
     return (
       <Shell me={me} titulo="Facturación">
-        <p className="text-sm text-muted-foreground">
+        <p className="text-muted-foreground">
           La facturación electrónica la configura y consulta solo el administrador.
         </p>
       </Shell>
@@ -108,204 +129,171 @@ export default function FacturacionPage() {
     <Shell me={me} titulo="Facturación">
       {estado && (
         <>
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex flex-wrap items-center gap-2">
-                Facturación electrónica
-                <Badge variant={estado.ambiente === 'produccion' ? 'default' : 'outline'}>
-                  {AMBIENTE_LABEL[estado.ambiente]}
-                </Badge>
-              </CardTitle>
-              <CardDescription>
-                {estado.conteo.autorizados} autorizados · {estado.conteo.pendientes} pendientes ·{' '}
-                {estado.conteo.rechazados} rechazados. Las ventas se facturan solas al llegar al
-                servidor; las que se hicieron sin internet, cuando vuelve.
-              </CardDescription>
-            </CardHeader>
+          <Panel>
+            <Encabezado titulo="Facturación electrónica" extra={<Nota>{AMBIENTE_LABEL[estado.ambiente]}</Nota>}>
+              {estado.conteo.autorizados} autorizados · {estado.conteo.pendientes} pendientes ·{' '}
+              {estado.conteo.rechazados} rechazados. Las ventas se facturan solas al llegar al
+              servidor; las que se hicieron sin internet, cuando vuelve.
+            </Encabezado>
             {puede && (
-              <CardContent>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={async () => {
-                    const otro: Ambiente =
-                      estado.ambiente === 'produccion' ? 'homologacion' : 'produccion'
-                    if (
-                      otro === 'produccion' &&
-                      !(await confirmar(
-                        'En producción cada venta genera una factura real ante ARCA. ¿Pasar a producción?',
-                        { confirmar: 'Pasar a producción', tono: 'normal' },
-                      ))
-                    )
-                      return
-                    void accion(
-                      () => api('/api/arca/ambiente', { body: { ambiente: otro } }),
-                      `Ambiente: ${AMBIENTE_LABEL[otro]}`,
-                    )
-                  }}
-                >
-                  Pasar a {estado.ambiente === 'produccion' ? 'homologación' : 'producción'}
-                </Button>
-              </CardContent>
+              <Button
+                variant="outline"
+                className="self-start"
+                onClick={async () => {
+                  const otro: Ambiente =
+                    estado.ambiente === 'produccion' ? 'homologacion' : 'produccion'
+                  if (
+                    otro === 'produccion' &&
+                    !(await confirmar(
+                      'En producción cada venta genera una factura real ante ARCA. ¿Pasar a producción?',
+                      { confirmar: 'Pasar a producción', tono: 'normal' },
+                    ))
+                  )
+                    return
+                  void accion(
+                    () => api('/api/arca/ambiente', { body: { ambiente: otro } }),
+                    `Ambiente: ${AMBIENTE_LABEL[otro]}`,
+                  )
+                }}
+              >
+                Pasar a {estado.ambiente === 'produccion' ? 'homologación' : 'producción'}
+              </Button>
             )}
-          </Card>
+          </Panel>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Sedes</CardTitle>
-              <CardDescription>
-                Al activar una sede, se facturan las ventas desde ese momento. Para pasar del
-                sistema anterior, activala con el sistema anterior ya apagado.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3">
-              {estado.sedes.map((s) => (
-                <div key={s.id} className="flex flex-col gap-2 border-b pb-3">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <div className="min-w-48 flex-1">
-                      <div className="font-medium">{s.nombre}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {s.cuit ? `CUIT ${formatCuit(s.cuit)}` : 'Sin CUIT'}
-                        {s.puntoVenta ? ` · Punto de venta ${s.puntoVenta}` : ''}
-                      </div>
-                      {s.faltan.length > 0 && (
-                        <div className="text-xs text-destructive">Falta: {s.faltan.join(', ')}</div>
-                      )}
+          <Panel>
+            <Encabezado titulo="Sedes">
+              Al activar una sede, se facturan las ventas desde ese momento. Para pasar del sistema
+              anterior, activala con el sistema anterior ya apagado.
+            </Encabezado>
+            {estado.sedes.map((s) => (
+              <div key={s.id} className="flex flex-col gap-2 border-b border-border pb-4">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="min-w-48 flex-1">
+                    <div className="font-medium">{s.nombre}</div>
+                    <div className="text-note text-muted-foreground">
+                      {s.cuit ? `CUIT ${formatCuit(s.cuit)}` : 'Sin CUIT'}
+                      {s.puntoVenta ? ` · Punto de venta ${s.puntoVenta}` : ''}
                     </div>
-                    {s.facturacionDesde ? (
-                      <Badge>Factura desde {fecha(s.facturacionDesde)}</Badge>
-                    ) : (
-                      <Badge variant="secondary">No factura</Badge>
-                    )}
-                    {puede && s.faltan.length > 0 && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setFiscalDe((v) => (v === s.id ? null : s.id))}
-                      >
-                        {fiscalDe === s.id ? 'Cancelar' : 'Cargar datos fiscales'}
-                      </Button>
-                    )}
-                    {puede && (
-                      <Button
-                        size="sm"
-                        variant={s.facturacionDesde ? 'outline' : 'default'}
-                        disabled={!s.facturacionDesde && s.faltan.length > 0}
-                        onClick={async () => {
-                          const activa = !s.facturacionDesde
-                          if (
-                            activa &&
-                            !(await confirmar(
-                              `Desde ahora, cada venta de ${s.nombre} se factura ante ARCA (${AMBIENTE_LABEL[estado.ambiente]}). ¿Activar?`,
-                              { confirmar: 'Activar', tono: 'normal' },
-                            ))
-                          )
-                            return
-                          void accion(
-                            () => api(`/api/arca/sedes/${s.id}`, { body: { activa } }),
-                            activa
-                              ? `${s.nombre} factura desde ahora`
-                              : `${s.nombre} ya no factura`,
-                          )
-                        }}
-                      >
-                        {s.facturacionDesde ? 'Dejar de facturar' : 'Activar'}
-                      </Button>
+                    {s.faltan.length > 0 && (
+                      <div className="text-note text-muted-foreground">
+                        Falta: {s.faltan.join(', ')}
+                      </div>
                     )}
                   </div>
-                  {fiscalDe === s.id && (
-                    <FiscalSede
-                      sede={s}
-                      certificados={estado.certificados}
-                      esAdmin={puede}
-                      onHecho={() => {
-                        setFiscalDe(null)
-                        avisarExito(`Datos fiscales de ${s.nombre} guardados.`)
-                        void cargar()
+                  <Nota>
+                    {s.facturacionDesde
+                      ? `Factura desde ${fecha(s.facturacionDesde)}`
+                      : 'No factura'}
+                  </Nota>
+                  {puede && s.faltan.length > 0 && (
+                    <Button
+                      variant="outline"
+                      onClick={() => setFiscalDe((v) => (v === s.id ? null : s.id))}
+                    >
+                      {fiscalDe === s.id ? 'Cancelar' : 'Cargar datos fiscales'}
+                    </Button>
+                  )}
+                  {puede && (
+                    <Button
+                      variant={s.facturacionDesde ? 'outline' : 'default'}
+                      disabled={!s.facturacionDesde && s.faltan.length > 0}
+                      onClick={async () => {
+                        const activa = !s.facturacionDesde
+                        if (
+                          activa &&
+                          !(await confirmar(
+                            `Desde ahora, cada venta de ${s.nombre} se factura ante ARCA (${AMBIENTE_LABEL[estado.ambiente]}). ¿Activar?`,
+                            { confirmar: 'Activar', tono: 'normal' },
+                          ))
+                        )
+                          return
+                        void accion(
+                          () => api(`/api/arca/sedes/${s.id}`, { body: { activa } }),
+                          activa ? `${s.nombre} factura desde ahora` : `${s.nombre} ya no factura`,
+                        )
                       }}
-                    />
+                    >
+                      {s.facturacionDesde ? 'Dejar de facturar' : 'Activar'}
+                    </Button>
                   )}
                 </div>
-              ))}
-              <p className="text-xs text-muted-foreground">
-                También podés cargar estos datos en Sedes y cajas → Datos fiscales.
-              </p>
-            </CardContent>
-          </Card>
+                {fiscalDe === s.id && (
+                  <FiscalSede
+                    sede={s}
+                    certificados={estado.certificados}
+                    esAdmin={puede}
+                    onHecho={() => {
+                      setFiscalDe(null)
+                      avisarExito(`Datos fiscales de ${s.nombre} guardados.`)
+                      void cargar()
+                    }}
+                  />
+                )}
+              </div>
+            ))}
+            <Nota>También podés cargar estos datos en Sedes y cajas → Datos fiscales.</Nota>
+          </Panel>
 
           <Certificados estado={estado} puede={puede} alGuardar={cargar} />
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Comprobantes a revisar</CardTitle>
-              <CardDescription>
-                Pendientes (sin internet o ARCA caído: se reintentan solos) y rechazados por ARCA.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {estado.problemas.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Nada para revisar.</p>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead className="text-left text-muted-foreground">
-                      <tr>
-                        <th className="py-1 font-normal">Fecha</th>
-                        <th className="py-1 font-normal">Dónde</th>
-                        <th className="py-1 font-normal">Comprobante</th>
-                        <th className="py-1 text-right font-normal">Total</th>
-                        <th className="py-1 font-normal">Estado</th>
-                        <th />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {estado.problemas.map((p) => (
-                        <tr key={p.id} className="border-t align-top">
-                          <td className="py-1.5">{fecha(p.creado)}</td>
-                          <td className="py-1.5">
-                            {p.sede} · {p.caja} · venta {p.venta}
-                          </td>
-                          <td className="py-1.5">
-                            {NOMBRE_COMPROBANTE[p.tipo as TipoComprobante]}
-                          </td>
-                          <td className="py-1.5 text-right tabular-nums">{formatARS(p.total)}</td>
-                          <td className="py-1.5">
-                            <Badge variant={p.estado === 'rechazado' ? 'destructive' : 'outline'}>
-                              {p.estado === 'rechazado' ? 'Rechazado' : 'Pendiente'}
-                            </Badge>
-                            {p.observaciones && (
-                              <div className="mt-1 max-w-80 text-xs text-muted-foreground">
-                                {p.observaciones}
-                              </div>
-                            )}
-                          </td>
-                          <td className="py-1.5">
-                            {puede && p.estado === 'rechazado' && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() =>
-                                  void accion(
-                                    () =>
-                                      api(`/api/arca/comprobantes/${p.id}/reintentar`, {
-                                        body: {},
-                                      }),
-                                    'Vuelve a la cola',
-                                  )
-                                }
-                              >
-                                Reintentar
-                              </Button>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+          <Panel>
+            <Encabezado titulo="Comprobantes a revisar">
+              Pendientes (sin internet o ARCA caído: se reintentan solos) y rechazados por ARCA.
+            </Encabezado>
+            {estado.problemas.length === 0 ? (
+              <p className="text-muted-foreground">Nada para revisar.</p>
+            ) : (
+              <Tabla>
+                <thead>
+                  <tr>
+                    <Th>Fecha</Th>
+                    <Th>Dónde</Th>
+                    <Th>Comprobante</Th>
+                    <Th className="text-right">Total</Th>
+                    <Th>Estado</Th>
+                    <Th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {estado.problemas.map((p) => (
+                    <tr key={p.id} className="align-top">
+                      <Td>{fecha(p.creado)}</Td>
+                      <Td>
+                        {p.sede} · {p.caja} · venta {p.venta}
+                      </Td>
+                      <Td>{NOMBRE_COMPROBANTE[p.tipo as TipoComprobante]}</Td>
+                      <Td className="text-right tabular-nums">{formatARS(p.total)}</Td>
+                      <Td>
+                        <Nota>{p.estado === 'rechazado' ? 'Rechazado' : 'Pendiente'}</Nota>
+                        {p.observaciones && (
+                          <div className="mt-1 max-w-80 text-note text-muted-foreground">
+                            {p.observaciones}
+                          </div>
+                        )}
+                      </Td>
+                      <Td>
+                        {puede && p.estado === 'rechazado' && (
+                          <Button
+                            variant="outline"
+                            onClick={() =>
+                              void accion(
+                                () =>
+                                  api(`/api/arca/comprobantes/${p.id}/reintentar`, { body: {} }),
+                                'Vuelve a la cola',
+                              )
+                            }
+                          >
+                            Reintentar
+                          </Button>
+                        )}
+                      </Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Tabla>
+            )}
+          </Panel>
         </>
       )}
     </Shell>
@@ -387,7 +375,7 @@ function FiscalSede({
     }
   }
 
-  async function guardar(e: React.FormEvent) {
+  async function guardar(e: FormEvent) {
     e.preventDefault()
     setEnviando(true)
     try {
@@ -412,18 +400,17 @@ function FiscalSede({
 
   return (
     <form
-      className="grid gap-3 rounded-lg border bg-background p-3 sm:grid-cols-2"
+      className="grid gap-4 rounded-lg border border-border bg-background p-4 sm:grid-cols-2"
       onSubmit={(e) => void guardar(e)}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
-        <p className="text-xs text-muted-foreground">
+        <p className="text-note text-muted-foreground">
           Datos del emisor para facturar en esta sede. Elegí con qué CUIT factura (de los
           certificados cargados).
         </p>
         {esAdmin && (
           <Button
             type="button"
-            size="sm"
             variant="outline"
             disabled={trayendo || !ambiente}
             onClick={() => void traerDeArca()}
@@ -432,25 +419,19 @@ function FiscalSede({
           </Button>
         )}
       </div>
-      <div className="flex flex-col gap-1">
-        <Label className="text-xs">Razón social</Label>
+      <Campo label="Razón social">
         <Input value={razonSocial} onChange={(e) => setRazonSocial(e.target.value)} />
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label className="text-xs">CUIT (certificado)</Label>
+      </Campo>
+      <Campo label="CUIT (certificado)">
         {cuitsDisponibles.length > 0 ? (
-          <select
-            className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-            value={cuit}
-            onChange={(e) => setCuit(e.target.value)}
-          >
+          <Select value={cuit} onChange={(e) => setCuit(e.target.value)}>
             {!cuitsDisponibles.includes(cuit) && <option value="">Elegí un CUIT</option>}
             {cuitsDisponibles.map((c) => (
               <option key={c} value={c}>
                 {formatCuit(c)}
               </option>
             ))}
-          </select>
+          </Select>
         ) : (
           <Input
             inputMode="numeric"
@@ -459,45 +440,37 @@ function FiscalSede({
             placeholder="Cargá primero un certificado"
           />
         )}
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label className="text-xs">Condición frente al IVA</Label>
-        <select
-          className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-          value={condicionIva}
-          onChange={(e) => setCondicionIva(e.target.value)}
-        >
+      </Campo>
+      <Campo label="Condición frente al IVA">
+        <Select value={condicionIva} onChange={(e) => setCondicionIva(e.target.value)}>
           <option value="">Sin especificar</option>
           {CONDICIONES_IVA.map((c) => (
             <option key={c} value={c}>
               {CONDICION_IVA_LABEL[c]}
             </option>
           ))}
-        </select>
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label className="text-xs">Ingresos Brutos</Label>
+        </Select>
+      </Campo>
+      <Campo label="Ingresos Brutos">
         <Input
           value={ingresosBrutos}
           onChange={(e) => setIngresosBrutos(e.target.value)}
           placeholder="Nº de IIBB (o CUIT si es local)"
         />
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label className="text-xs">Punto de venta</Label>
+      </Campo>
+      <Campo label="Punto de venta">
         <Input
           inputMode="numeric"
           value={puntoVenta}
           onChange={(e) => setPuntoVenta(e.target.value)}
           placeholder="1"
         />
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label className="text-xs">Inicio de actividades</Label>
+      </Campo>
+      <Campo label="Inicio de actividades">
         <Input type="date" value={inicioActividades} onChange={(e) => setInicio(e.target.value)} />
-      </div>
+      </Campo>
       <div className="flex items-end gap-2">
-        <Button type="submit" size="sm" disabled={enviando}>
+        <Button type="submit" disabled={enviando}>
           Guardar
         </Button>
       </div>
@@ -552,74 +525,65 @@ function Certificados({
     }
   }
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Certificados de ARCA</CardTitle>
-        <CardDescription>
-          Uno por CUIT y ambiente. La clave privada se guarda cifrada en el servidor y no se puede
-          descargar.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {estado.certificados.length === 0 && (
-          <p className="text-sm text-muted-foreground">Todavía no hay certificados.</p>
-        )}
-        {estado.certificados.map((c) => {
-          const dias = diasHasta(c.validoHasta)
-          return (
-            <div key={`${c.cuit}-${c.ambiente}`} className="flex items-start gap-3 text-sm">
-              <div className="flex-1">
-                <span className="font-medium">CUIT {formatCuit(c.cuit)}</span> ·{' '}
-                {AMBIENTE_LABEL[c.ambiente]} · vence {fecha(c.validoHasta)}{' '}
-                {dias < 30 && <Badge variant="destructive">Vence en {dias} días</Badge>}
-                <div className="text-xs text-muted-foreground">{c.sujeto}</div>
-              </div>
-              {puede && (
-                <Button size="sm" variant="ghost" onClick={() => void eliminar(c)}>
-                  Eliminar
-                </Button>
-              )}
+    <Panel>
+      <Encabezado titulo="Certificados de ARCA">
+        Uno por CUIT y ambiente. La clave privada se guarda cifrada en el servidor y no se puede
+        descargar.
+      </Encabezado>
+      {estado.certificados.length === 0 && (
+        <p className="text-muted-foreground">Todavía no hay certificados.</p>
+      )}
+      {estado.certificados.map((c) => {
+        const dias = diasHasta(c.validoHasta)
+        return (
+          <div key={`${c.cuit}-${c.ambiente}`} className="flex items-start gap-3">
+            <div className="flex-1">
+              <span className="font-medium">CUIT {formatCuit(c.cuit)}</span> ·{' '}
+              {AMBIENTE_LABEL[c.ambiente]} · vence {fecha(c.validoHasta)}{' '}
+              {dias < 30 && <Nota>Vence en {dias} días</Nota>}
+              <div className="text-note text-muted-foreground">{c.sujeto}</div>
             </div>
-          )
-        })}
-        {puede && (
-          <div className="grid gap-3 border-t pt-4 sm:grid-cols-3">
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="crt">Certificado (.crt)</Label>
-              <input
-                id="crt"
-                type="file"
-                accept=".crt,.pem,.cer"
-                onChange={(e) => leer(e.target.files?.[0], setCert)}
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="key">Clave privada (.key)</Label>
-              <input
-                id="key"
-                type="file"
-                accept=".key,.pem"
-                onChange={(e) => leer(e.target.files?.[0], setKey)}
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="amb">Ambiente</Label>
-              <select
-                id="amb"
-                className="h-9 rounded-md border bg-transparent px-2 text-sm"
-                value={ambiente}
-                onChange={(e) => setAmbiente(e.target.value as Ambiente)}
-              >
-                <option value="homologacion">{AMBIENTE_LABEL.homologacion}</option>
-                <option value="produccion">{AMBIENTE_LABEL.produccion}</option>
-              </select>
-            </div>
-            <Button className="self-start" onClick={() => void subir()}>
-              Cargar certificado
-            </Button>
+            {puede && (
+              <Button variant="ghost" onClick={() => void eliminar(c)}>
+                Eliminar
+              </Button>
+            )}
           </div>
-        )}
-      </CardContent>
-    </Card>
+        )
+      })}
+      {puede && (
+        <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-3">
+          <Campo label="Certificado (.crt)" htmlFor="crt">
+            <Input
+              id="crt"
+              type="file"
+              accept=".crt,.pem,.cer"
+              onChange={(e) => leer(e.target.files?.[0], setCert)}
+            />
+          </Campo>
+          <Campo label="Clave privada (.key)" htmlFor="key">
+            <Input
+              id="key"
+              type="file"
+              accept=".key,.pem"
+              onChange={(e) => leer(e.target.files?.[0], setKey)}
+            />
+          </Campo>
+          <Campo label="Ambiente" htmlFor="amb">
+            <Select
+              id="amb"
+              value={ambiente}
+              onChange={(e) => setAmbiente(e.target.value as Ambiente)}
+            >
+              <option value="homologacion">{AMBIENTE_LABEL.homologacion}</option>
+              <option value="produccion">{AMBIENTE_LABEL.produccion}</option>
+            </Select>
+          </Campo>
+          <Button className="self-start" onClick={() => void subir()}>
+            Cargar certificado
+          </Button>
+        </div>
+      )}
+    </Panel>
   )
 }
