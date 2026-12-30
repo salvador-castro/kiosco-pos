@@ -1,11 +1,4 @@
-import {
-  formatARS,
-  formatCantidad,
-  formatPesosInput,
-  parseCantidad,
-  parsePesos,
-  ROLES_TODAS_LAS_SEDES,
-} from '@kiosco/shared'
+import { formatCantidad, parseCantidad, ROLES_TODAS_LAS_SEDES } from '@kiosco/shared'
 import { useQueryClient } from '@tanstack/react-query'
 import { ClipboardCheck, Store } from 'lucide-react'
 import { useState } from 'react'
@@ -27,9 +20,9 @@ import { mensajeError } from '@/lib/errores'
 import { useSesion } from '@/stores/sesion'
 
 /**
- * Per-sede values (enabled, own price, own min stock). Dueño/admin edit every sede; an
- * encargado only the sede of this caja, and only the enable switch and the min stock —
- * the per-sede own price is set by dueño/admin.
+ * Per-sede values (enabled and own min stock). Dueño/admin edit every sede; an encargado
+ * only the sede of this caja. The per-sede own price is hidden for now (single price); any
+ * value already stored is left untouched.
  */
 export function ValoresPorSede({ producto }: { producto: ProductoDetalle }) {
   const actor = useActor()
@@ -43,8 +36,7 @@ export function ValoresPorSede({ producto }: { producto: ProductoDetalle }) {
           <Store className="size-4" /> Por sede
         </CardTitle>
         <CardDescription>
-          Vacío = valores generales ({formatARS(producto.precioVenta)}
-          {producto.unidadVenta === 'kg' ? '/kg' : ''}). Un precio propio solo vale en esa sede.
+          Elegí en qué sedes se vende y, si querés, un stock mínimo propio por sede.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -55,7 +47,6 @@ export function ValoresPorSede({ producto }: { producto: ProductoDetalle }) {
             valores={v}
             esEstaSede={v.sedeId === actor.sedeId}
             editable={puede && (todas || v.sedeId === actor.sedeId)}
-            precioEditable={puede && todas}
           />
         ))}
       </CardContent>
@@ -68,20 +59,15 @@ function FilaSede({
   valores,
   esEstaSede,
   editable,
-  precioEditable,
 }: {
   producto: ProductoDetalle
   valores: ValoresEnSede
   esEstaSede: boolean
   editable: boolean
-  precioEditable: boolean
 }) {
   const actor = useActor()
   const queryClient = useQueryClient()
   const [habilitado, setHabilitado] = useState(valores.habilitado)
-  const [precio, setPrecio] = useState(
-    valores.precioVenta === null ? '' : formatPesosInput(valores.precioVenta),
-  )
   const [minimo, setMinimo] = useState(
     valores.stockMinimo === null
       ? ''
@@ -90,10 +76,6 @@ function FilaSede({
   const [guardando, setGuardando] = useState(false)
 
   const guardar = async () => {
-    const precioVenta = precio.trim() === '' ? null : parsePesos(precio)
-    if (precioVenta === 0 || (precio.trim() !== '' && precioVenta === null)) {
-      return toast.error('Precio inválido (ej.: 1.234,50)')
-    }
     const t = minimo.trim()
     const stockMinimo =
       t === '' ? null : /^0+([.,]0*)?$/.test(t) ? 0 : parseCantidad(t, producto.unidadVenta)
@@ -102,7 +84,8 @@ function FilaSede({
     try {
       await guardarValoresSede(db, actor, producto.id, valores.sedeId, {
         habilitado,
-        precioVenta,
+        // Per-sede price is hidden for now: keep whatever is stored untouched.
+        precioVenta: valores.precioVenta,
         stockMinimo,
       })
       await queryClient.invalidateQueries({ queryKey: ['producto', producto.id] })
@@ -132,20 +115,8 @@ function FilaSede({
           />
         </label>
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <Input
-          aria-label={`Precio propio en ${valores.sedeNombre}`}
-          inputMode="decimal"
-          placeholder={`General ${formatPesosInput(producto.precioVenta)}`}
-          title={
-            editable && !precioEditable
-              ? 'El precio por sede lo fija el dueño o el admin'
-              : undefined
-          }
-          value={precio}
-          disabled={!precioEditable}
-          onChange={(e) => setPrecio(e.target.value)}
-        />
+      <label className="block space-y-1 text-sm">
+        <span className="text-muted-foreground">Stock mínimo propio</span>
         <Input
           aria-label={`Stock mínimo en ${valores.sedeNombre}`}
           inputMode="decimal"
@@ -154,7 +125,7 @@ function FilaSede({
           disabled={!editable}
           onChange={(e) => setMinimo(e.target.value)}
         />
-      </div>
+      </label>
       {editable && (
         <Button
           type="button"
