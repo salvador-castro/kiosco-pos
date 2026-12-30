@@ -31,9 +31,9 @@ export function BotonTema() {
       type="button"
       onClick={cambiar}
       aria-label={tema === 'oscuro' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-      className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+      className="inline-flex size-12 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
     >
-      {tema === 'oscuro' ? <Sun className="size-4.5" /> : <Moon className="size-4.5" />}
+      {tema === 'oscuro' ? <Sun className="size-5" /> : <Moon className="size-5" />}
     </button>
   )
 }

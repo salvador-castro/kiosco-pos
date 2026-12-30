@@ -21,8 +21,9 @@ import {
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { BotonTema } from '@/components/panel/tema'
+import { Titulo } from '@/components/panel/ui'
 import { api } from '@/lib/cliente'
 import { cn } from '@/lib/utils'
 import type { Me } from '@/components/panel/encabezado'
@@ -66,15 +67,26 @@ function iniciales(nombre: string) {
 export function Shell({
   me,
   titulo,
+  accion,
   children,
 }: {
   me: Me
   titulo?: string
+  /** Optional control shown on the right of the page title (e.g. "Nuevo usuario"). */
+  accion?: React.ReactNode
   children: React.ReactNode
 }) {
   const router = useRouter()
   const ruta = usePathname()
   const [abierto, setAbierto] = useState(false)
+
+  // Expose the role on <html> so the grid overlay can gate itself to admins in production.
+  useEffect(() => {
+    document.documentElement.dataset.rol = me.perfil.rol
+    return () => {
+      delete document.documentElement.dataset.rol
+    }
+  }, [me.perfil.rol])
 
   async function salir() {
     await api('/api/auth/logout', { body: {} }).catch(() => {})
@@ -84,7 +96,7 @@ export function Shell({
   const activo = (r: string) => (r === '/' ? ruta === '/' : ruta === r || ruta.startsWith(`${r}/`))
 
   const nav = (
-    <nav className="flex flex-1 flex-col gap-1 px-3 py-4">
+    <nav className="flex flex-1 flex-col gap-1 px-4 py-4">
       {SECCIONES.filter((s) => !s.ver || s.ver(me)).map((s) => {
         const Icono = s.icono
         return (
@@ -93,7 +105,7 @@ export function Shell({
             href={s.ruta}
             onClick={() => setAbierto(false)}
             className={cn(
-              'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
+              'flex h-12 items-center gap-3 rounded-md px-3 font-medium transition-colors',
               activo(s.ruta)
                 ? 'bg-sidebar-accent text-sidebar-accent-foreground'
                 : 'text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground',
@@ -108,7 +120,7 @@ export function Shell({
   )
 
   const marca = (
-    <div className="flex h-16 items-center gap-2 border-b border-sidebar-border px-5">
+    <div className="flex h-16 items-center gap-3 border-b border-sidebar-border px-6">
       <Image src="/logo.png" alt="Albert" width={36} height={36} className="size-9" />
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold text-foreground">{me.comercio.razonSocial}</p>
@@ -145,38 +157,38 @@ export function Shell({
 
       {/* Main column */}
       <div className="flex min-h-full w-full flex-col lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-background/80 px-4 backdrop-blur sm:px-6">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-background/80 px-6 backdrop-blur">
           <button
             type="button"
             aria-label="Abrir menú"
-            className="inline-flex size-9 items-center justify-center rounded-lg border border-border text-muted-foreground hover:bg-accent lg:hidden"
+            className="inline-flex size-12 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-accent lg:hidden"
             onClick={() => setAbierto((v) => !v)}
           >
             {abierto ? <X className="size-5" /> : <Menu className="size-5" />}
           </button>
-          <h1 className="truncate text-base font-semibold sm:text-lg">{titulo ?? ''}</h1>
           <div className="ml-auto flex items-center gap-3">
             <BotonTema />
             <div className="flex items-center gap-2">
-              <div className="flex size-9 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+              <div className="flex size-9 items-center justify-center rounded-full bg-accent font-medium text-foreground">
                 {iniciales(me.perfil.nombre)}
               </div>
               <div className="hidden text-right sm:block">
-                <p className="text-sm font-medium leading-tight">{me.perfil.nombre}</p>
-                <p className="text-xs text-muted-foreground">{ROL_LABEL[me.perfil.rol]}</p>
+                <p className="font-medium">{me.perfil.nombre}</p>
+                <p className="text-note text-muted-foreground">{ROL_LABEL[me.perfil.rol]}</p>
               </div>
             </div>
             <button
               type="button"
               onClick={salir}
               aria-label="Salir"
-              className="inline-flex size-9 items-center justify-center rounded-lg border border-border text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+              className="inline-flex size-12 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-accent hover:text-accent-foreground"
             >
-              <LogOut className="size-4.5" />
+              <LogOut className="size-5" />
             </button>
           </div>
         </header>
-        <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-4 sm:p-6">
+        <main className="flex w-full max-w-[1152px] flex-1 flex-col gap-6 px-6 py-6">
+          {titulo && <Titulo accion={accion}>{titulo}</Titulo>}
           {children}
         </main>
       </div>
