@@ -9,15 +9,13 @@ import {
   type EstadoEnvio,
   type UnidadVenta,
 } from '@kiosco/shared'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useMe } from '@/components/panel/encabezado'
 import { Shell } from '@/components/panel/shell'
-import { Badge } from '@/components/ui/badge'
+import { Campo, Select, Tabla, Td, Th } from '@/components/panel/ui'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Combobox } from '@/components/ui/combobox'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { api } from '@/lib/cliente'
 import { avisarError, avisarExito, confirmar } from '@/lib/toast'
 
@@ -65,6 +63,20 @@ const ESTADO_LABEL: Record<EstadoEnvio, string> = {
   pendiente: 'Pendiente',
   recibido: 'Recibido',
   anulado: 'Anulado',
+}
+
+/** Shared panel container: replaces the old Card. */
+function Panel({ children }: { children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-6">
+      {children}
+    </section>
+  )
+}
+
+/** Small grey chip of text for secondary states (no color). */
+function Nota({ children }: { children: ReactNode }) {
+  return <span className="text-note font-normal text-muted-foreground">{children}</span>
 }
 
 export default function ComprasPage() {
@@ -122,7 +134,7 @@ export default function ComprasPage() {
   if (!me.permisos.includes('compras.gestionar')) {
     return (
       <Shell me={me} titulo="Compras y envíos">
-        <p className="text-sm text-muted-foreground">
+        <p className="text-muted-foreground">
           Las compras y los envíos los gestionan el dueño y el administrador.
         </p>
       </Shell>
@@ -133,64 +145,56 @@ export default function ComprasPage() {
     <Shell me={me} titulo="Compras y envíos">
       <NuevaCompra sedes={sedes} alGuardar={cargar} />
       <EnvioManual sedes={sedes} alGuardar={cargar} />
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-medium">Envíos</h2>
-        <p className="text-sm text-muted-foreground">
-          El stock entra a la sede cuando una de sus cajas recibe el envío (menú Envíos de la caja).
-        </p>
-        {envios?.length === 0 && <p className="text-sm text-muted-foreground">Sin envíos.</p>}
+      <section className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-title font-semibold">Envíos</h2>
+          <p className="text-muted-foreground">
+            El stock entra a la sede cuando una de sus cajas recibe el envío (menú Envíos de la
+            caja).
+          </p>
+        </div>
+        {envios?.length === 0 && <p className="text-muted-foreground">Sin envíos.</p>}
         {envios?.map((e) => (
           <EnvioCard key={e.id} envio={e} alCambiar={cargar} />
         ))}
       </section>
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-medium">Compras</h2>
-        {compras?.length === 0 && <p className="text-sm text-muted-foreground">Sin compras.</p>}
+      <section className="flex flex-col gap-4">
+        <h2 className="text-title font-semibold">Compras</h2>
+        {compras?.length === 0 && <p className="text-muted-foreground">Sin compras.</p>}
         {compras && compras.length > 0 && (
-          <div className="overflow-x-auto rounded-md border">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-left">
-                <tr>
-                  <th className="p-2 font-medium">Fecha</th>
-                  <th className="p-2 font-medium">Proveedor</th>
-                  <th className="p-2 font-medium">Comprobante</th>
-                  <th className="p-2 text-right font-medium">Productos</th>
-                  <th className="p-2 text-right font-medium">Total</th>
-                  <th className="p-2" />
+          <Tabla>
+            <thead>
+              <tr>
+                <Th>Fecha</Th>
+                <Th>Proveedor</Th>
+                <Th>Comprobante</Th>
+                <Th className="text-right">Productos</Th>
+                <Th className="text-right">Total</Th>
+                <Th className="text-right">Acción</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {compras.map((c) => (
+                <tr key={c.id} className={c.anulada ? 'text-muted-foreground' : ''}>
+                  <Td className="tabular-nums">{c.fecha.split('-').reverse().join('/')}</Td>
+                  <Td>{c.proveedor ?? '—'}</Td>
+                  <Td>
+                    {c.numeroComprobante ?? '—'}
+                    {c.anulada && <span className="ml-2"><Nota>Anulada</Nota></span>}
+                  </Td>
+                  <Td className="text-right tabular-nums">{c.items}</Td>
+                  <Td className="text-right tabular-nums">{formatARS(c.total)}</Td>
+                  <Td className="text-right">
+                    {!c.anulada && (
+                      <Button variant="ghost" onClick={() => void anular(c)}>
+                        Anular
+                      </Button>
+                    )}
+                  </Td>
                 </tr>
-              </thead>
-              <tbody>
-                {compras.map((c) => (
-                  <tr key={c.id} className={`border-t ${c.anulada ? 'text-muted-foreground' : ''}`}>
-                    <td className="p-2">{c.fecha.split('-').reverse().join('/')}</td>
-                    <td className="p-2">{c.proveedor ?? '—'}</td>
-                    <td className="p-2">
-                      {c.numeroComprobante ?? '—'}
-                      {c.anulada && (
-                        <Badge variant="outline" className="ml-2">
-                          anulada
-                        </Badge>
-                      )}
-                    </td>
-                    <td className="p-2 text-right tabular-nums">{c.items}</td>
-                    <td className="p-2 text-right tabular-nums">{formatARS(c.total)}</td>
-                    <td className="p-2 text-right">
-                      {!c.anulada && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="text-destructive"
-                          onClick={() => void anular(c)}
-                        >
-                          Anular
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </Tabla>
         )}
       </section>
     </Shell>
@@ -210,64 +214,53 @@ function EnvioCard({ envio: e, alCambiar }: { envio: Envio; alCambiar: () => Pro
   }
   const diferencias = e.items.filter((i) => i.recibido !== null && i.recibido !== i.enviado)
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+    <Panel>
+      <div className="flex flex-col gap-1">
+        <h3 className="flex flex-wrap items-center gap-2 font-semibold">
           Envío {e.numero} → {e.sede}
-          <Badge
-            variant={
-              e.estado === 'pendiente'
-                ? 'outline'
-                : e.estado === 'recibido'
-                  ? 'default'
-                  : 'secondary'
-            }
-          >
-            {ESTADO_LABEL[e.estado]}
-          </Badge>
-          {diferencias.length > 0 && <Badge variant="destructive">con diferencias</Badge>}
-          {e.compraId === null && <Badge variant="secondary">manual</Badge>}
-        </CardTitle>
-        <CardDescription>
+          <Nota>{ESTADO_LABEL[e.estado]}</Nota>
+          {diferencias.length > 0 && <Nota>con diferencias</Nota>}
+          {e.compraId === null && <Nota>manual</Nota>}
+        </h3>
+        <p className="text-muted-foreground">
           Creado {fecha(e.creadoEn)}
           {e.recibidoEn &&
             ` · recibido ${fecha(e.recibidoEn)}${e.recibidoPor ? ` por ${e.recibidoPor}` : ''}`}
           {e.notas && ` · ${e.notas}`}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-2">
-        <table className="w-full text-sm">
-          <thead className="text-left text-muted-foreground">
-            <tr>
-              <th className="py-1 font-normal">Producto</th>
-              <th className="py-1 text-right font-normal">Enviado</th>
-              <th className="py-1 text-right font-normal">Recibido</th>
-            </tr>
-          </thead>
-          <tbody>
-            {e.items.map((i) => (
-              <tr
-                key={i.productoId}
-                className={
-                  i.recibido !== null && i.recibido !== i.enviado ? 'text-destructive' : ''
-                }
-              >
-                <td className="py-1">{i.producto}</td>
-                <td className="py-1 text-right tabular-nums">{cant(i.enviado)}</td>
-                <td className="py-1 text-right tabular-nums">
+        </p>
+      </div>
+      <table className="w-full border-collapse text-left">
+        <thead>
+          <tr>
+            <Th>Producto</Th>
+            <Th className="text-right">Enviado</Th>
+            <Th className="text-right">Recibido</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {e.items.map((i) => {
+            const difiere = i.recibido !== null && i.recibido !== i.enviado
+            return (
+              <tr key={i.productoId}>
+                <Td className={difiere ? 'font-medium' : ''}>
+                  {i.producto}
+                  {difiere && <span className="ml-2"><Nota>no coincide</Nota></span>}
+                </Td>
+                <Td className="text-right tabular-nums">{cant(i.enviado)}</Td>
+                <Td className="text-right tabular-nums">
                   {i.recibido === null ? '—' : cant(i.recibido)}
-                </td>
+                </Td>
               </tr>
-            ))}
-          </tbody>
-        </table>
-        {e.estado === 'pendiente' && (
-          <Button size="sm" variant="outline" className="self-start" onClick={() => void anular()}>
-            Anular
-          </Button>
-        )}
-      </CardContent>
-    </Card>
+            )
+          })}
+        </tbody>
+      </table>
+      {e.estado === 'pendiente' && (
+        <Button variant="outline" className="self-start" onClick={() => void anular()}>
+          Anular
+        </Button>
+      )}
+    </Panel>
   )
 }
 
@@ -297,15 +290,14 @@ function BuscarProducto({ alElegir }: { alElegir: (p: ProductoBuscado) => void }
             <li key={p.id}>
               <button
                 type="button"
-                className="w-full px-3 py-1.5 text-left text-sm hover:bg-muted"
+                className="flex h-12 w-full items-center gap-2 px-3 text-left hover:bg-accent"
                 onClick={() => {
                   alElegir(p)
                   setTexto('')
                   setResultados([])
                 }}
               >
-                {p.nombre}{' '}
-                <span className="text-xs text-muted-foreground">{p.codigos.join(' · ')}</span>
+                {p.nombre} <Nota>{p.codigos.join(' · ')}</Nota>
               </button>
             </li>
           ))}
@@ -398,139 +390,127 @@ function NuevaCompra({ sedes, alGuardar }: { sedes: Sede[]; alGuardar: () => Pro
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Nueva compra</CardTitle>
-        <CardDescription>
+    <Panel>
+      <div className="flex flex-col gap-1">
+        <h2 className="text-title font-semibold">Nueva compra</h2>
+        <p className="text-muted-foreground">
           Actualiza el costo de cada producto y genera un envío por sede con lo que le repartas. Lo
           que no se reparte queda &quot;sin asignar&quot;.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="proveedor">Proveedor</Label>
-            <Combobox
-              id="proveedor"
-              value={proveedorId}
-              onChange={setProveedorId}
-              options={proveedores.map((p) => ({ value: p.id, label: p.nombre }))}
-              vacioLabel="— Sin proveedor —"
-              placeholder="Elegí un proveedor"
-            />
-            {proveedores.length === 0 && (
-              <p className="text-xs text-muted-foreground">
-                Cargá proveedores en la sección Proveedores.
-              </p>
-            )}
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="comprobante">Comprobante</Label>
-            <Input
-              id="comprobante"
-              value={comprobante}
-              onChange={(e) => setComprobante(e.target.value)}
-              placeholder="A-0001-00001234"
-            />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="fecha">Fecha</Label>
-            <Input id="fecha" type="date" value={dia} onChange={(e) => setDia(e.target.value)} />
-          </div>
-        </div>
-        <BuscarProducto
-          alElegir={(p) =>
-            setFilas((fs) =>
-              fs.some((f) => f.producto.id === p.id)
-                ? fs
-                : [
-                    ...fs,
-                    {
-                      producto: p,
-                      cantidad: '',
-                      costo: p.costo ? String(p.costo / 100).replace('.', ',') : '',
-                      reparto: {},
-                    },
-                  ],
-            )
-          }
-        />
-        {filas.length > 0 && (
-          <div className="overflow-x-auto rounded-md border">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-left">
-                <tr>
-                  <th className="p-2 font-medium">Producto</th>
-                  <th className="p-2 font-medium">Cantidad</th>
-                  <th className="p-2 font-medium">Costo unit.</th>
-                  {sedes.map((s) => (
-                    <th key={s.id} className="p-2 font-medium">
-                      → {s.nombre}
-                    </th>
-                  ))}
-                  <th className="p-2 font-medium">Sin asignar</th>
-                  <th className="p-2" />
-                </tr>
-              </thead>
-              <tbody>
-                {leidas.map((l, i) => (
-                  <tr key={l.f.producto.id} className="border-t">
-                    <td className="p-2">{l.f.producto.nombre}</td>
-                    <td className="p-2">
-                      <Input
-                        className="w-20"
-                        value={l.f.cantidad}
-                        onChange={(e) => cambiar(i, { cantidad: e.target.value })}
-                      />
-                    </td>
-                    <td className="p-2">
-                      <Input
-                        className="w-24"
-                        value={l.f.costo}
-                        onChange={(e) => cambiar(i, { costo: e.target.value })}
-                      />
-                    </td>
-                    {sedes.map((s) => (
-                      <td key={s.id} className="p-2">
-                        <Input
-                          className="w-20"
-                          value={l.f.reparto[s.id] ?? ''}
-                          onChange={(e) =>
-                            cambiar(i, { reparto: { ...l.f.reparto, [s.id]: e.target.value } })
-                          }
-                        />
-                      </td>
-                    ))}
-                    <td
-                      className={`p-2 tabular-nums ${l.repartido > (l.cantidad ?? 0) ? 'text-destructive' : ''}`}
-                    >
-                      {l.cantidad
-                        ? formatCantidad(l.cantidad - l.repartido, l.f.producto.unidadVenta)
-                        : '—'}
-                    </td>
-                    <td className="p-2">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setFilas((fs) => fs.filter((_, j) => j !== i))}
-                      >
-                        Quitar
-                      </Button>
-                    </td>
-                  </tr>
+        </p>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Campo label="Proveedor" htmlFor="proveedor">
+          <Combobox
+            id="proveedor"
+            value={proveedorId}
+            onChange={setProveedorId}
+            options={proveedores.map((p) => ({ value: p.id, label: p.nombre }))}
+            vacioLabel="— Sin proveedor —"
+            placeholder="Elegí un proveedor"
+          />
+          {proveedores.length === 0 && (
+            <Nota>Cargá proveedores en la sección Proveedores.</Nota>
+          )}
+        </Campo>
+        <Campo label="Comprobante" htmlFor="comprobante">
+          <Input
+            id="comprobante"
+            value={comprobante}
+            onChange={(e) => setComprobante(e.target.value)}
+            placeholder="A-0001-00001234"
+          />
+        </Campo>
+        <Campo label="Fecha" htmlFor="fecha">
+          <Input id="fecha" type="date" value={dia} onChange={(e) => setDia(e.target.value)} />
+        </Campo>
+      </div>
+      <BuscarProducto
+        alElegir={(p) =>
+          setFilas((fs) =>
+            fs.some((f) => f.producto.id === p.id)
+              ? fs
+              : [
+                  ...fs,
+                  {
+                    producto: p,
+                    cantidad: '',
+                    costo: p.costo ? String(p.costo / 100).replace('.', ',') : '',
+                    reparto: {},
+                  },
+                ],
+          )
+        }
+      />
+      {filas.length > 0 && (
+        <Tabla>
+          <thead>
+            <tr>
+              <Th>Producto</Th>
+              <Th>Cantidad</Th>
+              <Th>Costo unit.</Th>
+              {sedes.map((s) => (
+                <Th key={s.id}>→ {s.nombre}</Th>
+              ))}
+              <Th>Sin asignar</Th>
+              <Th />
+            </tr>
+          </thead>
+          <tbody>
+            {leidas.map((l, i) => (
+              <tr key={l.f.producto.id}>
+                <Td>{l.f.producto.nombre}</Td>
+                <Td>
+                  <Input
+                    className="w-20"
+                    value={l.f.cantidad}
+                    onChange={(e) => cambiar(i, { cantidad: e.target.value })}
+                  />
+                </Td>
+                <Td>
+                  <Input
+                    className="w-24"
+                    value={l.f.costo}
+                    onChange={(e) => cambiar(i, { costo: e.target.value })}
+                  />
+                </Td>
+                {sedes.map((s) => (
+                  <Td key={s.id}>
+                    <Input
+                      className="w-20"
+                      value={l.f.reparto[s.id] ?? ''}
+                      onChange={(e) =>
+                        cambiar(i, { reparto: { ...l.f.reparto, [s.id]: e.target.value } })
+                      }
+                    />
+                  </Td>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <div className="flex items-center gap-4">
-          <Button disabled={enviando || filas.length === 0} onClick={() => void guardar()}>
-            Registrar compra
-          </Button>
-          {filas.length > 0 && <span className="text-sm">Total: {formatARS(total)}</span>}
-        </div>
-      </CardContent>
-    </Card>
+                <Td
+                  className={`tabular-nums ${l.repartido > (l.cantidad ?? 0) ? 'font-semibold' : ''}`}
+                >
+                  {l.cantidad
+                    ? formatCantidad(l.cantidad - l.repartido, l.f.producto.unidadVenta)
+                    : '—'}
+                </Td>
+                <Td>
+                  <Button
+                    variant="ghost"
+                    onClick={() => setFilas((fs) => fs.filter((_, j) => j !== i))}
+                  >
+                    Quitar
+                  </Button>
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        </Tabla>
+      )}
+      <div className="flex items-center gap-4">
+        <Button disabled={enviando || filas.length === 0} onClick={() => void guardar()}>
+          Registrar compra
+        </Button>
+        {filas.length > 0 && <span>Total: {formatARS(total)}</span>}
+      </div>
+    </Panel>
   )
 }
 
@@ -565,64 +545,57 @@ function EnvioManual({ sedes, alGuardar }: { sedes: Sede[]; alGuardar: () => Pro
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Envío sin compra</CardTitle>
-        <CardDescription>Mercadería que ya tenías y mandás a una sede.</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <select
-            className="h-9 rounded-md border bg-transparent px-3 text-sm"
-            value={sedeId}
-            onChange={(e) => setSedeId(e.target.value)}
-          >
+    <Panel>
+      <div className="flex flex-col gap-1">
+        <h2 className="text-title font-semibold">Envío sin compra</h2>
+        <p className="text-muted-foreground">Mercadería que ya tenías y mandás a una sede.</p>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Campo label="Sede" htmlFor="envio-sede">
+          <Select id="envio-sede" value={sedeId} onChange={(e) => setSedeId(e.target.value)}>
             <option value="">Elegí la sede</option>
             {sedes.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.nombre}
               </option>
             ))}
-          </select>
+          </Select>
+        </Campo>
+        <Campo label="Notas" htmlFor="envio-notas">
           <Input
-            placeholder="Notas (opcional)"
+            id="envio-notas"
+            placeholder="Opcional"
             value={notas}
             onChange={(e) => setNotas(e.target.value)}
           />
+        </Campo>
+      </div>
+      <BuscarProducto
+        alElegir={(p) =>
+          setFilas((fs) =>
+            fs.some((f) => f.producto.id === p.id) ? fs : [...fs, { producto: p, cantidad: '' }],
+          )
+        }
+      />
+      {filas.map((f, i) => (
+        <div key={f.producto.id} className="flex items-center gap-2">
+          <span className="flex-1">{f.producto.nombre}</span>
+          <Input
+            className="w-24"
+            placeholder="Cantidad"
+            value={f.cantidad}
+            onChange={(e) =>
+              setFilas((fs) => fs.map((x, j) => (j === i ? { ...x, cantidad: e.target.value } : x)))
+            }
+          />
+          <Button variant="ghost" onClick={() => setFilas((fs) => fs.filter((_, j) => j !== i))}>
+            Quitar
+          </Button>
         </div>
-        <BuscarProducto
-          alElegir={(p) =>
-            setFilas((fs) =>
-              fs.some((f) => f.producto.id === p.id) ? fs : [...fs, { producto: p, cantidad: '' }],
-            )
-          }
-        />
-        {filas.map((f, i) => (
-          <div key={f.producto.id} className="flex items-center gap-2 text-sm">
-            <span className="flex-1">{f.producto.nombre}</span>
-            <Input
-              className="w-24"
-              placeholder="Cantidad"
-              value={f.cantidad}
-              onChange={(e) =>
-                setFilas((fs) =>
-                  fs.map((x, j) => (j === i ? { ...x, cantidad: e.target.value } : x)),
-                )
-              }
-            />
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setFilas((fs) => fs.filter((_, j) => j !== i))}
-            >
-              Quitar
-            </Button>
-          </div>
-        ))}
-        <Button className="self-start" disabled={filas.length === 0} onClick={() => void guardar()}>
-          Crear envío
-        </Button>
-      </CardContent>
-    </Card>
+      ))}
+      <Button className="self-start" disabled={filas.length === 0} onClick={() => void guardar()}>
+        Crear envío
+      </Button>
+    </Panel>
   )
 }
