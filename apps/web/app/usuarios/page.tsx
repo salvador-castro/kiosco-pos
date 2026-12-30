@@ -194,8 +194,8 @@ export default function UsuariosPage() {
         <thead>
           <tr>
             <Th>Nombre</Th>
-            <Th>Rol</Th>
-            <Th>Sede</Th>
+            <Th className="hidden sm:table-cell">Rol</Th>
+            <Th className="hidden sm:table-cell">Sede</Th>
             <Th className="text-right">Acción</Th>
           </tr>
         </thead>
@@ -214,9 +214,12 @@ export default function UsuariosPage() {
                   {esYo && (
                     <span className="ml-2 text-note font-normal text-muted-foreground">(vos)</span>
                   )}
+                  <span className="block text-note font-normal text-muted-foreground sm:hidden">
+                    {ROL_LABEL[u.rol]} · {sedeTexto(u)}
+                  </span>
                 </Td>
-                <Td>{ROL_LABEL[u.rol]}</Td>
-                <Td>{sedeTexto(u)}</Td>
+                <Td className="hidden sm:table-cell">{ROL_LABEL[u.rol]}</Td>
+                <Td className="hidden sm:table-cell">{sedeTexto(u)}</Td>
                 <Td>
                   <div className="flex items-center justify-end">
                     <BotonIcono etiqueta="Editar" onClick={() => setModal({ tipo: 'editar', u })}>
