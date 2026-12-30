@@ -40,9 +40,14 @@ export const PERMISOS = {
   // Catálogo
   /** Create products; edit descriptive data (name, codes, category, supplier, unit). */
   'catalogo.abm': GESTION,
-  /** Per-sede values (enabled, own price, own min stock). Encargado: only their sedes. */
+  /** Per-sede values (enabled and own min stock). Encargado: only their sedes. */
   'productos.valores_sede': GESTION,
-  /** General price, cost and margin (affect every sede without its own price). */
+  /**
+   * The product's general sale price (affects every sede without its own price). Encargado
+   * included: they change the price but not the cost, the margin or the per-sede price.
+   */
+  'productos.precio': GESTION,
+  /** General cost and margin, and the per-sede own price (affect the economics). */
   'productos.precio_general': NEGOCIO,
   /** Review products created by encargados (enable in other sedes, general price). */
   'productos.revisar': NEGOCIO,

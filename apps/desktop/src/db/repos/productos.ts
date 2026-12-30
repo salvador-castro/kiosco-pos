@@ -1,5 +1,6 @@
 import {
   can,
+  margenDesdePrecio,
   MOTIVO_STOCK_INICIAL,
   newId,
   productoSchema,
@@ -523,11 +524,12 @@ export function crearProducto(db: Db, actor: Actor, input: ProductoInput, now = 
 }
 
 /**
- * Edits descriptive data (anyone with `catalogo.abm`) and general values (only with
- * `productos.precio_general`: an encargado changing them gets an error; their price/min
- * stock edits go through `guardarValoresSede`). Removed barcodes are soft-deleted, new
- * ones inserted; a general price or cost change adds a `historial_precios` row.
- * `stockInicial` is ignored (stock moves through movements).
+ * Edits descriptive data (anyone with `catalogo.abm`), the general sale price (with
+ * `productos.precio`, encargado included) and the rest of the general values —cost, margin,
+ * IVA, min stock, stock control, active— (only with `productos.precio_general`). An actor
+ * without a permission keeps the stored value for those fields. Removed barcodes are
+ * soft-deleted, new ones inserted; a general price or cost change adds a `historial_precios`
+ * row. `stockInicial` is ignored (stock moves through movements).
  */
 export function actualizarProducto(
   db: Db,
@@ -546,14 +548,31 @@ export function actualizarProducto(
       .get()
     if (!anterior) throw new ErrorNegocio('El producto no existe')
     const generales = camposGenerales(datos)
-    const cambiaGeneral = (Object.keys(generales) as (keyof typeof generales)[]).some(
-      (k) => generales[k] !== anterior[k],
-    )
-    if (cambiaGeneral && !can({ rol }, 'productos.precio_general')) {
+    // The general sale price can be changed with `productos.precio` (encargado included);
+    // the cost, IVA, min stock, stock control and active switch need `productos.precio_general`
+    // (dueño/admin). Margin is derived from the (unchanged) cost and the final price.
+    const puedeGeneral = can({ rol }, 'productos.precio_general')
+    const puedePrecio = puedeGeneral || can({ rol }, 'productos.precio')
+    const protegidos = [
+      'costo',
+      'alicuotaIvaBps',
+      'stockMinimo',
+      'controlaStock',
+      'activo',
+    ] as const
+    if (!puedeGeneral && protegidos.some((k) => generales[k] !== anterior[k])) {
       throw new ErrorNegocio(
-        'El precio general, el costo y los demás valores generales solo los cambian el dueño o el admin. El precio de tu sede se edita en "Por sede".',
+        'El costo, el IVA, el stock mínimo y los demás valores generales solo los cambian el dueño o el admin. El precio de tu sede se edita en «Por sede».',
       )
     }
+    if (!puedePrecio && generales.precioVenta !== anterior.precioVenta) {
+      throw new ErrorNegocio(
+        'El precio de venta solo lo cambian el dueño, el admin o la encargada.',
+      )
+    }
+    const generales2 = puedeGeneral
+      ? generales
+      : { ...generales, margenBps: margenDesdePrecio(anterior.costo, generales.precioVenta) }
     await verificarCodigos(db, datos.codigos, id)
     await verificarReferencias(db, datos)
 
@@ -564,7 +583,7 @@ export function actualizarProducto(
     const fila = {
       ...anterior,
       ...camposDescriptivos(datos),
-      ...generales,
+      ...generales2,
       updatedAt: iso(now),
       version: anterior.version + 1,
     }
@@ -601,8 +620,9 @@ export function actualizarProducto(
 
 /**
  * A sede's own values (enabled, own price, own min stock; null = general). Encargados only
- * in their sedes. A row back to all-defaults is soft-deleted (no row = general values).
- * An own-price change adds a `historial_precios` row with the sede.
+ * in their sedes, and they don't set a per-sede own price (that's dueño/admin): they manage
+ * the enable switch and the min stock. A row back to all-defaults is soft-deleted (no row =
+ * general values). An own-price change adds a `historial_precios` row with the sede.
  */
 export function guardarValoresSede(
   db: Db,
@@ -613,7 +633,7 @@ export function guardarValoresSede(
   now = new Date(),
 ) {
   return enSerie(db, async () => {
-    await exigirPermiso(db, actor, 'productos.valores_sede', sedeId)
+    const rol = await exigirPermiso(db, actor, 'productos.valores_sede', sedeId)
     const { habilitado, precioVenta, stockMinimo } = valores
     if (precioVenta !== null && (!Number.isSafeInteger(precioVenta) || precioVenta <= 0)) {
       throw new ErrorNegocio('Precio inválido')
@@ -641,6 +661,13 @@ export function guardarValoresSede(
 
     const porDefecto = habilitado && precioVenta === null && stockMinimo === null
     const precioAntes = anterior?.precioVenta ?? null
+    // The per-sede own price is set only by dueño/admin; the encargado manages the enable
+    // switch and the sede's min stock, not a price that differs from the general one.
+    if (precioVenta !== precioAntes && !can({ rol }, 'productos.precio_general')) {
+      throw new ErrorNegocio(
+        'El precio propio de la sede lo fijan el dueño o el admin. Vos podés habilitar el producto y fijar el stock mínimo de tu sede.',
+      )
+    }
     const ops = []
     if (anterior) {
       const fila = {

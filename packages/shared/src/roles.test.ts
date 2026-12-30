@@ -23,6 +23,7 @@ const MATRIZ: Record<Permiso, Record<Rol, boolean>> = {
   'turno.cierre_forzado': { admin: true, duenio: true, encargado: true, cajero: false },
   'catalogo.abm': { admin: true, duenio: true, encargado: true, cajero: false },
   'productos.valores_sede': { admin: true, duenio: true, encargado: true, cajero: false },
+  'productos.precio': { admin: true, duenio: true, encargado: true, cajero: false },
   'productos.precio_general': { admin: true, duenio: true, encargado: false, cajero: false },
   'productos.revisar': { admin: true, duenio: true, encargado: false, cajero: false },
   'productos.eliminar': { admin: true, duenio: true, encargado: false, cajero: false },
@@ -64,10 +65,11 @@ describe('matriz de permisos', () => {
     ).toEqual(['ajustes.avanzados', 'arca.configurar'])
   })
 
-  it('el encargado edita valores de su sede pero no el precio general ni el costo', () => {
+  it('el encargado cambia el precio de venta pero no el costo ni el precio por sede', () => {
     const enc = { rol: 'encargado' as const }
     expect(can(enc, 'catalogo.abm')).toBe(true)
     expect(can(enc, 'productos.valores_sede')).toBe(true)
+    expect(can(enc, 'productos.precio')).toBe(true)
     expect(can(enc, 'productos.precio_general')).toBe(false)
   })
 

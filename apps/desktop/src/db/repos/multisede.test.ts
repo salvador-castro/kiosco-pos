@@ -170,27 +170,35 @@ describe('encargado y catálogo', () => {
     ])
   })
 
-  it('edita datos descriptivos y valores de su sede, pero no el precio general ni otra sede', async () => {
+  it('el encargado cambia datos, el precio general y habilita su sede, pero no el costo ni el precio de otra sede', async () => {
     const { db, actor, actorEnc, campus } = await dosSedes()
     const id = await crearProducto(db, actor, producto())
+    // Datos descriptivos y el precio de venta general: sí.
     await actualizarProducto(
       db,
       actorEnc,
       id,
-      producto({ nombre: 'Alfajor triple', codigos: ['1234', '5678'] }),
+      producto({ nombre: 'Alfajor triple', codigos: ['1234', '5678'], precioVenta: 90_000 }),
     )
-    await expect(
-      actualizarProducto(db, actorEnc, id, producto({ precioVenta: 90_000 })),
-    ).rejects.toThrow(/solo los cambian el dueño o el admin/)
+    // El costo (y demás valores generales): no.
     await expect(actualizarProducto(db, actorEnc, id, producto({ costo: 1 }))).rejects.toThrow(
-      /solo los cambian/,
+      /solo los cambian el dueño o el admin/,
     )
 
+    // Habilita y pone mínimo en su sede: sí; fijar un precio propio de sede: no.
     await guardarValoresSede(db, actorEnc, id, actor.sedeId, {
       habilitado: true,
-      precioVenta: 90_000,
-      stockMinimo: null,
+      precioVenta: null,
+      stockMinimo: 5_000,
     })
+    await expect(
+      guardarValoresSede(db, actorEnc, id, actor.sedeId, {
+        habilitado: true,
+        precioVenta: 70_000,
+        stockMinimo: 5_000,
+      }),
+    ).rejects.toThrow(/lo fijan el dueño o el admin/)
+    // Otra sede: ni siquiera tiene acceso.
     await expect(
       guardarValoresSede(db, actorEnc, id, campus.sedeId, {
         habilitado: false,
@@ -199,11 +207,7 @@ describe('encargado y catálogo', () => {
       }),
     ).rejects.toThrow(/acceso a esa sede/)
     const [fila] = (await listarProductos(db, actor.sedeId)).filas
-    expect(fila).toMatchObject({
-      nombre: 'Alfajor triple',
-      precioVenta: 90_000,
-      precioGeneral: 80_000,
-    })
+    expect(fila).toMatchObject({ nombre: 'Alfajor triple', precioVenta: 90_000 })
   })
 
   it('revisar: solo dueño/admin, marca revisado y queda el evento', async () => {

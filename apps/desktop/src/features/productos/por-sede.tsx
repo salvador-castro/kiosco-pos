@@ -28,7 +28,8 @@ import { useSesion } from '@/stores/sesion'
 
 /**
  * Per-sede values (enabled, own price, own min stock). Dueño/admin edit every sede; an
- * encargado only the sede of this caja (their price is always the sede's own).
+ * encargado only the sede of this caja, and only the enable switch and the min stock —
+ * the per-sede own price is set by dueño/admin.
  */
 export function ValoresPorSede({ producto }: { producto: ProductoDetalle }) {
   const actor = useActor()
@@ -54,6 +55,7 @@ export function ValoresPorSede({ producto }: { producto: ProductoDetalle }) {
             valores={v}
             esEstaSede={v.sedeId === actor.sedeId}
             editable={puede && (todas || v.sedeId === actor.sedeId)}
+            precioEditable={puede && todas}
           />
         ))}
       </CardContent>
@@ -66,11 +68,13 @@ function FilaSede({
   valores,
   esEstaSede,
   editable,
+  precioEditable,
 }: {
   producto: ProductoDetalle
   valores: ValoresEnSede
   esEstaSede: boolean
   editable: boolean
+  precioEditable: boolean
 }) {
   const actor = useActor()
   const queryClient = useQueryClient()
@@ -133,8 +137,13 @@ function FilaSede({
           aria-label={`Precio propio en ${valores.sedeNombre}`}
           inputMode="decimal"
           placeholder={`General ${formatPesosInput(producto.precioVenta)}`}
+          title={
+            editable && !precioEditable
+              ? 'El precio por sede lo fija el dueño o el admin'
+              : undefined
+          }
           value={precio}
-          disabled={!editable}
+          disabled={!precioEditable}
           onChange={(e) => setPrecio(e.target.value)}
         />
         <Input

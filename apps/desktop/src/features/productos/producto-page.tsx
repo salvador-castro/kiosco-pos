@@ -98,12 +98,14 @@ function FormularioProducto({
   stock: string | null
 }) {
   const actor = useActor()
-  // Encargado: general values (price, cost, IVA, min stock, stock control, active) are
-  // read-only on existing products; their sede's values go in "Por sede". On a new
-  // product they set the price (it also becomes their sede's own price) but no cost.
+  // Encargado: the cost, IVA, min stock, stock control and active switch are read-only on
+  // existing products (dueño/admin); the sale price they can change (`productos.precio`).
+  // On a new product they set the price (it also becomes their sede's own price) but no cost.
   const puedeGeneral = usePuede('productos.precio_general')
+  const puedePrecio = usePuede('productos.precio')
   const puedeStock = usePuede('stock.gestionar')
   const bloqueaGenerales = !!id && !puedeGeneral
+  const bloqueaPrecio = !!id && !puedePrecio
   const ayudaGeneral = (deTuSede: string) =>
     `Lo cambian el dueño o el admin. ${deTuSede} de tu sede está en «Por sede».`
   const navigate = useNavigate()
@@ -318,7 +320,7 @@ function FormularioProducto({
                   label={`Precio de venta${f.unidadVenta === 'kg' ? ' por kg' : ''}`}
                   error={errores.precio}
                   ayuda={
-                    bloqueaGenerales
+                    bloqueaPrecio
                       ? ayudaGeneral('El precio')
                       : redondeo.paso
                         ? `Redondeo a $${redondeo.paso / 100}`
@@ -329,7 +331,7 @@ function FormularioProducto({
                     id="precio"
                     inputMode="decimal"
                     className="font-semibold"
-                    disabled={bloqueaGenerales}
+                    disabled={bloqueaPrecio}
                     value={f.precio}
                     onChange={(e) => setPrecio(e.target.value)}
                   />
