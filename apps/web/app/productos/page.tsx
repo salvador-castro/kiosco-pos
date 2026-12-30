@@ -7,13 +7,11 @@ import { ActualizarPrecios } from '@/components/panel/actualizar-precios'
 import { EditarProducto } from '@/components/panel/editar-producto'
 import { useMe } from '@/components/panel/encabezado'
 import { Shell } from '@/components/panel/shell'
-import { Badge } from '@/components/ui/badge'
+import { BotonIcono, Campo, Filtro, Select, Tabla, Td, Th } from '@/components/panel/ui'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Combobox } from '@/components/ui/combobox'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { api } from '@/lib/cliente'
 import { avisarError, avisarExito } from '@/lib/toast'
 
@@ -114,15 +112,26 @@ export default function ProductosPage() {
   if (!me) return <p className="p-6 text-muted-foreground">Cargando…</p>
   const importa = me.permisos.includes('productos.precio_general')
   const masiva = me.permisos.includes('precios.actualizacion_masiva')
+  const activos = [busqueda.trim() !== '', pendientes].filter(Boolean).length
 
   return (
-    <Shell me={me} titulo="Productos">
+    <Shell
+      me={me}
+      titulo="Productos"
+      accion={
+        importa ? (
+          <Button onClick={() => setCreando((v) => !v)}>
+            <Plus /> Nuevo producto
+          </Button>
+        ) : undefined
+      }
+    >
       {importa && <Importar alTerminar={() => void cargar(busqueda, pendientes)} />}
       {masiva && <ActualizarPrecios alTerminar={() => void cargar(busqueda, pendientes)} />}
       {importa && creando && (
         <Dialog open onOpenChange={(o) => !o && setCreando(false)}>
-          <DialogContent className="max-w-3xl border-0 bg-transparent p-0 shadow-none">
-            <DialogTitle className="sr-only">Nuevo producto</DialogTitle>
+          <DialogContent className="max-w-3xl">
+            <DialogTitle className="text-title font-semibold">Nuevo producto</DialogTitle>
             <NuevoProducto
               onCerrar={() => setCreando(false)}
               onCreado={() => {
@@ -151,117 +160,126 @@ export default function ProductosPage() {
           </DialogContent>
         </Dialog>
       )}
-      <section className="flex flex-col gap-3">
-        <div className="flex items-end justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <h2 className="text-lg font-medium">Catálogo</h2>
-            {importa && (
-              <Button size="sm" onClick={() => setCreando((v) => !v)}>
-                <Plus className="size-4" />
-                Nuevo producto
-              </Button>
-            )}
-            <button
-              type="button"
-              className="text-sm text-muted-foreground underline-offset-2 hover:underline"
-              onClick={() => void exportar().catch(avisarError)}
-            >
-              Exportar a Excel (CSV)
-            </button>
-          </div>
-          <label className="ml-auto flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={pendientes}
-              onChange={(e) => {
-                setPagina(0)
-                setPendientes(e.target.checked)
-              }}
-            />
-            Pendientes de revisión
-          </label>
+
+      <Filtro activos={activos}>
+        <Campo label="Buscar" htmlFor="f-prod">
           <Input
-            className="max-w-xs"
-            placeholder="Buscar por nombre o código"
+            id="f-prod"
+            placeholder="Nombre o código"
             value={busqueda}
             onChange={(e) => {
               setPagina(0)
               setBusqueda(e.target.value)
             }}
           />
+        </Campo>
+        <Campo label="Estado" htmlFor="f-estado">
+          <Select
+            id="f-estado"
+            value={pendientes ? 'pendientes' : 'todos'}
+            onChange={(e) => {
+              setPagina(0)
+              setPendientes(e.target.value === 'pendientes')
+            }}
+          >
+            <option value="todos">Todos</option>
+            <option value="pendientes">Pendientes de revisión</option>
+          </Select>
+        </Campo>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => {
+            setPagina(0)
+            setBusqueda('')
+            setPendientes(false)
+          }}
+        >
+          Limpiar
+        </Button>
+        <Button type="button" variant="outline" onClick={() => void exportar().catch(avisarError)}>
+          <Download /> Exportar a Excel (CSV)
+        </Button>
+      </Filtro>
+
+      {productos && productos.length === 0 && (
+        <p className="text-muted-foreground">
+          {busqueda ? 'No hay productos con esa búsqueda.' : 'Todavía no hay productos.'}
+        </p>
+      )}
+      {productos && productos.length > 0 && (
+        <Tabla>
+          <thead>
+            <tr>
+              <Th className="hidden sm:table-cell">Código</Th>
+              <Th>Producto</Th>
+              <Th className="text-right">Precio</Th>
+              {importa && <Th className="text-right">Acción</Th>}
+            </tr>
+          </thead>
+          <tbody>
+            {productos.map((p) => (
+              <tr key={p.id} className={p.activo ? '' : 'text-muted-foreground'}>
+                <Td className="hidden font-mono text-note sm:table-cell">
+                  {p.codigos.join(' · ')}
+                </Td>
+                <Td className="font-medium">
+                  {p.nombre}
+                  {!p.activo && (
+                    <span className="ml-2 text-note font-normal text-muted-foreground">
+                      Inactivo
+                    </span>
+                  )}
+                  {p.revisionPendiente && (
+                    <span className="ml-2 text-note font-normal text-muted-foreground">
+                      A revisar
+                    </span>
+                  )}
+                </Td>
+                <Td className="text-right tabular-nums">{formatARS(p.precioVenta)}</Td>
+                {importa && (
+                  <Td>
+                    <div className="flex justify-end">
+                      <BotonIcono
+                        etiqueta={`Editar ${p.nombre}`}
+                        onClick={() => {
+                          setEditando(p.id)
+                          window.scrollTo({ top: 0, behavior: 'smooth' })
+                        }}
+                      >
+                        <Pencil className="size-5" />
+                      </BotonIcono>
+                    </div>
+                  </Td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </Tabla>
+      )}
+      {total > 0 && (
+        <div className="flex items-center justify-between gap-4 text-muted-foreground">
+          <span>
+            {pagina * porPagina + 1}–{Math.min(total, (pagina + 1) * porPagina)} de {total}
+          </span>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              disabled={pagina === 0}
+              onClick={() => setPagina((p) => Math.max(0, p - 1))}
+            >
+              Anterior
+            </Button>
+            <Button
+              variant="outline"
+              disabled={(pagina + 1) * porPagina >= total}
+              onClick={() => setPagina((p) => p + 1)}
+            >
+              Siguiente
+            </Button>
+          </div>
         </div>
-        {productos && productos.length === 0 && (
-          <p className="text-sm text-muted-foreground">
-            {busqueda ? 'No hay productos con esa búsqueda.' : 'Todavía no hay productos.'}
-          </p>
-        )}
-        {productos && productos.length > 0 && (
-          <div className="overflow-x-auto rounded-md border">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-left">
-                <tr>
-                  <th className="p-2 font-medium">Código</th>
-                  <th className="p-2 font-medium">Producto</th>
-                  <th className="p-2 text-right font-medium">Precio</th>
-                  {importa && <th className="w-16 p-2 text-right font-medium">Acción</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {productos.map((p) => (
-                  <tr key={p.id} className="border-t">
-                    <td className="p-2 font-mono text-xs">{p.codigos.join(' · ')}</td>
-                    <td className="p-2">
-                      {p.nombre} {!p.activo && <Badge variant="outline">inactivo</Badge>}
-                      {p.revisionPendiente && <Badge variant="secondary">a revisar</Badge>}
-                    </td>
-                    <td className="p-2 text-right tabular-nums">{formatARS(p.precioVenta)}</td>
-                    {importa && (
-                      <td className="p-2 text-right">
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          aria-label={`Editar ${p.nombre}`}
-                          onClick={() => {
-                            setEditando(p.id)
-                            window.scrollTo({ top: 0, behavior: 'smooth' })
-                          }}
-                        >
-                          <Pencil className="size-4" />
-                        </Button>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {total > 0 && (
-          <div className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
-            <span>
-              {pagina * porPagina + 1}–{Math.min(total, (pagina + 1) * porPagina)} de {total}
-            </span>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={pagina === 0}
-                onClick={() => setPagina((p) => Math.max(0, p - 1))}
-              >
-                Anterior
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={(pagina + 1) * porPagina >= total}
-                onClick={() => setPagina((p) => p + 1)}
-              >
-                Siguiente
-              </Button>
-            </div>
-          </div>
-        )}
-      </section>
+      )}
     </Shell>
   )
 }
@@ -314,48 +332,43 @@ function Importar({ alTerminar }: { alTerminar: () => void }) {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <button
-            type="button"
-            className="flex items-center gap-2 text-left"
-            onClick={() => setAbierto((v) => !v)}
-            aria-expanded={abierto}
-          >
-            {abierto ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
-            <CardTitle>Importar productos (CSV)</CardTitle>
-          </button>
-          <Button type="button" size="sm" variant="outline" onClick={descargarModelo}>
-            <Download className="size-4" /> Descargar modelo
-          </Button>
-        </div>
-        {abierto && (
-          <CardDescription>
-            Columnas: <b>nombre</b>, <b>codigo</b> (varios separados por espacio), <b>precio</b> (o
-            costo y margen), y opcionales categoria, proveedor, iva, unidad (unidad o kg), stock
-            inicial y stock minimo. Primero se muestra una vista previa; nada se guarda hasta
-            confirmar.
-          </CardDescription>
-        )}
-      </CardHeader>
+    <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <button
+          type="button"
+          className="flex items-center gap-2 text-left"
+          onClick={() => setAbierto((v) => !v)}
+          aria-expanded={abierto}
+        >
+          {abierto ? <ChevronDown className="size-5" /> : <ChevronRight className="size-5" />}
+          <span className="font-semibold">Importar productos (CSV)</span>
+        </button>
+        <Button type="button" variant="outline" onClick={descargarModelo}>
+          <Download /> Descargar modelo
+        </Button>
+      </div>
       {abierto && (
-        <CardContent className="flex flex-col gap-4">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="csv">Archivo</Label>
+        <p className="text-note text-muted-foreground">
+          Columnas: <b>nombre</b>, <b>codigo</b> (varios separados por espacio), <b>precio</b> (o
+          costo y margen), y opcionales categoria, proveedor, iva, unidad (unidad o kg), stock
+          inicial y stock minimo. Primero se muestra una vista previa; nada se guarda hasta
+          confirmar.
+        </p>
+      )}
+      {abierto && (
+        <div className="flex flex-col gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Campo label="Archivo" htmlFor="csv">
               <Input
                 id="csv"
                 type="file"
                 accept=".csv,text/csv"
                 onChange={(e) => void elegir(e.target.files?.[0])}
               />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="sede-stock">El stock inicial entra en</Label>
-              <select
+            </Campo>
+            <Campo label="El stock inicial entra en" htmlFor="sede-stock">
+              <Select
                 id="sede-stock"
-                className="h-9 rounded-md border bg-transparent px-3 text-sm"
                 value={sedeId}
                 onChange={(e) => {
                   setSedeId(e.target.value)
@@ -368,16 +381,14 @@ function Importar({ alTerminar }: { alTerminar: () => void }) {
                     {s.nombre}
                   </option>
                 ))}
-              </select>
-            </div>
+              </Select>
+            </Campo>
           </div>
-          {resultado?.errorArchivo && (
-            <p className="text-sm text-destructive">{resultado.errorArchivo}</p>
-          )}
+          {resultado?.errorArchivo && <p className="text-destructive">{resultado.errorArchivo}</p>}
           {resultado && !resultado.errorArchivo && (
-            <div className="flex flex-col gap-3 text-sm">
+            <div className="flex flex-col gap-3">
               {resultado.creados > 0 ? (
-                <p className="font-medium text-green-700">
+                <p className="font-medium">
                   Se importaron {resultado.creados} productos. Las cajas los reciben en la próxima
                   sincronización.
                 </p>
@@ -400,28 +411,27 @@ function Importar({ alTerminar }: { alTerminar: () => void }) {
                 </p>
               )}
               {resultado.codigosDescartados.length > 0 && (
-                <p className="text-amber-600 dark:text-amber-500">
+                <p className="text-muted-foreground">
                   Se omitieron {resultado.codigosDescartados.length} códigos no numéricos (el
-                  producto se importa igual, sin ese código):{' '}
-                  {resultado.codigosDescartados.join(', ')}
+                  producto se importa igual, sin ese código): {resultado.codigosDescartados.join(', ')}
                 </p>
               )}
               {resultado.errores.length > 0 && (
                 <div className="max-h-72 overflow-y-auto rounded-md border">
-                  <table className="w-full text-xs">
-                    <thead className="bg-muted/50 text-left">
+                  <table className="w-full border-collapse text-left">
+                    <thead>
                       <tr>
-                        <th className="p-2">Línea</th>
-                        <th className="p-2">Producto</th>
-                        <th className="p-2">Problema</th>
+                        <Th>Línea</Th>
+                        <Th>Producto</Th>
+                        <Th>Problema</Th>
                       </tr>
                     </thead>
                     <tbody>
                       {resultado.errores.map((e) => (
-                        <tr key={e.linea} className="border-t">
-                          <td className="p-2 tabular-nums">{e.linea}</td>
-                          <td className="p-2">{e.nombre}</td>
-                          <td className="p-2 text-destructive">{e.errores.join(' · ')}</td>
+                        <tr key={e.linea}>
+                          <Td className="tabular-nums">{e.linea}</Td>
+                          <Td>{e.nombre}</Td>
+                          <Td className="text-destructive">{e.errores.join(' · ')}</Td>
                         </tr>
                       ))}
                     </tbody>
@@ -439,9 +449,9 @@ function Importar({ alTerminar }: { alTerminar: () => void }) {
               )}
             </div>
           )}
-        </CardContent>
+        </div>
       )}
-    </Card>
+    </section>
   )
 }
 
@@ -500,41 +510,33 @@ function NuevoProducto({ onCerrar, onCreado }: { onCerrar: () => void; onCreado:
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Nuevo producto</CardTitle>
-        <CardDescription>
-          Alta manual. Para cargar muchos de una vez, usá la importación por CSV.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4 sm:grid-cols-2">
-        <div className="flex flex-col gap-1 sm:col-span-2">
-          <Label htmlFor="np-nombre">Nombre</Label>
+    <div className="flex flex-col gap-4">
+      <p className="text-muted-foreground">
+        Alta manual. Para cargar muchos de una vez, usá la importación por CSV.
+      </p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Campo label="Nombre" htmlFor="np-nombre" className="sm:col-span-2">
           <Input id="np-nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} />
-        </div>
-        <div className="flex flex-col gap-1 sm:col-span-2">
-          <Label htmlFor="np-codigos">Códigos de barra</Label>
+        </Campo>
+        <Campo label="Códigos de barra" htmlFor="np-codigos" className="sm:col-span-2">
           <Input
             id="np-codigos"
             value={codigos}
             onChange={(e) => setCodigos(e.target.value)}
             placeholder="Separados por coma o espacio (opcional)"
           />
-        </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="np-unidad">Unidad de venta</Label>
-          <select
+        </Campo>
+        <Campo label="Unidad de venta" htmlFor="np-unidad">
+          <Select
             id="np-unidad"
-            className="h-9 rounded-md border border-input bg-background px-3 text-sm"
             value={unidadVenta}
             onChange={(e) => setUnidadVenta(e.target.value as 'unidad' | 'kg')}
           >
             <option value="unidad">Por unidad</option>
             <option value="kg">Por kilo</option>
-          </select>
-        </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="np-categoria">Categoría</Label>
+          </Select>
+        </Campo>
+        <Campo label="Categoría" htmlFor="np-categoria">
           <Combobox
             id="np-categoria"
             value={categoriaId}
@@ -543,9 +545,8 @@ function NuevoProducto({ onCerrar, onCreado }: { onCerrar: () => void; onCreado:
             vacioLabel="Sin categoría"
             placeholder="Elegí una categoría"
           />
-        </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="np-costo">Costo</Label>
+        </Campo>
+        <Campo label="Costo" htmlFor="np-costo">
           <Input
             id="np-costo"
             inputMode="decimal"
@@ -553,9 +554,8 @@ function NuevoProducto({ onCerrar, onCreado }: { onCerrar: () => void; onCreado:
             onChange={(e) => setCosto(e.target.value)}
             placeholder="0,00"
           />
-        </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="np-precio">Precio de venta</Label>
+        </Campo>
+        <Campo label="Precio de venta" htmlFor="np-precio">
           <Input
             id="np-precio"
             inputMode="decimal"
@@ -563,20 +563,25 @@ function NuevoProducto({ onCerrar, onCreado }: { onCerrar: () => void; onCreado:
             onChange={(e) => setPrecio(e.target.value)}
             placeholder="0,00"
           />
-        </div>
-        <label className="flex items-center gap-2 text-sm sm:col-span-2">
-          <input type="checkbox" checked={activo} onChange={(e) => setActivo(e.target.checked)} />
+        </Campo>
+        <label className="flex items-center gap-2 sm:col-span-2">
+          <input
+            type="checkbox"
+            className="size-4"
+            checked={activo}
+            onChange={(e) => setActivo(e.target.checked)}
+          />
           Activo (se vende en la caja)
         </label>
-        <div className="flex gap-2 sm:col-span-2">
-          <Button onClick={() => void guardar()} disabled={enviando}>
-            Crear producto
-          </Button>
-          <Button variant="ghost" onClick={onCerrar}>
-            Cancelar
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
+      </div>
+      <div className="flex gap-2">
+        <Button onClick={() => void guardar()} disabled={enviando}>
+          Crear producto
+        </Button>
+        <Button variant="ghost" onClick={onCerrar}>
+          Cancelar
+        </Button>
+      </div>
+    </div>
   )
 }
