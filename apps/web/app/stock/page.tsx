@@ -131,12 +131,6 @@ export default function StockPage() {
           }}
         />
       )}
-      <p className="text-muted-foreground">
-        Lo que hay en cada sede, según lo que registraron las cajas (ventas, recepciones y ajustes).
-        Un producto falta cuando está en su mínimo o debajo; cada sede puede tener su propio mínimo.
-        Solo productos activos que controlan stock.
-      </p>
-
       <Filtro activos={activos}>
         <Campo label="Estado" htmlFor="f-estado">
           <Select

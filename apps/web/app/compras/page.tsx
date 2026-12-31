@@ -148,10 +148,6 @@ export default function ComprasPage() {
       <section className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
           <h2 className="text-title font-semibold">Envíos</h2>
-          <p className="text-muted-foreground">
-            El stock entra a la sede cuando una de sus cajas recibe el envío (menú Envíos de la
-            caja).
-          </p>
         </div>
         {envios?.length === 0 && <p className="text-muted-foreground">Sin envíos.</p>}
         {envios?.map((e) => (
@@ -401,10 +397,6 @@ function NuevaCompra({ sedes, alGuardar }: { sedes: Sede[]; alGuardar: () => Pro
     <Panel>
       <div className="flex flex-col gap-1">
         <h2 className="text-title font-semibold">Nueva compra</h2>
-        <p className="text-muted-foreground">
-          Actualiza el costo de cada producto y genera un envío por sede con lo que le repartas. Lo
-          que no se reparte queda &quot;sin asignar&quot;.
-        </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
         <Campo label="Proveedor" htmlFor="proveedor">
@@ -554,7 +546,6 @@ function EnvioManual({ sedes, alGuardar }: { sedes: Sede[]; alGuardar: () => Pro
     <Panel>
       <div className="flex flex-col gap-1">
         <h2 className="text-title font-semibold">Envío sin compra</h2>
-        <p className="text-muted-foreground">Mercadería que ya tenías y mandás a una sede.</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo label="Sede" htmlFor="envio-sede">

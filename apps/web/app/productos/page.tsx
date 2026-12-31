@@ -512,9 +512,6 @@ function NuevoProducto({ onCerrar, onCreado }: { onCerrar: () => void; onCreado:
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-muted-foreground">
-        Alta manual. Para cargar muchos de una vez, usá la importación por CSV.
-      </p>
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo label="Nombre" htmlFor="np-nombre" className="sm:col-span-2">
           <Input id="np-nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} />

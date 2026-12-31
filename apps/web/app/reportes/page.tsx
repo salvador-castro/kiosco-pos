@@ -237,11 +237,6 @@ export default function ReportesPage() {
 
   return (
     <Shell me={me} titulo="Reportes">
-      <p className="text-muted-foreground">
-        Ventas sincronizadas de todas las cajas (las que se hicieron sin internet aparecen cuando
-        suben). Días de Argentina.
-      </p>
-
       <Filtro activos={activos}>
         <Campo label="Desde" htmlFor="desde">
           <Input id="desde" type="date" value={desde} onChange={(e) => setDesde(e.target.value)} />

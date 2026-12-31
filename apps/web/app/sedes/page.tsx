@@ -328,9 +328,6 @@ function NuevaSede({ alCrear }: { alCrear: () => Promise<void> }) {
     <Panel>
       <div className="flex flex-col gap-1">
         <h2 className="text-title font-semibold">Nueva sede</h2>
-        <p className="text-muted-foreground">
-          Los datos fiscales de la sede (si factura con otro CUIT) se cargan más adelante.
-        </p>
       </div>
       <form
         className="grid gap-4 sm:grid-cols-[2fr_1fr_3fr_auto] sm:items-end"

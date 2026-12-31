@@ -16,10 +16,6 @@ export default function CategoriasPage() {
 
   return (
     <Shell me={me} titulo="Categorías">
-      <p className="text-muted-foreground">
-        Crear, renombrar o eliminar las categorías del catálogo. Al eliminar una, los productos que
-        la usaban quedan sin categoría. Las cajas lo reciben en la próxima sincronización.
-      </p>
       <GestionTaxonomia base="categorias" clave="categorias" singular="categoría" />
     </Shell>
   )

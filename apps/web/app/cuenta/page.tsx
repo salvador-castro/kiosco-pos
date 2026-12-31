@@ -57,11 +57,6 @@ export default function CuentaPage() {
       <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-6">
         <div className="flex flex-col gap-1">
           <h2 className="text-title font-semibold">Códigos de recuperación (2FA)</h2>
-          <p className="text-muted-foreground">
-            Sirven para entrar al panel si perdés el teléfono con la app de autenticación. Cada
-            código se usa una sola vez. Cuando se te estén por acabar, generá nuevos; al hacerlo,
-            los anteriores dejan de funcionar.
-          </p>
         </div>
         {codigos ? (
           <>

@@ -143,8 +143,7 @@ export default function FacturacionPage() {
               extra={<Nota>{AMBIENTE_LABEL[estado.ambiente]}</Nota>}
             >
               {estado.conteo.autorizados} autorizados · {estado.conteo.pendientes} pendientes ·{' '}
-              {estado.conteo.rechazados} rechazados. Las ventas se facturan solas al llegar al
-              servidor; las que se hicieron sin internet, cuando vuelve.
+              {estado.conteo.rechazados} rechazados.
             </Encabezado>
             {puede && (
               <Button
@@ -173,10 +172,7 @@ export default function FacturacionPage() {
           </Panel>
 
           <Panel>
-            <Encabezado titulo="Sedes">
-              Al activar una sede, se facturan las ventas desde ese momento. Para pasar del sistema
-              anterior, activala con el sistema anterior ya apagado.
-            </Encabezado>
+            <Encabezado titulo="Sedes" />
             {estado.sedes.map((s) => (
               <div key={s.id} className="flex flex-col gap-2 border-b border-border pb-4">
                 <div className="flex flex-wrap items-center gap-3">
@@ -214,7 +210,7 @@ export default function FacturacionPage() {
                         if (
                           activa &&
                           !(await confirmar(
-                            `Desde ahora, cada venta de ${s.nombre} se factura ante ARCA (${AMBIENTE_LABEL[estado.ambiente]}). ¿Activar?`,
+                            `Desde ahora, cada venta de ${s.nombre} se factura ante ARCA (${AMBIENTE_LABEL[estado.ambiente]}). Si venías del sistema anterior, apagalo antes de activar. ¿Activar?`,
                             { confirmar: 'Activar', tono: 'normal' },
                           ))
                         )
@@ -249,9 +245,7 @@ export default function FacturacionPage() {
           <Certificados estado={estado} puede={puede} alGuardar={cargar} />
 
           <Panel>
-            <Encabezado titulo="Comprobantes a revisar">
-              Pendientes (sin internet o ARCA caído: se reintentan solos) y rechazados por ARCA.
-            </Encabezado>
+            <Encabezado titulo="Comprobantes a revisar" />
             {estado.problemas.length === 0 ? (
               <p className="text-muted-foreground">Nada para revisar.</p>
             ) : (
@@ -537,10 +531,7 @@ function Certificados({
   }
   return (
     <Panel>
-      <Encabezado titulo="Certificados de ARCA">
-        Uno por CUIT y ambiente. La clave privada se guarda cifrada en el servidor y no se puede
-        descargar.
-      </Encabezado>
+      <Encabezado titulo="Certificados de ARCA" />
       {estado.certificados.length === 0 && (
         <p className="text-muted-foreground">Todavía no hay certificados.</p>
       )}

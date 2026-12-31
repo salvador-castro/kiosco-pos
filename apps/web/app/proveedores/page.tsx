@@ -16,10 +16,6 @@ export default function ProveedoresPage() {
 
   return (
     <Shell me={me} titulo="Proveedores">
-      <p className="text-muted-foreground">
-        Crear, renombrar o eliminar los proveedores del catálogo. Al eliminar uno, los productos que
-        lo usaban quedan sin proveedor. Las cajas lo reciben en la próxima sincronización.
-      </p>
       <GestionTaxonomia base="proveedores" clave="proveedores" singular="proveedor" />
     </Shell>
   )
