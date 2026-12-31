@@ -39,8 +39,8 @@ interface Seccion {
 const esAdmin = (me: Me) => me.perfil.rol === 'admin'
 
 const SECCIONES: Seccion[] = [
-  { ruta: '/reportes', nombre: 'Reportes', icono: BarChart3 },
   { ruta: '/', nombre: 'Inicio', icono: LayoutDashboard },
+  { ruta: '/reportes', nombre: 'Reportes', icono: BarChart3 },
   { ruta: '/sedes', nombre: 'Sedes y cajas', icono: Store, ver: esAdmin },
   { ruta: '/productos', nombre: 'Productos', icono: Package },
   { ruta: '/categorias', nombre: 'Categorías', icono: Tags },
@@ -96,7 +96,7 @@ export function Shell({
   const activo = (r: string) => (r === '/' ? ruta === '/' : ruta === r || ruta.startsWith(`${r}/`))
 
   const nav = (
-    <nav className="flex flex-1 flex-col gap-1 px-4 py-4">
+    <nav className="flex flex-1 flex-col gap-2 px-4 py-4">
       {SECCIONES.filter((s) => !s.ver || s.ver(me)).map((s) => {
         const Icono = s.icono
         return (
@@ -122,10 +122,7 @@ export function Shell({
   const marca = (
     <div className="flex h-16 items-center gap-3 border-b border-sidebar-border px-6">
       <Image src="/logo.png" alt="Albert" width={36} height={36} className="size-9" />
-      <div className="min-w-0">
-        <p className="truncate text-sm font-semibold text-foreground">{me.comercio.razonSocial}</p>
-        <p className="text-xs text-muted-foreground">Albert</p>
-      </div>
+      <p className="text-lg font-semibold text-foreground">Albert</p>
     </div>
   )
 
@@ -166,6 +163,10 @@ export function Shell({
           >
             {abierto ? <X className="size-5" /> : <Menu className="size-5" />}
           </button>
+          {/* Business name: shown in full when it fits, truncated only when there is no room. */}
+          <p className="min-w-0 truncate text-base font-semibold" title={me.comercio.razonSocial}>
+            {me.comercio.razonSocial}
+          </p>
           <div className="ml-auto flex items-center gap-3">
             <BotonTema />
             <div className="flex items-center gap-2">
@@ -187,7 +188,7 @@ export function Shell({
             </button>
           </div>
         </header>
-        <main className="flex w-full max-w-[1152px] flex-1 flex-col gap-6 px-6 py-6">
+        <main className="flex w-full flex-1 flex-col gap-6 px-6 py-6">
           {titulo && <Titulo accion={accion}>{titulo}</Titulo>}
           {children}
         </main>
