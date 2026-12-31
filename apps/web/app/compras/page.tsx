@@ -180,7 +180,11 @@ export default function ComprasPage() {
                   <Td>{c.proveedor ?? '—'}</Td>
                   <Td>
                     {c.numeroComprobante ?? '—'}
-                    {c.anulada && <span className="ml-2"><Nota>Anulada</Nota></span>}
+                    {c.anulada && (
+                      <span className="ml-2">
+                        <Nota>Anulada</Nota>
+                      </span>
+                    )}
                   </Td>
                   <Td className="text-right tabular-nums">{c.items}</Td>
                   <Td className="text-right tabular-nums">{formatARS(c.total)}</Td>
@@ -244,7 +248,11 @@ function EnvioCard({ envio: e, alCambiar }: { envio: Envio; alCambiar: () => Pro
               <tr key={i.productoId}>
                 <Td className={difiere ? 'font-medium' : ''}>
                   {i.producto}
-                  {difiere && <span className="ml-2"><Nota>no coincide</Nota></span>}
+                  {difiere && (
+                    <span className="ml-2">
+                      <Nota>no coincide</Nota>
+                    </span>
+                  )}
                 </Td>
                 <Td className="text-right tabular-nums">{cant(i.enviado)}</Td>
                 <Td className="text-right tabular-nums">
@@ -408,9 +416,7 @@ function NuevaCompra({ sedes, alGuardar }: { sedes: Sede[]; alGuardar: () => Pro
             vacioLabel="— Sin proveedor —"
             placeholder="Elegí un proveedor"
           />
-          {proveedores.length === 0 && (
-            <Nota>Cargá proveedores en la sección Proveedores.</Nota>
-          )}
+          {proveedores.length === 0 && <Nota>Cargá proveedores en la sección Proveedores.</Nota>}
         </Campo>
         <Campo label="Comprobante" htmlFor="comprobante">
           <Input

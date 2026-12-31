@@ -413,7 +413,8 @@ function Importar({ alTerminar }: { alTerminar: () => void }) {
               {resultado.codigosDescartados.length > 0 && (
                 <p className="text-muted-foreground">
                   Se omitieron {resultado.codigosDescartados.length} códigos no numéricos (el
-                  producto se importa igual, sin ese código): {resultado.codigosDescartados.join(', ')}
+                  producto se importa igual, sin ese código):{' '}
+                  {resultado.codigosDescartados.join(', ')}
                 </p>
               )}
               {resultado.errores.length > 0 && (

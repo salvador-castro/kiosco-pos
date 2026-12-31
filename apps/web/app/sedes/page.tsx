@@ -240,7 +240,9 @@ export default function SedesPage() {
                         <span
                           className="text-note text-muted-foreground"
                           title={
-                            c.ultimaSync ? new Date(c.ultimaSync).toLocaleString('es-AR') : undefined
+                            c.ultimaSync
+                              ? new Date(c.ultimaSync).toLocaleString('es-AR')
+                              : undefined
                           }
                         >
                           {haceCuanto(c.ultimaSync)}
@@ -263,7 +265,10 @@ export default function SedesPage() {
                           >
                             <Pencil className="size-5" />
                           </BotonIcono>
-                          <BotonIcono etiqueta="Eliminar caja" onClick={() => void eliminarCaja(s, c)}>
+                          <BotonIcono
+                            etiqueta="Eliminar caja"
+                            onClick={() => void eliminarCaja(s, c)}
+                          >
                             <Trash2 className="size-5" />
                           </BotonIcono>
                         </span>
@@ -659,7 +664,10 @@ function EditarDatosFiscales({
           onChange={(e) => setRazonSocial(e.target.value)}
         />
       </Campo>
-      <Campo label={`CUIT${cuits.length > 0 ? ' (certificado)' : ''}`} htmlFor={`fi-cuit-${sede.id}`}>
+      <Campo
+        label={`CUIT${cuits.length > 0 ? ' (certificado)' : ''}`}
+        htmlFor={`fi-cuit-${sede.id}`}
+      >
         {cuits.length > 0 ? (
           <Select id={`fi-cuit-${sede.id}`} value={cuit} onChange={(e) => setCuit(e.target.value)}>
             {cuit && !cuits.includes(cuit) && <option value={cuit}>{formatCuit(cuit)}</option>}

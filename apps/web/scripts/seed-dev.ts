@@ -98,11 +98,38 @@ async function main() {
   const cajeroId = randomUUID()
   const inactivoId = randomUUID()
   await db.insert(schema.perfiles).values([
-    { id: adminId, comercioId, nombre: 'Admin Prueba', email: 'admin@dev.local', rol: 'admin', pinHash: pinGestionHash },
-    { id: duenioId, comercioId, nombre: 'Dueño Prueba', email: 'duenio@dev.local', rol: 'duenio', pinHash: pinGestionHash },
-    { id: encargadoId, comercioId, nombre: 'Encargada Medrano', rol: 'encargado', pinHash: pinGestionHash },
+    {
+      id: adminId,
+      comercioId,
+      nombre: 'Admin Prueba',
+      email: 'admin@dev.local',
+      rol: 'admin',
+      pinHash: pinGestionHash,
+    },
+    {
+      id: duenioId,
+      comercioId,
+      nombre: 'Dueño Prueba',
+      email: 'duenio@dev.local',
+      rol: 'duenio',
+      pinHash: pinGestionHash,
+    },
+    {
+      id: encargadoId,
+      comercioId,
+      nombre: 'Encargada Medrano',
+      rol: 'encargado',
+      pinHash: pinGestionHash,
+    },
     { id: cajeroId, comercioId, nombre: 'Cajero Campus', rol: 'cajero', pinHash },
-    { id: inactivoId, comercioId, nombre: 'Cajero Inactivo', rol: 'cajero', pinHash, activo: false },
+    {
+      id: inactivoId,
+      comercioId,
+      nombre: 'Cajero Inactivo',
+      rol: 'cajero',
+      pinHash,
+      activo: false,
+    },
   ])
   await db.insert(schema.credenciales).values([
     { perfilId: adminId, passwordHash: claveAdmin, totpConfirmadoEn: new Date() },
@@ -174,10 +201,48 @@ async function main() {
   const turnoCamHoy = randomUUID()
   const turnoCamSem = randomUUID()
   await db.insert(schema.turnos).values([
-    { id: turnoMedSem, comercioId, sedeId: medrano, cajaId: cajasMedrano[0]!.id, numero: 1, perfilId: encargadoId, abiertoEn: alaHora(7, 8), estado: 'cerrado', cerradoEn: alaHora(7, 18) },
-    { id: turnoMedHoy, comercioId, sedeId: medrano, cajaId: cajasMedrano[0]!.id, numero: 2, perfilId: encargadoId, abiertoEn: alaHora(0, 8), estado: 'abierto' },
-    { id: turnoCamSem, comercioId, sedeId: campus, cajaId: cajasCampus[0]!.id, numero: 1, perfilId: cajeroId, abiertoEn: alaHora(7, 8), estado: 'cerrado', cerradoEn: alaHora(7, 18) },
-    { id: turnoCamHoy, comercioId, sedeId: campus, cajaId: cajasCampus[0]!.id, numero: 2, perfilId: cajeroId, abiertoEn: alaHora(0, 8), estado: 'abierto' },
+    {
+      id: turnoMedSem,
+      comercioId,
+      sedeId: medrano,
+      cajaId: cajasMedrano[0]!.id,
+      numero: 1,
+      perfilId: encargadoId,
+      abiertoEn: alaHora(7, 8),
+      estado: 'cerrado',
+      cerradoEn: alaHora(7, 18),
+    },
+    {
+      id: turnoMedHoy,
+      comercioId,
+      sedeId: medrano,
+      cajaId: cajasMedrano[0]!.id,
+      numero: 2,
+      perfilId: encargadoId,
+      abiertoEn: alaHora(0, 8),
+      estado: 'abierto',
+    },
+    {
+      id: turnoCamSem,
+      comercioId,
+      sedeId: campus,
+      cajaId: cajasCampus[0]!.id,
+      numero: 1,
+      perfilId: cajeroId,
+      abiertoEn: alaHora(7, 8),
+      estado: 'cerrado',
+      cerradoEn: alaHora(7, 18),
+    },
+    {
+      id: turnoCamHoy,
+      comercioId,
+      sedeId: campus,
+      cajaId: cajasCampus[0]!.id,
+      numero: 2,
+      perfilId: cajeroId,
+      abiertoEn: alaHora(0, 8),
+      estado: 'abierto',
+    },
   ])
 
   // --- Ventas de hoy y del mismo día de la semana pasada ---
@@ -274,11 +339,11 @@ async function main() {
   await db.insert(schema.ventaItems).values(items)
   await db.insert(schema.ventaPagos).values(pagos)
 
-  const totalHoy = ventas
-    .filter((v) => v.fecha! >= alaHora(0, 0))
-    .reduce((s, v) => s + v.total!, 0)
+  const totalHoy = ventas.filter((v) => v.fecha! >= alaHora(0, 0)).reduce((s, v) => s + v.total!, 0)
   console.log(`✔ Seed listo: ${ventas.length} ventas (${items.length} ítems).`)
-  console.log(`  Hoy: ${ventas.filter((v) => v.fecha! >= alaHora(0, 0)).length} ventas, total ${(totalHoy / 100).toLocaleString('es-AR')} pesos.`)
+  console.log(
+    `  Hoy: ${ventas.filter((v) => v.fecha! >= alaHora(0, 0)).length} ventas, total ${(totalHoy / 100).toLocaleString('es-AR')} pesos.`,
+  )
   console.log('  Credenciales de prueba (base local):')
   console.log(`    admin  → admin@dev.local  / ${CLAVE_ADMIN}  (PIN ${PIN_GESTION})`)
   console.log(`    dueño  → duenio@dev.local / ${CLAVE_ADMIN}  (PIN ${PIN_GESTION})`)

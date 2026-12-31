@@ -63,7 +63,15 @@ function Panel({ children }: { children: ReactNode }) {
     </section>
   )
 }
-function Encabezado({ titulo, extra, children }: { titulo: string; extra?: ReactNode; children?: ReactNode }) {
+function Encabezado({
+  titulo,
+  extra,
+  children,
+}: {
+  titulo: string
+  extra?: ReactNode
+  children?: ReactNode
+}) {
   return (
     <div className="flex flex-col gap-1">
       <h2 className="flex flex-wrap items-center gap-2 text-title font-semibold">
@@ -130,7 +138,10 @@ export default function FacturacionPage() {
       {estado && (
         <>
           <Panel>
-            <Encabezado titulo="Facturación electrónica" extra={<Nota>{AMBIENTE_LABEL[estado.ambiente]}</Nota>}>
+            <Encabezado
+              titulo="Facturación electrónica"
+              extra={<Nota>{AMBIENTE_LABEL[estado.ambiente]}</Nota>}
+            >
               {estado.conteo.autorizados} autorizados · {estado.conteo.pendientes} pendientes ·{' '}
               {estado.conteo.rechazados} rechazados. Las ventas se facturan solas al llegar al
               servidor; las que se hicieron sin internet, cuando vuelve.

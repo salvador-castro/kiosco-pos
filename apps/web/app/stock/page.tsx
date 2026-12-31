@@ -115,7 +115,9 @@ export default function StockPage() {
   if (!me) return <p className="p-6 text-muted-foreground">Cargando…</p>
 
   const puedeAjustar = me.permisos.includes('stock.gestionar')
-  const activos = [busqueda.trim() !== '', proveedorId !== '', !soloFaltantes].filter(Boolean).length
+  const activos = [busqueda.trim() !== '', proveedorId !== '', !soloFaltantes].filter(
+    Boolean,
+  ).length
 
   return (
     <Shell me={me} titulo="Stock">
