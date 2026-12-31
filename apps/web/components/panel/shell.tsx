@@ -163,10 +163,6 @@ export function Shell({
           >
             {abierto ? <X className="size-5" /> : <Menu className="size-5" />}
           </button>
-          {/* Business name: shown in full when it fits, truncated only when there is no room. */}
-          <p className="min-w-0 truncate text-base font-semibold" title={me.comercio.razonSocial}>
-            {me.comercio.razonSocial}
-          </p>
           <div className="ml-auto flex items-center gap-3">
             <BotonTema />
             <div className="flex items-center gap-2">
