@@ -183,8 +183,14 @@ export default function FacturacionPage() {
                       {s.puntoVenta ? ` · Punto de venta ${s.puntoVenta}` : ''}
                     </div>
                     {s.faltan.length > 0 && (
-                      <div className="text-note text-muted-foreground">
-                        Falta: {s.faltan.join(', ')}
+                      <div
+                        className={`text-note ${
+                          s.facturacionDesde ? 'text-destructive' : 'text-muted-foreground'
+                        }`}
+                      >
+                        {s.facturacionDesde
+                          ? `Esta sede factura pero le faltan datos del emisor: ${s.faltan.join(', ')}. Completalos.`
+                          : `Falta: ${s.faltan.join(', ')}`}
                       </div>
                     )}
                   </div>
@@ -334,6 +340,7 @@ function FiscalSede({
   const [ingresosBrutos, setIngresosBrutos] = useState(sede.ingresosBrutos ?? '')
   const [puntoVenta, setPuntoVenta] = useState(sede.puntoVenta ? String(sede.puntoVenta) : '')
   const [inicioActividades, setInicio] = useState(sede.inicioActividades ?? '')
+  const [errorFecha, setErrorFecha] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [trayendo, setTrayendo] = useState(false)
 
@@ -382,6 +389,13 @@ function FiscalSede({
 
   async function guardar(e: FormEvent) {
     e.preventDefault()
+    // Inicio de actividades is required once the sede has a fiscal identity (see API).
+    const tieneFiscal = !!(razonSocial.trim() || cuit.trim() || condicionIva || puntoVenta.trim())
+    if (tieneFiscal && !inicioActividades.trim()) {
+      setErrorFecha('Ingresá la fecha de inicio de actividades')
+      return
+    }
+    setErrorFecha('')
     setEnviando(true)
     try {
       await api(`/api/sedes/${sede.id}/fiscal`, {
@@ -391,7 +405,7 @@ function FiscalSede({
           cuit,
           condicionIva,
           ingresosBrutos,
-          inicioActividades: inicioActividades || null,
+          inicioActividades,
           puntoVenta,
         },
       })
@@ -472,7 +486,15 @@ function FiscalSede({
         />
       </Campo>
       <Campo label="Inicio de actividades">
-        <Input type="date" value={inicioActividades} onChange={(e) => setInicio(e.target.value)} />
+        <Input
+          type="date"
+          value={inicioActividades}
+          onChange={(e) => {
+            setInicio(e.target.value)
+            setErrorFecha('')
+          }}
+        />
+        {errorFecha && <p className="mt-1 text-note text-destructive">{errorFecha}</p>}
       </Campo>
       <div className="flex items-end gap-2">
         <Button type="submit" disabled={enviando}>

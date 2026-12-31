@@ -52,6 +52,27 @@ describe('sedes y cajas', () => {
     ).toEqual(['puntoVenta'])
   })
 
+  it('inicio de actividades en shared: opcional (vacío → null, formato validado)', () => {
+    // Este schema lo comparten las cajas: acá la fecha es opcional. La obligación para
+    // facturar vive solo en el panel (datosFiscalesPanelSchema), no en shared.
+    const base = { nombre: 'Medrano', codigo: 'MED', domicilio: '' }
+    const fiscal = {
+      ...base,
+      razonSocial: 'Kiosco Medrano SRL',
+      cuit: '20-11111111-2',
+      condicionIva: 'responsable_inscripto' as const,
+    }
+    expect(sedeSchema.parse({ ...fiscal, inicioActividades: '' }).inicioActividades).toBeNull()
+    expect(sedeSchema.parse({ ...fiscal, inicioActividades: '2024-03-01' }).inicioActividades).toBe(
+      '2024-03-01',
+    )
+    expect(
+      sedeSchema
+        .safeParse({ ...fiscal, inicioActividades: '01/03/2024' })
+        .error?.issues.map((i) => i.path.join('.')),
+    ).toEqual(['inicioActividades'])
+  })
+
   it('emisor: la sede con CUIT propio, si no el comercio', () => {
     const comercio = {
       razonSocial: 'Comercio SA',

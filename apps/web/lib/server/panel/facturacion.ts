@@ -26,9 +26,11 @@ function faltantes(
 ): string[] {
   const cuit = s.cuit ?? c.cuit
   const condicion = s.cuit ? s.condicionIva : (s.condicionIva ?? c.condicionIva)
+  const inicio = s.cuit ? s.inicioActividades : (s.inicioActividades ?? c.inicioActividades)
   const out: string[] = []
   if (!cuit) out.push('CUIT')
   if (!condicion) out.push('condición frente al IVA')
+  if (!inicio) out.push('inicio de actividades')
   if (!s.puntoVenta) out.push('punto de venta')
   if (cuit && !certificados.some((x) => x.cuit === cuit && x.ambiente === c.ambiente)) {
     out.push(`certificado de ${c.ambiente === 'produccion' ? 'producción' : 'homologación'}`)

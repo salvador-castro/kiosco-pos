@@ -197,7 +197,12 @@ beforeAll(async () => {
   ;({ db } = await crearDbPrueba())
   const [c] = await db
     .insert(comercios)
-    .values({ razonSocial: 'Buffet SRL', cuit: CUIT, condicionIva: 'responsable_inscripto' })
+    .values({
+      razonSocial: 'Buffet SRL',
+      cuit: CUIT,
+      condicionIva: 'responsable_inscripto',
+      inicioActividades: '2014-03-28',
+    })
     .returning()
   comercioId = c!.id
   const [s] = await db
