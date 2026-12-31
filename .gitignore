@@ -38,3 +38,4 @@ apps/web/.monitoreo-estado.json
 apps/web/test-results/
 apps/web/playwright-report/
 apps/web/playwright/.cache/
+apps/web/e2e/.auth/

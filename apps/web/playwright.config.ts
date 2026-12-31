@@ -31,6 +31,15 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
+  projects: [
+    { name: 'setup', testMatch: /auth\.setup\.ts/ },
+    {
+      name: 'e2e',
+      testIgnore: /auth\.setup\.ts/,
+      dependencies: ['setup'],
+      use: { storageState: 'e2e/.auth/admin.json' },
+    },
+  ],
   webServer: {
     command: 'pnpm dev',
     url: `${baseURL}/login`,
