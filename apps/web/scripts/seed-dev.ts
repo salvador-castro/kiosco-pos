@@ -9,13 +9,15 @@
  * mismo día de la semana pasada. Las credenciales de prueba se imprimen al final (base local).
  */
 import { randomUUID } from 'node:crypto'
+import { cifrar, claveDeEnv } from '../lib/server/cifrado'
 import { hashPassword, hashPin } from '../lib/server/credenciales'
 import * as schema from '../lib/server/db/schema'
 import { conectar, describir } from './lib/db'
+import { DEV_CLAVE, DEV_PIN, DEV_PIN_GESTION, DEV_TOTP_SECRET } from './dev-constants'
 
-const CLAVE_ADMIN = 'albert-dev-123456'
-const PIN = '1234'
-const PIN_GESTION = '246810'
+const CLAVE_ADMIN = DEV_CLAVE
+const PIN = DEV_PIN
+const PIN_GESTION = DEV_PIN_GESTION
 
 function exigirLocal(url: string) {
   const host = new URL(url).hostname
@@ -42,6 +44,7 @@ async function main() {
     process.exit(1)
   }
   exigirLocal(url)
+  claveDeEnv() // fail fast if ENCRYPTION_KEY is missing, before truncating anything
   const { db, cliente } = conectar()
   console.log(`Base: ${describir(url)}`)
 
@@ -131,9 +134,22 @@ async function main() {
       activo: false,
     },
   ])
+  // Known TOTP secret (encrypted at rest, per-perfil AAD) so the e2e suite logs in for real.
+  const clave = claveDeEnv()
+  const totpDe = (perfilId: string) => cifrar(DEV_TOTP_SECRET, clave, `totp:${perfilId}`)
   await db.insert(schema.credenciales).values([
-    { perfilId: adminId, passwordHash: claveAdmin, totpConfirmadoEn: new Date() },
-    { perfilId: duenioId, passwordHash: claveDuenio, totpConfirmadoEn: new Date() },
+    {
+      perfilId: adminId,
+      passwordHash: claveAdmin,
+      totpSecreto: totpDe(adminId),
+      totpConfirmadoEn: new Date(),
+    },
+    {
+      perfilId: duenioId,
+      passwordHash: claveDuenio,
+      totpSecreto: totpDe(duenioId),
+      totpConfirmadoEn: new Date(),
+    },
   ])
   await db.insert(schema.perfilSedes).values([
     { comercioId, perfilId: encargadoId, sedeId: medrano },
