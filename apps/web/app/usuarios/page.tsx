@@ -9,22 +9,20 @@ import {
   ROLES_TODAS_LAS_SEDES,
   type Rol,
 } from '@kiosco/shared'
-import { useCallback, useEffect, useState } from 'react'
+import { Pencil, Power, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useMe } from '@/components/panel/encabezado'
 import { Shell } from '@/components/panel/shell'
-import { Badge } from '@/components/ui/badge'
+import { BotonIcono, Campo, Filtro, Select, Tabla, Td, Th } from '@/components/panel/ui'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { api } from '@/lib/cliente'
 import { avisarError, avisarExito } from '@/lib/toast'
 
@@ -50,16 +48,34 @@ type Modal =
   | { tipo: 'password'; u: Usuario }
   | null
 
+type Estado = 'todos' | 'activos' | 'inactivos'
+
 const pistaPin = (rol: Rol) => {
   const { min, max } = PIN_LARGO[rol]
   return min === max ? `${min} dígitos` : `${min} a ${max} dígitos`
 }
+
+/** Case- and accent-insensitive text, for the name search. */
+const norm = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+
+const sedeTexto = (u: Usuario) =>
+  u.todasLasSedes ? 'Todas' : u.sedes.map((s) => s.nombre).join(', ') || 'Sin sede'
 
 export default function UsuariosPage() {
   const { me, error } = useMe()
   const [usuarios, setUsuarios] = useState<Usuario[] | null>(null)
   const [sedes, setSedes] = useState<SedeOpc[]>([])
   const [modal, setModal] = useState<Modal>(null)
+
+  // Filters (collapsed by default).
+  const [q, setQ] = useState('')
+  const [fRol, setFRol] = useState<'' | Rol>('')
+  const [fSede, setFSede] = useState('')
+  const [fEstado, setFEstado] = useState<Estado>('todos')
 
   const cargar = useCallback(async () => {
     try {
@@ -79,6 +95,19 @@ export default function UsuariosPage() {
     void cargar()
   }, [me, cargar])
 
+  const filtrados = useMemo(() => {
+    if (!usuarios) return null
+    const texto = norm(q.trim())
+    return usuarios.filter((u) => {
+      if (texto && !norm(u.nombre).includes(texto)) return false
+      if (fRol && u.rol !== fRol) return false
+      if (fSede && !(u.todasLasSedes || u.sedes.some((s) => s.id === fSede))) return false
+      if (fEstado === 'activos' && !u.activo) return false
+      if (fEstado === 'inactivos' && u.activo) return false
+      return true
+    })
+  }, [usuarios, q, fRol, fSede, fEstado])
+
   if (error)
     return (
       <p className="p-6 text-muted-foreground">
@@ -88,6 +117,16 @@ export default function UsuariosPage() {
   if (!me) return <p className="p-6 text-muted-foreground">Cargando…</p>
 
   const puedeAdmin = me.perfil.rol === 'admin'
+  const activos = [q.trim() !== '', fRol !== '', fSede !== '', fEstado !== 'todos'].filter(
+    Boolean,
+  ).length
+
+  const limpiar = () => {
+    setQ('')
+    setFRol('')
+    setFSede('')
+    setFEstado('todos')
+  }
 
   async function accion(fn: () => Promise<unknown>, ok: string) {
     try {
@@ -101,96 +140,127 @@ export default function UsuariosPage() {
   }
 
   return (
-    <Shell me={me} titulo="Usuarios">
-      <Card>
-        <CardHeader>
-          <CardTitle>Usuarios</CardTitle>
-          <CardDescription>
-            Quiénes entran al panel y a las cajas. Al panel entran solo administradores y dueños,
-            con email y contraseña; a las cajas, con PIN. El PIN viaja por HTTPS, se guarda cifrado
-            y baja a las cajas en la próxima sincronización.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <div>
-            <Button size="sm" onClick={() => setModal({ tipo: 'nuevo' })}>
-              Nuevo usuario
-            </Button>
-          </div>
-          {usuarios?.map((u) => (
-            <div key={u.id} className="flex flex-wrap items-start gap-3 border-b pb-3">
-              <div className="min-w-56 flex-1">
-                <div className="flex flex-wrap items-center gap-2 font-medium">
+    <Shell
+      me={me}
+      titulo="Usuarios"
+      accion={<Button onClick={() => setModal({ tipo: 'nuevo' })}>Nuevo usuario</Button>}
+    >
+      <Filtro activos={activos}>
+        <Campo label="Nombre" htmlFor="f-nombre">
+          <Input
+            id="f-nombre"
+            placeholder="Buscar por nombre"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </Campo>
+        <Campo label="Rol" htmlFor="f-rol">
+          <Select id="f-rol" value={fRol} onChange={(e) => setFRol(e.target.value as '' | Rol)}>
+            <option value="">Todos</option>
+            {ROLES.map((r) => (
+              <option key={r} value={r}>
+                {ROL_LABEL[r]}
+              </option>
+            ))}
+          </Select>
+        </Campo>
+        <Campo label="Sede" htmlFor="f-sede">
+          <Select id="f-sede" value={fSede} onChange={(e) => setFSede(e.target.value)}>
+            <option value="">Todas</option>
+            {sedes.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.nombre}
+              </option>
+            ))}
+          </Select>
+        </Campo>
+        <Campo label="Estado" htmlFor="f-estado">
+          <Select
+            id="f-estado"
+            value={fEstado}
+            onChange={(e) => setFEstado(e.target.value as Estado)}
+          >
+            <option value="todos">Todos</option>
+            <option value="activos">Activos</option>
+            <option value="inactivos">Inactivos</option>
+          </Select>
+        </Campo>
+        <Button type="button" variant="ghost" onClick={limpiar}>
+          Limpiar
+        </Button>
+      </Filtro>
+
+      <Tabla>
+        <thead>
+          <tr>
+            <Th>Nombre</Th>
+            <Th className="hidden sm:table-cell">Rol</Th>
+            <Th className="hidden sm:table-cell">Sede</Th>
+            <Th className="text-right">Acción</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {filtrados?.map((u) => {
+            const esYo = u.id === me.perfil.id
+            return (
+              <tr key={u.id} className={u.activo ? '' : 'text-muted-foreground'}>
+                <Td className="font-medium">
                   {u.nombre}
-                  <Badge variant="secondary">{ROL_LABEL[u.rol]}</Badge>
-                  {!u.activo && <Badge variant="outline">Inactivo</Badge>}
-                  {u.id === me.perfil.id && <Badge variant="outline">Vos</Badge>}
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  {[
-                    rolDePanel(u.rol)
-                      ? u.email
-                        ? `Panel: ${u.email}${u.tieneClave ? '' : ' (falta contraseña)'}`
-                        : 'Panel: sin email'
-                      : null,
-                    u.tienePin ? 'Caja: con PIN' : 'Caja: sin PIN',
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  {u.todasLasSedes
-                    ? 'Todas las sedes'
-                    : u.sedes.map((s) => s.nombre).join(', ') || 'Sin sede'}
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="outline" onClick={() => setModal({ tipo: 'editar', u })}>
-                  Editar
-                </Button>
-                {rolDePanel(u.rol) && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setModal({ tipo: 'password', u })}
-                  >
-                    Contraseña
-                  </Button>
-                )}
-                <Button size="sm" variant="outline" onClick={() => setModal({ tipo: 'pin', u })}>
-                  PIN
-                </Button>
-                {u.id !== me.perfil.id && (
-                  <>
-                    <Button
-                      size="sm"
-                      variant={u.activo ? 'outline' : 'default'}
-                      onClick={() =>
-                        void accion(
-                          () =>
-                            api(`/api/usuarios/${u.id}/activo`, { body: { activo: !u.activo } }),
-                          u.activo
-                            ? `${u.nombre} quedó inactivo`
-                            : `${u.nombre} está activo otra vez`,
-                        )
-                      }
-                    >
-                      {u.activo ? 'Desactivar' : 'Reactivar'}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      onClick={() => setModal({ tipo: 'eliminar', u })}
-                    >
-                      Eliminar
-                    </Button>
-                  </>
-                )}
-              </div>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
+                  {!u.activo && (
+                    <span className="ml-2 text-note font-normal text-muted-foreground">
+                      Inactivo
+                    </span>
+                  )}
+                  {esYo && (
+                    <span className="ml-2 text-note font-normal text-muted-foreground">(vos)</span>
+                  )}
+                  <span className="block text-note font-normal text-muted-foreground sm:hidden">
+                    {ROL_LABEL[u.rol]} · {sedeTexto(u)}
+                  </span>
+                </Td>
+                <Td className="hidden sm:table-cell">{ROL_LABEL[u.rol]}</Td>
+                <Td className="hidden sm:table-cell">{sedeTexto(u)}</Td>
+                <Td>
+                  <div className="flex items-center justify-end">
+                    <BotonIcono etiqueta="Editar" onClick={() => setModal({ tipo: 'editar', u })}>
+                      <Pencil className="size-5" />
+                    </BotonIcono>
+                    {!esYo && (
+                      <>
+                        <BotonIcono
+                          etiqueta={u.activo ? 'Desactivar' : 'Activar'}
+                          onClick={() =>
+                            void accion(
+                              () =>
+                                api(`/api/usuarios/${u.id}/activo`, {
+                                  body: { activo: !u.activo },
+                                }),
+                              u.activo
+                                ? `${u.nombre} quedó inactivo`
+                                : `${u.nombre} está activo otra vez`,
+                            )
+                          }
+                        >
+                          <Power className="size-5" />
+                        </BotonIcono>
+                        <BotonIcono
+                          etiqueta="Eliminar"
+                          onClick={() => setModal({ tipo: 'eliminar', u })}
+                        >
+                          <Trash2 className="size-5" />
+                        </BotonIcono>
+                      </>
+                    )}
+                  </div>
+                </Td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </Tabla>
+      {filtrados && filtrados.length === 0 && (
+        <p className="text-muted-foreground">No hay usuarios que coincidan.</p>
+      )}
 
       {(modal?.tipo === 'nuevo' || modal?.tipo === 'editar') && (
         <FormUsuario
@@ -198,6 +268,7 @@ export default function UsuariosPage() {
           sedes={sedes}
           puedeAdmin={puedeAdmin}
           onClose={() => setModal(null)}
+          onCambiarPassword={(u) => setModal({ tipo: 'password', u })}
           onGuardar={(body) =>
             void accion(
               () =>
@@ -241,7 +312,7 @@ export default function UsuariosPage() {
       {modal?.tipo === 'eliminar' && (
         <Confirmar
           titulo={`Eliminar a ${modal.u.nombre}`}
-          descripcion="Pierde el acceso al panel y a las cajas (en la próxima sincronización). Sus ventas y turnos quedan guardados."
+          descripcion={`${modal.u.nombre} pierde el acceso al panel y a las cajas (en la próxima sincronización). Sus ventas y turnos quedan guardados.`}
           onClose={() => setModal(null)}
           onConfirmar={() =>
             void accion(
@@ -270,12 +341,14 @@ function FormUsuario({
   sedes,
   puedeAdmin,
   onGuardar,
+  onCambiarPassword,
   onClose,
 }: {
   inicial: Usuario | null
   sedes: SedeOpc[]
   puedeAdmin: boolean
   onGuardar: (body: FormBody) => void
+  onCambiarPassword: (u: Usuario) => void
   onClose: () => void
 }) {
   const esEdicion = !!inicial
@@ -311,97 +384,34 @@ function FormUsuario({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{esEdicion ? `Editar ${inicial.nombre}` : 'Nuevo usuario'}</DialogTitle>
-          <DialogDescription>Rol, acceso al panel (admin y dueño) y PIN de caja.</DialogDescription>
         </DialogHeader>
-        <form id="form-usuario" className="flex flex-col gap-3" onSubmit={enviar}>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="grid gap-1">
-              <Label htmlFor="nu-nombre">Nombre</Label>
-              <Input
-                id="nu-nombre"
-                value={nombre}
-                onChange={(e) => setNombre(e.target.value)}
-                autoFocus
-              />
-            </div>
-            <div className="grid gap-1">
-              <Label htmlFor="nu-rol">Rol</Label>
-              <select
-                id="nu-rol"
-                className="h-9 rounded-md border bg-transparent px-3 text-sm"
-                value={rol}
-                onChange={(e) => setRol(e.target.value as Rol)}
-              >
-                {rolesOpc.map((r) => (
-                  <option key={r} value={r}>
-                    {ROL_LABEL[r]}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {esPanel && (
-            <div className="grid gap-3 rounded-md border border-dashed p-3">
-              <p className="text-xs text-muted-foreground">
-                Para entrar al panel.{' '}
-                {esEdicion && 'La contraseña se cambia con el botón «Contraseña».'}
-              </p>
-              <div className="grid gap-1">
-                <Label htmlFor="nu-email">Email</Label>
-                <Input
-                  id="nu-email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </div>
-              {!esEdicion && (
-                <div className="grid gap-1">
-                  <Label htmlFor="nu-password">Contraseña (mínimo 12 caracteres)</Label>
-                  <Input
-                    id="nu-password"
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="grid gap-1">
-              <Label htmlFor="nu-pin">
-                PIN ({pistaPin(rol)})
-                {esEdicion && !pinObligatorio ? ' — dejalo vacío para no cambiarlo' : ''}
-              </Label>
-              <Input
-                id="nu-pin"
-                inputMode="numeric"
-                value={pin}
-                onChange={(e) => setPin(e.target.value)}
-              />
-            </div>
-            <div className="grid gap-1">
-              <Label htmlFor="nu-pin2">Repetir PIN</Label>
-              <Input
-                id="nu-pin2"
-                inputMode="numeric"
-                value={pin2}
-                onChange={(e) => setPin2(e.target.value)}
-              />
-            </div>
-          </div>
+        <form id="form-usuario" className="flex flex-col gap-4" onSubmit={enviar}>
+          <Campo label="Nombre" htmlFor="nu-nombre">
+            <Input
+              id="nu-nombre"
+              value={nombre}
+              onChange={(e) => setNombre(e.target.value)}
+              autoFocus
+            />
+          </Campo>
+          <Campo label="Rol" htmlFor="nu-rol">
+            <Select id="nu-rol" value={rol} onChange={(e) => setRol(e.target.value as Rol)}>
+              {rolesOpc.map((r) => (
+                <option key={r} value={r}>
+                  {ROL_LABEL[r]}
+                </option>
+              ))}
+            </Select>
+          </Campo>
 
           {necesitaSedes && (
-            <div className="flex flex-col gap-1">
-              <span className="text-sm font-medium">Sedes</span>
-              <div className="flex flex-wrap gap-3">
+            <Campo label="Sede">
+              <div className="flex flex-wrap gap-4">
                 {sedes.map((s) => (
-                  <label key={s.id} className="flex items-center gap-1 text-sm">
+                  <label key={s.id} className="flex items-center gap-2">
                     <input
                       type="checkbox"
+                      className="size-4"
                       checked={sedesSel.includes(s.id)}
                       onChange={(e) =>
                         setSedesSel(
@@ -415,7 +425,56 @@ function FormUsuario({
                   </label>
                 ))}
               </div>
-            </div>
+            </Campo>
+          )}
+
+          {esPanel && (
+            <Campo label="Email" htmlFor="nu-email">
+              <Input
+                id="nu-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </Campo>
+          )}
+          {esPanel && !esEdicion && (
+            <Campo label="Contraseña (mínimo 12 caracteres)" htmlFor="nu-password">
+              <Input
+                id="nu-password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </Campo>
+          )}
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Campo
+              label={`PIN (${pistaPin(rol)})${esEdicion && !pinObligatorio ? ' — opcional' : ''}`}
+              htmlFor="nu-pin"
+            >
+              <Input
+                id="nu-pin"
+                inputMode="numeric"
+                value={pin}
+                onChange={(e) => setPin(e.target.value)}
+              />
+            </Campo>
+            <Campo label="Repetir PIN" htmlFor="nu-pin2">
+              <Input
+                id="nu-pin2"
+                inputMode="numeric"
+                value={pin2}
+                onChange={(e) => setPin2(e.target.value)}
+              />
+            </Campo>
+          </div>
+
+          {esEdicion && esPanel && (
+            <Button type="button" variant="outline" onClick={() => onCambiarPassword(inicial)}>
+              Cambiar contraseña
+            </Button>
           )}
         </form>
         <DialogFooter>
@@ -447,18 +506,16 @@ function CambiarPin({
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <DialogTitle>PIN de {u.nombre}</DialogTitle>
-          <DialogDescription>Para entrar a la caja ({pistaPin(u.rol)}).</DialogDescription>
         </DialogHeader>
         <form
           id="form-pin"
-          className="flex flex-col gap-3"
+          className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault()
             onGuardar({ pin, pinConfirmacion })
           }}
         >
-          <div className="grid gap-1">
-            <Label htmlFor="pin-nuevo">PIN nuevo</Label>
+          <Campo label={`PIN nuevo (${pistaPin(u.rol)})`} htmlFor="pin-nuevo">
             <Input
               id="pin-nuevo"
               inputMode="numeric"
@@ -466,16 +523,15 @@ function CambiarPin({
               onChange={(e) => setPin(e.target.value)}
               autoFocus
             />
-          </div>
-          <div className="grid gap-1">
-            <Label htmlFor="pin-rep">Repetir</Label>
+          </Campo>
+          <Campo label="Repetir" htmlFor="pin-rep">
             <Input
               id="pin-rep"
               inputMode="numeric"
               value={pinConfirmacion}
               onChange={(e) => setConfirmacion(e.target.value)}
             />
-          </div>
+          </Campo>
         </form>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={onClose}>
@@ -506,20 +562,16 @@ function CambiarPassword({
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <DialogTitle>Contraseña de {u.nombre}</DialogTitle>
-          <DialogDescription>
-            Para entrar al panel. Mínimo 12 caracteres.{u.email ? ` Email: ${u.email}` : ''}
-          </DialogDescription>
         </DialogHeader>
         <form
           id="form-password"
-          className="flex flex-col gap-3"
+          className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault()
             onGuardar({ password, passwordConfirmacion })
           }}
         >
-          <div className="grid gap-1">
-            <Label htmlFor="pwd-nueva">Contraseña nueva</Label>
+          <Campo label="Contraseña nueva (mínimo 12 caracteres)" htmlFor="pwd-nueva">
             <Input
               id="pwd-nueva"
               type="password"
@@ -527,16 +579,15 @@ function CambiarPassword({
               onChange={(e) => setPassword(e.target.value)}
               autoFocus
             />
-          </div>
-          <div className="grid gap-1">
-            <Label htmlFor="pwd-rep">Repetir</Label>
+          </Campo>
+          <Campo label="Repetir" htmlFor="pwd-rep">
             <Input
               id="pwd-rep"
               type="password"
               value={passwordConfirmacion}
               onChange={(e) => setConfirmacion(e.target.value)}
             />
-          </div>
+          </Campo>
         </form>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={onClose}>
@@ -567,8 +618,8 @@ function Confirmar({
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <DialogTitle>{titulo}</DialogTitle>
-          <DialogDescription>{descripcion}</DialogDescription>
         </DialogHeader>
+        <p className="text-muted-foreground">{descripcion}</p>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={onClose}>
             Cancelar

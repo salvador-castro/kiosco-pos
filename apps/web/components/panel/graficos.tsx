@@ -6,20 +6,51 @@ import {
   AreaChart,
   Bar,
   BarChart,
-  Cell,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts'
 
-const ejeCls = { fontSize: 11, fill: 'var(--color-muted-foreground)' }
+// Chart text at 13 px, matching the panel's "note" size.
+const ejeCls = { fontSize: 13, fill: 'var(--color-muted-foreground)' }
 const MILES = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n))
 const pesosEje = (c: number) => `$${MILES(Math.round(c / 100))}`
 
+/**
+ * Round value-axis ticks in pesos ($0, $5k, $10k …) for a max amount in cents. Picks a 1/2/5
+ * step so there are ~4–5 ticks and the axis ends on a round number. Returns ticks in cents.
+ */
+function ticksPesos(maxCents: number): number[] {
+  const maxP = Math.max(1, Math.ceil(maxCents / 100))
+  const rough = maxP / 4
+  const pow = 10 ** Math.floor(Math.log10(rough))
+  const mult = rough / pow
+  const nice = mult <= 1 ? 1 : mult <= 2 ? 2 : mult <= 5 ? 5 : 10
+  const stepP = nice * pow
+  const topP = Math.ceil(maxP / stepP) * stepP
+  const ticks: number[] = []
+  for (let v = 0; v <= topP + stepP / 2; v += stepP) ticks.push(Math.round(v) * 100)
+  return ticks
+}
+
+/** Common props for a pesos value axis with round ticks. */
+function ejePesos(maxCents: number) {
+  const ticks = ticksPesos(maxCents)
+  return {
+    tickFormatter: pesosEje,
+    tick: ejeCls,
+    tickLine: false,
+    axisLine: false,
+    ticks,
+    domain: [0, ticks[ticks.length - 1]] as [number, number],
+    allowDecimals: false,
+  }
+}
+
 function CajaTooltip({ titulo, valor }: { titulo: string; valor: string }) {
   return (
-    <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-md">
+    <div className="rounded-lg border border-border bg-popover px-3 py-2 text-note shadow-md">
       <p className="font-medium text-popover-foreground">{titulo}</p>
       <p className="text-muted-foreground">{valor}</p>
     </div>
@@ -33,6 +64,7 @@ const ddmm = (iso: string) => {
 
 /** Daily sales total over the range (area). */
 export function VentasPorDia({ datos }: { datos: { dia: string; total: number }[] }) {
+  const max = Math.max(0, ...datos.map((d) => d.total))
   return (
     <ResponsiveContainer width="100%" height={260}>
       <AreaChart data={datos} margin={{ top: 8, right: 8, left: 4, bottom: 0 }}>
@@ -43,13 +75,7 @@ export function VentasPorDia({ datos }: { datos: { dia: string; total: number }[
           </linearGradient>
         </defs>
         <XAxis dataKey="dia" tickFormatter={ddmm} tick={ejeCls} tickLine={false} axisLine={false} />
-        <YAxis
-          tickFormatter={pesosEje}
-          tick={ejeCls}
-          tickLine={false}
-          axisLine={false}
-          width={44}
-        />
+        <YAxis width={44} {...ejePesos(max)} />
         <Tooltip
           cursor={{ stroke: 'var(--color-border)' }}
           content={({ active, payload }) =>
@@ -75,6 +101,7 @@ export function VentasPorDia({ datos }: { datos: { dia: string; total: number }[
 
 /** Sales total per period bucket, already labelled (bars). Works for any grouping. */
 export function VentasPorPeriodo({ datos }: { datos: { etiqueta: string; total: number }[] }) {
+  const max = Math.max(0, ...datos.map((d) => d.total))
   return (
     <ResponsiveContainer width="100%" height={280}>
       <BarChart data={datos} margin={{ top: 8, right: 8, left: 4, bottom: 0 }}>
@@ -86,13 +113,7 @@ export function VentasPorPeriodo({ datos }: { datos: { etiqueta: string; total: 
           interval="preserveStartEnd"
           minTickGap={12}
         />
-        <YAxis
-          tickFormatter={pesosEje}
-          tick={ejeCls}
-          tickLine={false}
-          axisLine={false}
-          width={44}
-        />
+        <YAxis width={44} {...ejePesos(max)} />
         <Tooltip
           cursor={{ fill: 'var(--color-muted)' }}
           content={({ active, payload }) =>
@@ -104,7 +125,7 @@ export function VentasPorPeriodo({ datos }: { datos: { etiqueta: string; total: 
             ) : null
           }
         />
-        <Bar dataKey="total" radius={[4, 4, 0, 0]} fill="var(--color-chart-1)" />
+        <Bar dataKey="total" radius={[4, 4, 0, 0]} fill="var(--color-chart-1)" maxBarSize={48} />
       </BarChart>
     </ResponsiveContainer>
   )
@@ -112,16 +133,11 @@ export function VentasPorPeriodo({ datos }: { datos: { etiqueta: string; total: 
 
 /** Sales total by sede (horizontal bars). */
 export function VentasPorSede({ datos }: { datos: { nombre: string; total: number }[] }) {
+  const max = Math.max(0, ...datos.map((d) => d.total))
   return (
     <ResponsiveContainer width="100%" height={Math.max(160, datos.length * 46)}>
       <BarChart data={datos} layout="vertical" margin={{ top: 4, right: 12, left: 4, bottom: 4 }}>
-        <XAxis
-          type="number"
-          tickFormatter={pesosEje}
-          tick={ejeCls}
-          tickLine={false}
-          axisLine={false}
-        />
+        <XAxis type="number" {...ejePesos(max)} />
         <YAxis
           type="category"
           dataKey="nombre"
@@ -147,28 +163,15 @@ export function VentasPorSede({ datos }: { datos: { nombre: string; total: numbe
   )
 }
 
-const COLORES = [
-  'var(--color-chart-1)',
-  'var(--color-chart-2)',
-  'var(--color-chart-3)',
-  'var(--color-chart-4)',
-  'var(--color-chart-5)',
-]
-
-/** Sales total by payment method (bars, one colour each). */
+/** Sales total by payment method (bars, one uniform dark grey — hue carries no meaning). */
 export function VentasPorMedio({ datos }: { datos: { medio: MedioPago; total: number }[] }) {
   const d = datos.map((x) => ({ ...x, nombre: MEDIO_PAGO_LABEL[x.medio] }))
+  const max = Math.max(0, ...d.map((x) => x.total))
   return (
     <ResponsiveContainer width="100%" height={260}>
       <BarChart data={d} margin={{ top: 8, right: 8, left: 4, bottom: 0 }}>
         <XAxis dataKey="nombre" tick={ejeCls} tickLine={false} axisLine={false} interval={0} />
-        <YAxis
-          tickFormatter={pesosEje}
-          tick={ejeCls}
-          tickLine={false}
-          axisLine={false}
-          width={44}
-        />
+        <YAxis width={44} {...ejePesos(max)} />
         <Tooltip
           cursor={{ fill: 'var(--color-muted)' }}
           content={({ active, payload }) =>
@@ -180,11 +183,7 @@ export function VentasPorMedio({ datos }: { datos: { medio: MedioPago; total: nu
             ) : null
           }
         />
-        <Bar dataKey="total" radius={[6, 6, 0, 0]} barSize={48}>
-          {d.map((_, i) => (
-            <Cell key={i} fill={COLORES[i % COLORES.length]} />
-          ))}
-        </Bar>
+        <Bar dataKey="total" radius={[6, 6, 0, 0]} fill="var(--color-chart-1)" maxBarSize={48} />
       </BarChart>
     </ResponsiveContainer>
   )

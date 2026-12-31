@@ -2,17 +2,16 @@
 
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { BotonIcono, Campo, Tabla, Td, Th } from '@/components/panel/ui'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { api } from '@/lib/cliente'
 import { avisarError, avisarExito } from '@/lib/toast'
 
@@ -68,32 +67,45 @@ export function GestionTaxonomia({
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      {titulo && <h3 className="text-sm font-semibold">{titulo}</h3>}
+    <div className="flex flex-col gap-4">
+      {titulo && <h3 className="font-semibold">{titulo}</h3>}
       <div>
-        <Button size="sm" variant="outline" onClick={() => setModal({ tipo: 'nuevo' })}>
-          <Plus className="size-4" /> Agregar {singular}
+        <Button variant="outline" onClick={() => setModal({ tipo: 'nuevo' })}>
+          <Plus /> Agregar {singular}
         </Button>
       </div>
-      <ul className="flex flex-col divide-y rounded-md border">
-        {items.length === 0 && <li className="p-2 text-sm text-muted-foreground">Vacío.</li>}
-        {items.map((it) => (
-          <li key={it.id} className="flex items-center gap-2 p-2 text-sm">
-            <span className="flex-1">{it.nombre}</span>
-            <Button size="sm" variant="ghost" onClick={() => setModal({ tipo: 'editar', it })}>
-              <Pencil className="size-4" />
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="text-destructive"
-              onClick={() => setModal({ tipo: 'eliminar', it })}
-            >
-              <Trash2 className="size-4" />
-            </Button>
-          </li>
-        ))}
-      </ul>
+      {items.length === 0 ? (
+        <p className="text-muted-foreground">Vacío.</p>
+      ) : (
+        <Tabla>
+          <thead>
+            <tr>
+              <Th>Nombre</Th>
+              <Th className="text-right">Acción</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((it) => (
+              <tr key={it.id}>
+                <Td className="font-medium">{it.nombre}</Td>
+                <Td>
+                  <div className="flex justify-end">
+                    <BotonIcono etiqueta="Editar" onClick={() => setModal({ tipo: 'editar', it })}>
+                      <Pencil className="size-5" />
+                    </BotonIcono>
+                    <BotonIcono
+                      etiqueta="Eliminar"
+                      onClick={() => setModal({ tipo: 'eliminar', it })}
+                    >
+                      <Trash2 className="size-5" />
+                    </BotonIcono>
+                  </div>
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        </Tabla>
+      )}
 
       {(modal?.tipo === 'nuevo' || modal?.tipo === 'editar') && (
         <FormNombre
@@ -117,11 +129,11 @@ export function GestionTaxonomia({
           <DialogContent className="max-w-sm">
             <DialogHeader>
               <DialogTitle>Eliminar “{modal.it.nombre}”</DialogTitle>
-              <DialogDescription>
-                Los productos que lo usan quedan sin asignar. Las cajas lo reciben en la próxima
-                sincronización.
-              </DialogDescription>
             </DialogHeader>
+            <p className="text-muted-foreground">
+              Los productos que lo usan quedan sin asignar. Las cajas lo reciben en la próxima
+              sincronización.
+            </p>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setModal(null)}>
                 Cancelar
@@ -164,7 +176,6 @@ function FormNombre({
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <DialogTitle>{esEdicion ? `Editar ${singular}` : `Nuevo ${singular}`}</DialogTitle>
-          <DialogDescription>Nombre del {singular}.</DialogDescription>
         </DialogHeader>
         <form
           id="form-taxonomia"
@@ -173,15 +184,14 @@ function FormNombre({
             if (nombre.trim()) onGuardar(nombre.trim())
           }}
         >
-          <div className="grid gap-1">
-            <Label htmlFor="tax-nombre">Nombre</Label>
+          <Campo label="Nombre" htmlFor="tax-nombre">
             <Input
               id="tax-nombre"
               value={nombre}
               onChange={(e) => setNombre(e.target.value)}
               autoFocus
             />
-          </div>
+          </Campo>
         </form>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={onClose}>

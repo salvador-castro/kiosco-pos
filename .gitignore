@@ -33,3 +33,9 @@ next-env.d.ts
 # Estado del chequeo de salud (pnpm monitoreo)
 apps/web/.monitoreo-estado.json
 .monitoreo-estado.json
+
+# Playwright (e2e)
+apps/web/test-results/
+apps/web/playwright-report/
+apps/web/playwright/.cache/
+apps/web/e2e/.auth/

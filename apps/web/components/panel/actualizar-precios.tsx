@@ -328,9 +328,15 @@ export function ActualizarPrecios({ alTerminar }: { alTerminar: () => void }) {
                 <table className="w-full text-sm">
                   <thead className="sticky top-0 bg-muted text-left">
                     <tr>
-                      <th className="p-2 font-medium">Producto</th>
-                      {base === 'costo' && <th className="p-2 text-right font-medium">Costo</th>}
-                      <th className="p-2 text-right font-medium">Precio</th>
+                      <th className="p-2 text-note font-medium text-muted-foreground">Producto</th>
+                      {base === 'costo' && (
+                        <th className="p-2 text-right text-note font-medium text-muted-foreground">
+                          Costo
+                        </th>
+                      )}
+                      <th className="p-2 text-right text-note font-medium text-muted-foreground">
+                        Precio
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
