@@ -361,11 +361,6 @@ export default function ReportesPage() {
           </Bloque>
 
           <Bloque titulo="Productos más vendidos">
-            <p className="text-muted-foreground">
-              Importe de cada producto antes de los descuentos sobre el total de la venta.
-              {conCosto &&
-                ' El margen es estimado: usa el costo actual del producto, no el del día de la venta.'}
-            </p>
             {r.productos.length === 0 ? (
               <p className="text-muted-foreground">Sin ventas.</p>
             ) : (
@@ -395,6 +390,11 @@ export default function ReportesPage() {
                   ))}
                 </tbody>
               </Tabla>
+            )}
+            {conCosto && r.productos.length > 0 && (
+              <p className="text-note text-muted-foreground">
+                Margen estimado con el costo actual.
+              </p>
             )}
           </Bloque>
         </>
