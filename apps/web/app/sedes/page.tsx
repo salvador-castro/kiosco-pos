@@ -557,6 +557,7 @@ function EditarDatosFiscales({
   const [ingresosBrutos, setIngresosBrutos] = useState(sede.ingresosBrutos ?? '')
   const [puntoVenta, setPuntoVenta] = useState(sede.puntoVenta ? String(sede.puntoVenta) : '')
   const [inicioActividades, setInicio] = useState(sede.inicioActividades ?? '')
+  const [errorFecha, setErrorFecha] = useState('')
   // CUIT options from the loaded ARCA certificates (admin only); each has its own environment.
   const [certs, setCerts] = useState<{ cuit: string; ambiente: 'homologacion' | 'produccion' }[]>(
     [],
@@ -622,7 +623,20 @@ function EditarDatosFiscales({
   return (
     <form
       className="grid gap-4 rounded-lg border border-border bg-background p-4 sm:grid-cols-2"
-      onSubmit={(e) =>
+      onSubmit={(e) => {
+        e.preventDefault()
+        // Inicio de actividades is required once the sede has a fiscal identity (see API).
+        const tieneFiscal = !!(
+          razonSocial.trim() ||
+          cuit.trim() ||
+          condicionIva ||
+          puntoVenta.trim()
+        )
+        if (tieneFiscal && !inicioActividades.trim()) {
+          setErrorFecha('Ingresá la fecha de inicio de actividades')
+          return
+        }
+        setErrorFecha('')
         void enviar(
           e,
           `/api/sedes/${sede.id}/fiscal`,
@@ -631,13 +645,13 @@ function EditarDatosFiscales({
             cuit,
             condicionIva,
             ingresosBrutos,
-            inicioActividades: inicioActividades || null,
+            inicioActividades,
             puntoVenta,
           },
           'PATCH',
           'Datos fiscales guardados.',
         )
-      }
+      }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
         <p className="text-note text-muted-foreground">
@@ -720,8 +734,12 @@ function EditarDatosFiscales({
           id={`fi-ia-${sede.id}`}
           type="date"
           value={inicioActividades}
-          onChange={(e) => setInicio(e.target.value)}
+          onChange={(e) => {
+            setInicio(e.target.value)
+            setErrorFecha('')
+          }}
         />
+        {errorFecha && <p className="mt-1 text-note text-destructive">{errorFecha}</p>}
       </Campo>
       <div className="flex items-end gap-2">
         <Button type="submit" disabled={enviando}>

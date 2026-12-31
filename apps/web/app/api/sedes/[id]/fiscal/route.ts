@@ -1,11 +1,10 @@
-import { datosFiscalesSchema } from '@kiosco/shared'
 import { z } from 'zod'
 import { ApiError, apiRoute } from '@/lib/server/api'
 import { db } from '@/lib/server/db'
-import { editarDatosFiscales } from '@/lib/server/panel/sedes'
+import { datosFiscalesPanelSchema, editarDatosFiscales } from '@/lib/server/panel/sedes'
 
 export const PATCH = apiRoute(
-  { permiso: 'arca.configurar', body: datosFiscalesSchema },
+  { permiso: 'arca.configurar', body: datosFiscalesPanelSchema },
   async ({ auth, body, params }) => {
     const id = z.uuid().safeParse(params.id)
     if (!id.success) throw new ApiError(404, 'sede_inexistente', 'La sede no existe')

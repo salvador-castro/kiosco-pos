@@ -2,7 +2,7 @@
  * Sedes and cajas of the session's comercio (panel, F2.1b). Every query is scoped by
  * `comercioId`, which comes from the session (apiRoute), never from the request.
  */
-import type { CondicionIva, SedeDatos } from '@kiosco/shared'
+import { datosFiscalesSchema, type CondicionIva, type SedeDatos } from '@kiosco/shared'
 import { and, asc, eq, isNull } from 'drizzle-orm'
 import { ApiError } from '../auth'
 import { cajas, dispositivosCaja, eventosPanel, sedes, type EstadoColaCaja } from '../db/schema'
@@ -215,6 +215,22 @@ export interface DatosFiscalesSede {
   inicioActividades: string | null
   puntoVenta: number | null
 }
+
+/**
+ * Panel rule on top of the shared schema: a sede given a fiscal identity must also carry its
+ * inicio de actividades (required to invoice). Enforced here and in the API — never in shared,
+ * which the cajas share and where the date stays optional.
+ */
+export const datosFiscalesPanelSchema = datosFiscalesSchema.superRefine((d, ctx) => {
+  const tieneFiscal = d.razonSocial || d.cuit || d.condicionIva || d.puntoVenta
+  if (tieneFiscal && !d.inicioActividades) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['inicioActividades'],
+      message: 'Ingresá la fecha de inicio de actividades',
+    })
+  }
+})
 
 /** Edits a sede's fiscal data (Facturación → Datos fiscales). `d` validated with datosFiscalesSchema. */
 export async function editarDatosFiscales(

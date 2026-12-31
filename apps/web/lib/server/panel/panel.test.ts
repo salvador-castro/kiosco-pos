@@ -17,6 +17,7 @@ import {
 } from '../db/schema'
 import type { DbLike } from '../db/tipo'
 import { hashToken } from '../tokens'
+import { estadoFacturacion } from './facturacion'
 import {
   crearCaja,
   crearSede,
@@ -330,6 +331,36 @@ describe('sedes y cajas', () => {
       inicioActividades: '2020-01-01',
       puntoVenta: 3,
     })
+  })
+
+  it('no se puede facturar sin inicio de actividades: aparece en "faltan" hasta cargarlo', async () => {
+    const a = { comercioId, perfilId: (await db.select().from(perfiles).limit(1))[0]!.id }
+    const { id } = await crearSede(db, a, {
+      nombre: 'Núñez',
+      codigo: 'NUN',
+      domicilio: null,
+      razonSocial: null,
+      cuit: null,
+      condicionIva: null,
+      ingresosBrutos: null,
+      inicioActividades: null,
+      puntoVenta: null,
+    })
+    // Emisor completo salvo la fecha de inicio (CUIT propio → se evalúa con los datos de la sede).
+    const base = {
+      razonSocial: 'Kiosco SRL',
+      cuit: '30710000001',
+      condicionIva: 'responsable_inscripto' as const,
+      ingresosBrutos: '30710000001',
+      puntoVenta: 3,
+    }
+    await editarDatosFiscales(db, a, id, { ...base, inicioActividades: null })
+    const sinFecha = (await estadoFacturacion(db, comercioId)).sedes.find((x) => x.id === id)!
+    expect(sinFecha.faltan).toContain('inicio de actividades')
+
+    await editarDatosFiscales(db, a, id, { ...base, inicioActividades: '2020-01-01' })
+    const conFecha = (await estadoFacturacion(db, comercioId)).sedes.find((x) => x.id === id)!
+    expect(conFecha.faltan).not.toContain('inicio de actividades')
   })
 
   it('no edita sedes de otro comercio', async () => {

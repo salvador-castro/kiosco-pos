@@ -1,9 +1,11 @@
+import { pinResetSchema } from '@kiosco/shared'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import {
   ApiError,
   assertSinComercioId,
   createApiRoute,
+  errorResponse,
   requireAuth,
   requirePermiso,
   type AuthDeps,
@@ -190,6 +192,19 @@ describe('apiRoute', () => {
     expect((await res.json()).error.code).toBe('validacion')
   })
 
+  it('un .parse() que falla dentro del handler devuelve 400, no 500', async () => {
+    // Igual que el reset de PIN: un schema que depende del rol se valida dentro del handler.
+    const route = apiRoute({}, async () => {
+      pinResetSchema('cajero').parse({ pin: '1234', pinConfirmacion: '1234' })
+      return Response.json({ ok: true })
+    })
+    const res = await route(req({ token: 'ok' }))
+    expect(res.status).toBe(400)
+    const body = await res.json()
+    expect(body.error.code).toBe('validacion')
+    expect(body.error.details[0].message).toBe('El PIN no puede ser una secuencia (1234…)')
+  })
+
   it('500 genérico ante errores no controlados (sin filtrar detalles)', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const route = apiRoute({}, () => {
@@ -198,5 +213,25 @@ describe('apiRoute', () => {
     const res = await route(req({ token: 'ok' }))
     expect(res.status).toBe(500)
     expect(JSON.stringify(await res.json())).not.toContain('detalle interno')
+  })
+})
+
+describe('errorResponse', () => {
+  it('mapea un ZodError crudo a 400 validacion con los issues', async () => {
+    const err = new z.ZodError([
+      { code: 'custom', message: 'El PIN no puede ser una secuencia (1234…)', path: ['pin'] },
+    ])
+    const res = errorResponse(err)
+    expect(res.status).toBe(400)
+    const body = await res.json()
+    expect(body.error.code).toBe('validacion')
+    expect(body.error.details[0].message).toBe('El PIN no puede ser una secuencia (1234…)')
+  })
+
+  it('un error desconocido sigue siendo 500', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const res = errorResponse(new Error('boom'))
+    expect(res.status).toBe(500)
+    expect((await res.json()).error.code).toBe('error_interno')
   })
 })

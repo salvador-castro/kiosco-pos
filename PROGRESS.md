@@ -11,6 +11,15 @@ Estado vivo del proyecto. Se actualiza al cerrar cada fase (y cuando cambia algo
 | 3 — ARCA                | 🚧 Hecho (0.8.x): servidor + caja; sin probar contra ARCA    | —          |
 | 4 — Extras              | Pendiente                                                    | —          |
 
+## ▶ Dónde quedamos (31/12/2026, macOS)
+
+**Validaciones del panel (31/12, rama `fix-validaciones`, sin desplegar):**
+
+- **Inicio de actividades obligatorio para los datos fiscales:** una sede con identidad fiscal (razón social / CUIT / condición / punto de venta) debe tener la fecha de inicio de actividades. Se valida en el formulario (error inline "Ingresá la fecha de inicio de actividades"), en la API (`datosFiscalesPanelSchema` en `lib/server/panel/sedes.ts`, 400 con el mismo mensaje) y en la activación (`faltantes()` la incluye → no se activa sin fecha, y las sedes que ya facturan muestran el aviso en Facturación). **Crear/editar una sede sin datos fiscales sigue funcionando.** `packages/shared` quedó **igual que main**: la obligación vive solo en el panel para no tocar las cajas ni la sincronización.
+- **PIN en secuencia (1234) y otros `.parse()` dentro de handlers:** `errorResponse` mapea cualquier `ZodError` a 400 `validacion` (antes caía al 500 genérico). Cubre usuarios, precios y existencias.
+
+**Medios de cobro — crédito (decisión 31/12):** **no se agrega crédito.** Las ventas con tarjeta de crédito por posnet se cargan como **débito** (es el único medio de tarjeta en el cobro: `MEDIOS_COBRO_VENTA` = efectivo, débito, transferencia, vale). `credito` sigue en el enum `MEDIOS_PAGO` (datos históricos) pero fuera del cobro y del cierre, como se decidió el 22/12. Si algún día se suma: agregar `'credito'` a `MEDIOS_COBRO_VENTA` y su tecla en `cobro-dialog.tsx` (no hace falta migración; el enum ya lo tiene), y actualizar la app de las cajas instaladas.
+
 ## ▶ Dónde quedamos (27/12/2026, macOS)
 
 **Permisos y mejoras del panel (27/12, web; falta desplegar):**
