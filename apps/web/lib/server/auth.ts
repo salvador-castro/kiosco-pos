@@ -1,5 +1,5 @@
 import { can, type Permiso, type Rol } from '@kiosco/shared'
-import type { z } from 'zod'
+import { z } from 'zod'
 import { COOKIE_SESION, hashToken } from './tokens'
 
 /**
@@ -164,6 +164,12 @@ export function errorResponse(err: unknown): Response {
       { error: { code: err.code, message: err.message, details: err.details } },
       { status: err.status },
     )
+  }
+  // A ZodError thrown by a `.parse()` inside a handler (e.g. a role-dependent PIN schema that
+  // can only be built after a DB lookup) is a validation failure, not a server fault: map it to
+  // the same 400 `parseBody` returns, so the client shows the first issue instead of a 500.
+  if (err instanceof z.ZodError) {
+    return errorResponse(new ApiError(400, 'validacion', 'Datos inválidos', err.issues))
   }
   console.error('[api] error no controlado', err)
   return Response.json(
